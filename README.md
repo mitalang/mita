@@ -181,6 +181,18 @@ mita build sys.mita signal.mita app.mita -o app
 
 The handler runs in signal context. Keep it simple: avoid allocation, `beru`, list/string operations, and other non async-signal-safe work. In the VM, the handler runs in a separate VM built from the globals snapshot taken when `sigaction` was registered, so it does not see later global changes. Native handlers call the compiled closure directly. Use this for flags, `syscall`, `sys_exit`, and similar primitives.
 
+Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends_with`.
+
+### Static file server example
+
+`examples/fileserver.mita` is a complete static file server written in MITA:
+
+```bash
+mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public
+```
+
+Open <http://127.0.0.1:8080/>. It serves `examples/public/index.html` for `/`, maps other paths under the root, sends `text/css` for `.css`, and rejects `..` traversal. It is a VM example; the native backend does not yet implement the socket/HTTP builtins. Text files only: binary files are decoded as lossy UTF-8.
+
 ### Pre-defined variables
 
 * `da` True in boolean

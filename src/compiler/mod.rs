@@ -532,6 +532,9 @@ impl Compiler {
             "sys_raise" => Some(64),
             "sys_exit" => Some(65),
             "sys_sigaction" => Some(66),
+            "sys_read_file" => Some(67),
+            "sys_file_exists" => Some(68),
+            "sys_string_ends_with" => Some(69),
             _ => None,
         }
     }

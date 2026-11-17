@@ -1,0 +1,50 @@
+; fileserver.mita — static file server written in MITA
+; Usage:
+;   mita odomu.mita http.mita examples/fileserver.mita -- [port] [root]
+; Defaults: port 8080, root examples/public
+; Text files only; binary files are served as lossy UTF-8.
+
+(sada (
+  ; mime_type: pick Content-Type from the path suffix
+  (mime_type (muhe (path)
+    (dala
+      ((sys_string_ends_with path ".html") "text/html; charset=utf-8")
+      ((sys_string_ends_with path ".css") "text/css; charset=utf-8")
+      ((sys_string_ends_with path ".js") "text/javascript; charset=utf-8")
+      ((sys_string_ends_with path ".json") "application/json; charset=utf-8")
+      ((sys_string_ends_with path ".svg") "image/svg+xml")
+      ((sys_string_ends_with path ".txt") "text/plain; charset=utf-8")
+      (da "text/plain; charset=utf-8"))))
+
+  ; file_path: map a URL path to a file under root
+  (file_path (muhe (root path)
+    (dala ((shato path "/")
+      (sys_string_concat root "/index.html"))
+      ((sys_string_ends_with path "/")
+        (sys_string_concat root path "index.html"))
+      (da (sys_string_concat root path)))))
+
+  ; serve_file: read one file or return 404
+  (serve_file (muhe (root path)
+    (zido ((file (file_path root path)))
+      (dala ((sys_file_exists file)
+        (http_ok_type (sys_read_file file) (mime_type file)))
+        (da (http_not_found "404 Not Found"))))))
+
+  ; handler: method/path checks, then serve_file
+  (handler (muhe (req)
+    (zido ((method (lawa req))
+           (path (url_decode (lawakucha req)))
+           (root (lawakucha (sys_args))))
+      (dala
+        ((nyeshato method "GET")
+          (http_not_found "405 Method Not Allowed"))
+        ((nyeshato (sys_string_find path "..") -1)
+          (http_not_found "403 Forbidden"))
+        (da (serve_file root path))))))
+))
+
+(zido ((args (sys_args))
+       (port (dala ((shato args nya) 8080)
+                   (da (lawa args)))))
+  (run_server "0.0.0.0" port handler))

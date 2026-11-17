@@ -4,6 +4,9 @@
   (http_ok (muhe (body)
     (sys_http_response 200 body "text/html; charset=utf-8")))
 
+  (http_ok_type (muhe (body content_type)
+    (sys_http_response 200 body content_type)))
+
   (http_not_found (muhe (body)
     (sys_http_response 404 body "text/html; charset=utf-8")))
 

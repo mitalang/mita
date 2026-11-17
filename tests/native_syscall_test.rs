@@ -98,6 +98,25 @@ fn native_sys_exit_uses_process_exit() {
 }
 
 #[test]
+fn native_syscall_pads_missing_args() {
+    if !tools_available() || !cfg!(target_arch = "x86_64") {
+        return;
+    }
+    let out = build_and_run("(beru (syscall 39))");
+    assert!(
+        out.status.success(),
+        "native syscall(39) failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let pid: i64 = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| line.trim().parse().ok())
+        .next()
+        .expect("getpid output");
+    assert!(pid > 0);
+}
+
+#[test]
 fn native_signal_handler_runs_closure() {
     if !tools_available() {
         return;

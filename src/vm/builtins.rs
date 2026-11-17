@@ -71,6 +71,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_raise", builtin_sys_raise);
     vm.register_builtin("sys_exit", builtin_sys_exit);
     vm.register_builtin("sys_sigaction", builtin_sys_sigaction);
+    vm.register_builtin("sys_read_file", builtin_read_file);
+    vm.register_builtin("sys_file_exists", builtin_file_exists);
+    vm.register_builtin("sys_string_ends_with", builtin_string_ends_with);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -166,6 +169,37 @@ fn builtin_string_trim(_vm: &mut VM, args: &[Value]) -> Value {
     Value::String(s.trim().into())
 }
 
+fn builtin_string_ends_with(_vm: &mut VM, args: &[Value]) -> Value {
+    let s = match args.get(0) {
+        Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
+        _ => return Value::Bool(false),
+    };
+    let suffix = match args.get(1) {
+        Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
+        _ => return Value::Bool(false),
+    };
+    Value::Bool(s.ends_with(suffix))
+}
+
+fn builtin_read_file(_vm: &mut VM, args: &[Value]) -> Value {
+    let path = match args.get(0) {
+        Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
+        _ => return Value::Nil,
+    };
+    match std::fs::read(path) {
+        Ok(bytes) => Value::String(String::from_utf8_lossy(&bytes).into_owned().into()),
+        Err(_) => Value::Nil,
+    }
+}
+
+fn builtin_file_exists(_vm: &mut VM, args: &[Value]) -> Value {
+    let path = match args.get(0) {
+        Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
+        _ => return Value::Bool(false),
+    };
+    Value::Bool(std::path::Path::new(path).is_file())
+}
+
 fn builtin_sys_args(vm: &mut VM, _args: &[Value]) -> Value {
     let mut list = Value::Nil;
     for arg in vm.script_args.iter().rev() {
@@ -184,44 +218,20 @@ fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
     if args.is_empty() {
         panic!("syscall expects at least 1 argument");
     }
+    if args.len() > 7 {
+        panic!("syscall supports at most 7 arguments, got {}", args.len());
+    }
     let nr = args[0].as_number() as libc::c_long;
     let result = unsafe {
-        match args.len() - 1 {
-            0 => libc::syscall(nr),
-            1 => libc::syscall(nr, syscall_arg(args, 1)),
-            2 => libc::syscall(nr, syscall_arg(args, 1), syscall_arg(args, 2)),
-            3 => libc::syscall(
-                nr,
-                syscall_arg(args, 1),
-                syscall_arg(args, 2),
-                syscall_arg(args, 3),
-            ),
-            4 => libc::syscall(
-                nr,
-                syscall_arg(args, 1),
-                syscall_arg(args, 2),
-                syscall_arg(args, 3),
-                syscall_arg(args, 4),
-            ),
-            5 => libc::syscall(
-                nr,
-                syscall_arg(args, 1),
-                syscall_arg(args, 2),
-                syscall_arg(args, 3),
-                syscall_arg(args, 4),
-                syscall_arg(args, 5),
-            ),
-            6 => libc::syscall(
-                nr,
-                syscall_arg(args, 1),
-                syscall_arg(args, 2),
-                syscall_arg(args, 3),
-                syscall_arg(args, 4),
-                syscall_arg(args, 5),
-                syscall_arg(args, 6),
-            ),
-            n => panic!("syscall supports at most 7 arguments, got {}", n + 1),
-        }
+        libc::syscall(
+            nr,
+            syscall_arg(args, 1),
+            syscall_arg(args, 2),
+            syscall_arg(args, 3),
+            syscall_arg(args, 4),
+            syscall_arg(args, 5),
+            syscall_arg(args, 6),
+        )
     };
     Value::Number(result as i64)
 }

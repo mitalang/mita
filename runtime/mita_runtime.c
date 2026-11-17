@@ -386,6 +386,14 @@ mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags) 
         mita_panic("sigaction: invalid signal number");
     }
 
+    sigset_t block_set;
+    sigset_t old_set;
+    sigemptyset(&block_set);
+    sigaddset(&block_set, signo);
+    if (sigprocmask(SIG_BLOCK, &block_set, &old_set) != 0) {
+        mita_panic("sigaction: sigprocmask failed");
+    }
+
     struct sigaction action;
     memset(&action, 0, sizeof(action));
     sigemptyset(&action.sa_mask);
@@ -409,8 +417,10 @@ mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags) 
     }
 
     if (libc_sigaction()(signo, &action, NULL) != 0) {
+        sigprocmask(SIG_SETMASK, &old_set, NULL);
         mita_panic("sigaction failed");
     }
     signal_handlers[signo] = stored;
+    sigprocmask(SIG_SETMASK, &old_set, NULL);
     return mita_nil();
 }

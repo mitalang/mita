@@ -127,6 +127,7 @@ List: `lawa` (car), `kucha` (cdr), `upa` (cons)
 Same arithmetic and list functions as tree interpreter.
 Plus: `mite` (C FFI) - call C functions from shared libraries
 Plus system calls: `syscall`, `sys_getpid`, `sys_getppid`, `sys_getuid`, `sys_geteuid`, `sys_getgid`, `sys_getegid`, `sys_kill`, `sys_raise`, `sys_exit`, `sys_sigaction`
+Plus file helpers: `sys_read_file`, `sys_file_exists`; string suffix helper: `sys_string_ends_with`
 
 ## C FFI (mite)
 Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`
@@ -149,6 +150,7 @@ mita build sys.mita signal.mita app.mita -o app
 - native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.
+- Static file server: `examples/fileserver.mita` (VM only) with `examples/public/` content; run `mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public`.
 
 ## NATIVE BUILD (mita build)
 `mita build --target <triple> file.mita -o out` compiles MITA to a native Linux ELF:

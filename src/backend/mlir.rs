@@ -815,7 +815,7 @@ impl<'a> FnCtx<'a> {
             vals.push(self.gen_expr(arg)?);
         }
         while vals.len() < 7 {
-            vals.push(self.emit_nil());
+            vals.push(self.emit_int(0));
         }
         let result = self.fresh();
         let param_types = vec![VALUE_TY; 7].join(", ");

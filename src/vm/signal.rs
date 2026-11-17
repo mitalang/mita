@@ -35,12 +35,13 @@ extern "C" fn trampoline(sig: c_int) {
     };
 
     let closure = handler.closure.clone();
-    let args = if handler.arity > 0 {
-        vec![Value::Number(sig as i64)]
+    let arg = Value::Number(sig as i64);
+    let args: &[Value] = if handler.arity > 0 {
+        std::slice::from_ref(&arg)
     } else {
-        Vec::new()
+        &[]
     };
-    let _ = handler.vm.run_with_args(closure, &args);
+    let _ = handler.vm.run_with_args(closure, args);
 }
 
 pub enum Disposition {
