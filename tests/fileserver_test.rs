@@ -10,11 +10,15 @@ fn free_port() -> u16 {
 }
 
 fn request(port: u16, path: &str) -> String {
+    request_method("GET", port, path)
+}
+
+fn request_method(method: &str, port: u16, path: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     write!(
         stream,
-        "GET {} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-        path
+        "{} {} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        method, path
     )
     .unwrap();
     let mut response = String::new();
@@ -70,10 +74,18 @@ fn fileserver_serves_index_css_and_404() {
 
     let traversal = request(port, "/../Cargo.toml");
     assert!(
+        traversal.starts_with("HTTP/1.1 403"),
+        "traversal: {}",
+        traversal
+    );
+    assert!(
         !traversal.contains("name = \"mita\""),
         "traversal leaked Cargo.toml: {}",
         traversal
     );
+
+    let post = request_method("POST", port, "/");
+    assert!(post.starts_with("HTTP/1.1 405"), "post: {}", post);
 
     child.kill().ok();
     child.wait().ok();

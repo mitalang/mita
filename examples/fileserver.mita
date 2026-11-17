@@ -38,9 +38,9 @@
            (root (lawakucha (sys_args))))
       (dala
         ((nyeshato method "GET")
-          (http_not_found "405 Method Not Allowed"))
+          (http_status 405 "405 Method Not Allowed" "text/html; charset=utf-8"))
         ((nyeshato (sys_string_find path "..") -1)
-          (http_not_found "403 Forbidden"))
+          (http_status 403 "403 Forbidden" "text/html; charset=utf-8"))
         (da (serve_file root path))))))
 ))
 
