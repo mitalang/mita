@@ -521,6 +521,16 @@ impl Compiler {
             "upasi" => Some(53),
             "unusi" => Some(54),
             "nyasi" => Some(55),
+            "syscall" => Some(56),
+            "sys_getpid" => Some(57),
+            "sys_getppid" => Some(58),
+            "sys_getuid" => Some(59),
+            "sys_geteuid" => Some(60),
+            "sys_getgid" => Some(61),
+            "sys_getegid" => Some(62),
+            "sys_kill" => Some(63),
+            "sys_raise" => Some(64),
+            "sys_exit" => Some(65),
             _ => None,
         }
     }

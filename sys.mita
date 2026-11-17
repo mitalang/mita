@@ -1,0 +1,21 @@
+; sys.mita — MITA process/syscall library
+
+(sada (
+  ; getpid: (getpid) => process id
+  (getpid (muhe () (sys_getpid)))
+
+  ; getppid: parent process id
+  (getppid (muhe () (sys_getppid)))
+
+  ; getuid / geteuid / getgid / getegid
+  (getuid (muhe () (sys_getuid)))
+  (geteuid (muhe () (sys_geteuid)))
+  (getgid (muhe () (sys_getgid)))
+  (getegid (muhe () (sys_getegid)))
+
+  ; kill: send signal to pid
+  (kill (muhe (pid sig) (sys_kill pid sig)))
+
+  ; raise: send signal to current process
+  (raise (muhe (sig) (sys_raise sig)))
+))

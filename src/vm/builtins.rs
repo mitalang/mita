@@ -60,6 +60,16 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("upasi", builtin_consp);
     vm.register_builtin("unusi", builtin_atom);
     vm.register_builtin("nyasi", builtin_null);
+    vm.register_builtin("syscall", builtin_syscall);
+    vm.register_builtin("sys_getpid", builtin_sys_getpid);
+    vm.register_builtin("sys_getppid", builtin_sys_getppid);
+    vm.register_builtin("sys_getuid", builtin_sys_getuid);
+    vm.register_builtin("sys_geteuid", builtin_sys_geteuid);
+    vm.register_builtin("sys_getgid", builtin_sys_getgid);
+    vm.register_builtin("sys_getegid", builtin_sys_getegid);
+    vm.register_builtin("sys_kill", builtin_sys_kill);
+    vm.register_builtin("sys_raise", builtin_sys_raise);
+    vm.register_builtin("sys_exit", builtin_sys_exit);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -161,6 +171,106 @@ fn builtin_sys_args(vm: &mut VM, _args: &[Value]) -> Value {
         list = Value::Cons(Rc::new((Value::String(arg.clone().into()), list)));
     }
     list
+}
+
+fn syscall_arg(args: &[Value], index: usize) -> libc::c_long {
+    args.get(index)
+        .map(|value| value.as_number() as libc::c_long)
+        .unwrap_or(0)
+}
+
+fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() {
+        panic!("syscall expects at least 1 argument");
+    }
+    let nr = args[0].as_number() as libc::c_long;
+    let result = unsafe {
+        match args.len() - 1 {
+            0 => libc::syscall(nr),
+            1 => libc::syscall(nr, syscall_arg(args, 1)),
+            2 => libc::syscall(nr, syscall_arg(args, 1), syscall_arg(args, 2)),
+            3 => libc::syscall(
+                nr,
+                syscall_arg(args, 1),
+                syscall_arg(args, 2),
+                syscall_arg(args, 3),
+            ),
+            4 => libc::syscall(
+                nr,
+                syscall_arg(args, 1),
+                syscall_arg(args, 2),
+                syscall_arg(args, 3),
+                syscall_arg(args, 4),
+            ),
+            5 => libc::syscall(
+                nr,
+                syscall_arg(args, 1),
+                syscall_arg(args, 2),
+                syscall_arg(args, 3),
+                syscall_arg(args, 4),
+                syscall_arg(args, 5),
+            ),
+            6 => libc::syscall(
+                nr,
+                syscall_arg(args, 1),
+                syscall_arg(args, 2),
+                syscall_arg(args, 3),
+                syscall_arg(args, 4),
+                syscall_arg(args, 5),
+                syscall_arg(args, 6),
+            ),
+            n => panic!("syscall supports at most 7 arguments, got {}", n + 1),
+        }
+    };
+    Value::Number(result as i64)
+}
+
+fn builtin_sys_getpid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::getpid() } as i64)
+}
+
+fn builtin_sys_getppid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::getppid() } as i64)
+}
+
+fn builtin_sys_getuid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::getuid() } as i64)
+}
+
+fn builtin_sys_geteuid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::geteuid() } as i64)
+}
+
+fn builtin_sys_getgid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::getgid() } as i64)
+}
+
+fn builtin_sys_getegid(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::Number(unsafe { libc::getegid() } as i64)
+}
+
+fn builtin_sys_kill(_vm: &mut VM, args: &[Value]) -> Value {
+    let pid = args[0].as_number() as libc::pid_t;
+    let sig = args[1].as_number() as libc::c_int;
+    let result = unsafe { libc::kill(pid, sig) };
+    if result != 0 {
+        panic!("kill failed: errno {}", std::io::Error::last_os_error());
+    }
+    Value::Nil
+}
+
+fn builtin_sys_raise(_vm: &mut VM, args: &[Value]) -> Value {
+    let sig = args[0].as_number() as libc::c_int;
+    let result = unsafe { libc::raise(sig) };
+    if result != 0 {
+        panic!("raise failed: errno {}", std::io::Error::last_os_error());
+    }
+    Value::Nil
+}
+
+fn builtin_sys_exit(_vm: &mut VM, args: &[Value]) -> Value {
+    let code = args[0].as_number() as libc::c_int;
+    unsafe { libc::_exit(code) }
 }
 
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {
