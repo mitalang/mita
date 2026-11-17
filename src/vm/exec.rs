@@ -72,6 +72,17 @@ impl VM {
         self.globals.insert(name.to_string(), val);
     }
 
+    pub fn globals_snapshot(&self) -> HashMap<String, Value> {
+        self.globals.clone()
+    }
+
+    pub fn run_with_args(&mut self, closure: Rc<Closure>, args: &[Value]) -> Value {
+        for (i, arg) in args.iter().enumerate() {
+            self.regs[X10 as usize + i] = arg.clone();
+        }
+        self.run(closure)
+    }
+
     pub fn run(&mut self, closure: Rc<Closure>) -> Value {
         self.frames.push(CallFrame {
             closure: closure.clone(),

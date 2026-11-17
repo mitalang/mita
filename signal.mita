@@ -1,0 +1,8 @@
+; signal.mita — MITA signal library
+
+(sada (
+  ; sigaction: install a handler closure for a signal
+  ; handler: closure with 0 or 1 args, nil for SIG_DFL, nye for SIG_IGN
+  (sigaction (muhe (sig handler flags)
+    (sys_sigaction sig handler flags)))
+))

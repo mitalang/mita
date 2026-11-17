@@ -70,6 +70,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_kill", builtin_sys_kill);
     vm.register_builtin("sys_raise", builtin_sys_raise);
     vm.register_builtin("sys_exit", builtin_sys_exit);
+    vm.register_builtin("sys_sigaction", builtin_sys_sigaction);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -271,6 +272,28 @@ fn builtin_sys_raise(_vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_sys_exit(_vm: &mut VM, args: &[Value]) -> Value {
     let code = args[0].as_number() as libc::c_int;
     unsafe { libc::_exit(code) }
+}
+
+fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        panic!("sigaction expects 3 arguments");
+    }
+    let sig = args[0].as_number() as libc::c_int;
+    let disposition = match &args[1] {
+        Value::Nil => crate::vm::signal::Disposition::Default,
+        Value::Bool(false) => crate::vm::signal::Disposition::Ignore,
+        Value::Closure(closure) => crate::vm::signal::Disposition::Handler {
+            closure: closure.clone(),
+            arity: closure.func.num_params as usize,
+        },
+        other => panic!("sigaction: unsupported handler {:?}", other),
+    };
+    let flags = args[2].as_number() as libc::c_int;
+    let globals = vm.globals_snapshot();
+    if let Err(error) = crate::vm::signal::install(sig, disposition, flags, globals) {
+        panic!("sigaction: {}", error);
+    }
+    Value::Nil
 }
 
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {

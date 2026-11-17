@@ -531,6 +531,7 @@ impl Compiler {
             "sys_kill" => Some(63),
             "sys_raise" => Some(64),
             "sys_exit" => Some(65),
+            "sys_sigaction" => Some(66),
             _ => None,
         }
     }
