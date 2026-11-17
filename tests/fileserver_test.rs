@@ -99,21 +99,46 @@ fn fileserver_serves_index_css_and_404() {
         "missing startup log: {}",
         log
     );
-    assert!(log.contains("GET / 200"), "missing index access log: {}", log);
+    let index_len = std::fs::metadata(root.join("examples/public/index.html"))
+        .unwrap()
+        .len();
+    let css_len = std::fs::metadata(root.join("examples/public/style.css"))
+        .unwrap()
+        .len();
+
+    let index_line = log
+        .lines()
+        .find(|line| line.contains("\"GET / HTTP/1.1\" 200 "))
+        .unwrap_or_else(|| panic!("missing index access log: {}", log));
     assert!(
-        log.contains("GET /style.css 200"),
+        index_line.starts_with("127.0.0.1 - - ["),
+        "index log is not CLF: {}",
+        index_line
+    );
+    assert!(
+        index_line.contains(&format!("\"GET / HTTP/1.1\" 200 {}", index_len)),
+        "index log has wrong byte count: {}",
+        index_line
+    );
+
+    assert!(
+        log.contains(&format!("\"GET /style.css HTTP/1.1\" 200 {}", css_len)),
         "missing css access log: {}",
         log
     );
     assert!(
-        log.contains("GET /missing 404"),
+        log.contains("\"GET /missing HTTP/1.1\" 404 "),
         "missing 404 access log: {}",
         log
     );
     assert!(
-        log.contains("GET /../Cargo.toml 403"),
+        log.contains("\"GET /../Cargo.toml HTTP/1.1\" 403 "),
         "missing 403 access log: {}",
         log
     );
-    assert!(log.contains("POST / 405"), "missing 405 access log: {}", log);
+    assert!(
+        log.contains("\"POST / HTTP/1.1\" 405 "),
+        "missing 405 access log: {}",
+        log
+    );
 }

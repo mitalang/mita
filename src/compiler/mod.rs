@@ -537,6 +537,9 @@ impl Compiler {
             "sys_string_ends_with" => Some(69),
             "sys_log" => Some(70),
             "sys_peer_addr" => Some(71),
+            "sys_time_clf" => Some(72),
+            "sys_http_body_length" => Some(73),
+            "sys_access_log" => Some(74),
             _ => None,
         }
     }

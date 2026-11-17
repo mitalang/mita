@@ -15,6 +15,16 @@
 
   (url_decode (muhe (s) (sys_url_decode s)))
 
+  ; One Common Log Format line:
+  ; host ident authuser [date] "request" status bytes
+  (access_log (muhe (peer response req)
+    (sys_access_log peer
+      (lawa req)
+      (lawakucha req)
+      (lawa (kucha (kucha req)))
+      (lawa (kucha (kucha (kucha req))))
+      response)))
+
   (handle_connection (muhe (listen_fd handler)
     (zido ((client_fd (sys_accept listen_fd)))
       (dala ((aba client_fd 0) nye)
@@ -25,10 +35,7 @@
                      (peer (sys_peer_addr client_fd)))
                 (in
                   (sys_write client_fd response)
-                  (sys_log peer
-                    (lawa parsed)
-                    (lawakucha parsed)
-                    (sys_string_substr response 9 12))))))
+                  (access_log peer response parsed)))))
           (sys_close client_fd)
           da))))))
 

@@ -181,7 +181,7 @@ mita build sys.mita signal.mita app.mita -o app
 
 The handler runs in signal context. Keep it simple: avoid allocation, `beru`, list/string operations, and other non async-signal-safe work. In the VM, the handler runs in a separate VM built from the globals snapshot taken when `sigaction` was registered, so it does not see later global changes. Native handlers call the compiled closure directly. Use this for flags, `syscall`, `sys_exit`, and similar primitives.
 
-Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends_with`. `sys_log` prints a plain log line without quoting strings, and `sys_peer_addr` returns the client IP of an accepted socket.
+Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends_with`. `sys_log` prints a plain log line without quoting strings, `sys_peer_addr` returns the client IP of an accepted socket, `sys_access_log` writes one Common Log Format access line, `sys_time_clf` formats local time for Common Log Format, and `sys_http_body_length` returns the response body size in bytes.
 
 ### Static file server example
 
@@ -191,13 +191,13 @@ Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends
 mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public
 ```
 
-Open <http://127.0.0.1:8080/>. It serves `examples/public/index.html` for `/`, maps other paths under the root, sends `text/css` for `.css`, and rejects `..` traversal. Each request is logged to stdout:
+Open <http://127.0.0.1:8080/>. It serves `examples/public/index.html` for `/`, maps other paths under the root, sends `text/css` for `.css`, and rejects `..` traversal. Each request is logged to stdout in Common Log Format:
 
 ```text
 Server listening on 0.0.0.0:8080
-127.0.0.1 GET / 200
-127.0.0.1 GET /style.css 200
-127.0.0.1 GET /missing 404
+127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET / HTTP/1.1" 200 540
+127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET /style.css HTTP/1.1" 200 393
+127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET /missing HTTP/1.1" 404 13
 ```
 
 It is a VM example; the native backend does not yet implement the socket/HTTP builtins. Text files only: binary files are decoded as lossy UTF-8.

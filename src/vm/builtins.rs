@@ -76,6 +76,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_string_ends_with", builtin_string_ends_with);
     vm.register_builtin("sys_log", builtin_sys_log);
     vm.register_builtin("sys_peer_addr", builtin_sys_peer_addr);
+    vm.register_builtin("sys_time_clf", builtin_time_clf);
+    vm.register_builtin("sys_http_body_length", builtin_http_body_length);
+    vm.register_builtin("sys_access_log", builtin_access_log);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -573,6 +576,92 @@ fn builtin_sys_peer_addr(vm: &mut VM, args: &[Value]) -> Value {
         },
         _ => Value::String("?".into()),
     }
+}
+
+/// Current local time in Common Log Format, e.g. `17/Nov/2026:15:30:00 +0000`.
+fn clf_time() -> String {
+    const FALLBACK: &str = "01/Jan/1970:00:00:00 +0000";
+    unsafe {
+        let now = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&now, &mut tm).is_null() {
+            return FALLBACK.to_string();
+        }
+        let fmt = CString::new("%d/%b/%Y:%H:%M:%S %z").unwrap();
+        let mut buf = [0 as libc::c_char; 64];
+        let written = libc::strftime(buf.as_mut_ptr(), buf.len(), fmt.as_ptr(), &tm);
+        if written == 0 {
+            return FALLBACK.to_string();
+        }
+        CStr::from_ptr(buf.as_ptr())
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+fn builtin_time_clf(_vm: &mut VM, _args: &[Value]) -> Value {
+    Value::String(clf_time().into())
+}
+
+fn http_body_len(response: &str) -> usize {
+    let body_start = response
+        .find("\r\n\r\n")
+        .map(|i| i + 4)
+        .or_else(|| response.find("\n\n").map(|i| i + 2))
+        .unwrap_or(response.len());
+    response.len() - body_start
+}
+
+/// Number of body bytes in a complete HTTP response string.
+fn builtin_http_body_length(_vm: &mut VM, args: &[Value]) -> Value {
+    let response = match args.get(0) {
+        Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
+        _ => return Value::Number(0),
+    };
+    Value::Number(http_body_len(response) as i64)
+}
+
+fn log_field(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::String(s) | Value::Symbol(s)) => s.to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Bool(b)) => if *b { "da" } else { "nye" }.to_string(),
+        _ => "-".to_string(),
+    }
+}
+
+/// Write one Common Log Format access line:
+/// `host - - [date] "method target version" status bytes`.
+fn builtin_access_log(_vm: &mut VM, args: &[Value]) -> Value {
+    let peer = log_field(args.get(0));
+    let method = log_field(args.get(1));
+    let path = log_field(args.get(2));
+    let query = log_field(args.get(3));
+    let version = log_field(args.get(4));
+    let response = log_field(args.get(5));
+    let status = response.split_whitespace().nth(1).unwrap_or("-");
+    let bytes = http_body_len(&response);
+    let target = if query.is_empty() {
+        path
+    } else {
+        format!("{}?{}", path, query)
+    };
+    let size = if bytes == 0 {
+        "-".to_string()
+    } else {
+        bytes.to_string()
+    };
+    println!(
+        "{} - - [{}] \"{} {} {}\" {} {}",
+        peer,
+        clf_time(),
+        method,
+        target,
+        version,
+        status,
+        size
+    );
+    Value::Nil
 }
 
 fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
