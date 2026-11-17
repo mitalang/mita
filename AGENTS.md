@@ -128,6 +128,7 @@ Same arithmetic and list functions as tree interpreter.
 Plus: `mite` (C FFI) - call C functions from shared libraries
 Plus system calls: `syscall`, `sys_getpid`, `sys_getppid`, `sys_getuid`, `sys_geteuid`, `sys_getgid`, `sys_getegid`, `sys_kill`, `sys_raise`, `sys_exit`, `sys_sigaction`
 Plus file helpers: `sys_read_file`, `sys_file_exists`; string suffix helper: `sys_string_ends_with`
+Plus logging helpers: `sys_log` (raw line to stdout), `sys_peer_addr` (client IP of an accepted socket)
 
 ## C FFI (mite)
 Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`

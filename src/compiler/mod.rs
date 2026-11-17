@@ -535,6 +535,8 @@ impl Compiler {
             "sys_read_file" => Some(67),
             "sys_file_exists" => Some(68),
             "sys_string_ends_with" => Some(69),
+            "sys_log" => Some(70),
+            "sys_peer_addr" => Some(71),
             _ => None,
         }
     }

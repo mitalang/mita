@@ -74,6 +74,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_read_file", builtin_read_file);
     vm.register_builtin("sys_file_exists", builtin_file_exists);
     vm.register_builtin("sys_string_ends_with", builtin_string_ends_with);
+    vm.register_builtin("sys_log", builtin_sys_log);
+    vm.register_builtin("sys_peer_addr", builtin_sys_peer_addr);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -540,6 +542,37 @@ fn builtin_print(_vm: &mut VM, args: &[Value]) -> Value {
     }
     println!();
     Value::Nil
+}
+
+/// Print a plain log line to stdout (strings are not quoted).
+fn builtin_sys_log(_vm: &mut VM, args: &[Value]) -> Value {
+    let mut line = String::new();
+    for (i, arg) in args.iter().enumerate() {
+        if i > 0 {
+            line.push(' ');
+        }
+        match arg {
+            Value::String(s) | Value::Symbol(s) => line.push_str(s),
+            Value::Number(n) => line.push_str(&n.to_string()),
+            Value::Bool(b) => line.push_str(if *b { "da" } else { "nye" }),
+            Value::Nil => line.push_str("nya"),
+            other => line.push_str(&other.to_string()),
+        }
+    }
+    println!("{}", line);
+    Value::Nil
+}
+
+/// Return the peer IP address of an accepted client socket.
+fn builtin_sys_peer_addr(vm: &mut VM, args: &[Value]) -> Value {
+    let fd = args[0].as_number();
+    match vm.sockets.get(&fd) {
+        Some(Socket::Stream(stream)) => match stream.peer_addr() {
+            Ok(addr) => Value::String(addr.ip().to_string().into()),
+            Err(_) => Value::String("?".into()),
+        },
+        _ => Value::String("?".into()),
+    }
 }
 
 fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {

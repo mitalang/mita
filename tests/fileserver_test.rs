@@ -41,7 +41,7 @@ fn fileserver_serves_index_css_and_404() {
             &port_arg,
             "examples/public",
         ])
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
@@ -88,5 +88,32 @@ fn fileserver_serves_index_css_and_404() {
     assert!(post.starts_with("HTTP/1.1 405"), "post: {}", post);
 
     child.kill().ok();
+    let mut log = String::new();
+    if let Some(mut out) = child.stdout.take() {
+        out.read_to_string(&mut log).unwrap();
+    }
     child.wait().ok();
+
+    assert!(
+        log.contains("Server listening on 0.0.0.0:"),
+        "missing startup log: {}",
+        log
+    );
+    assert!(log.contains("GET / 200"), "missing index access log: {}", log);
+    assert!(
+        log.contains("GET /style.css 200"),
+        "missing css access log: {}",
+        log
+    );
+    assert!(
+        log.contains("GET /missing 404"),
+        "missing 404 access log: {}",
+        log
+    );
+    assert!(
+        log.contains("GET /../Cargo.toml 403"),
+        "missing 403 access log: {}",
+        log
+    );
+    assert!(log.contains("POST / 405"), "missing 405 access log: {}", log);
 }
