@@ -56,6 +56,7 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_kill(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_raise(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_sys_exit(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sigaction(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
 ];
 
 /// A parsed function definition pending compilation.
@@ -1141,6 +1142,10 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "sys_exit" => Builtin::Runtime {
             name: "mita_sys_exit",
             arity: 1,
+        },
+        "sys_sigaction" => Builtin::Runtime {
+            name: "mita_sigaction",
+            arity: 3,
         },
         "syscall" => Builtin::Syscall,
         _ => return None,

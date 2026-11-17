@@ -152,6 +152,35 @@ HTTP helpers live in `http.mita`; load it after `net.mita`:
 mita odomu.mita net.mita http.mita app.mita
 ```
 
+### System library (sys.mita / signal.mita)
+
+Process and syscall helpers are in `sys.mita`; signal handlers are in `signal.mita`. Load them explicitly:
+
+```bash
+mita sys.mita signal.mita app.mita
+mita build sys.mita signal.mita app.mita -o app
+```
+
+```lisp
+(getpid)                  ; process id
+(getppid)
+(getuid) (geteuid) (getgid) (getegid)
+(kill pid sig)
+(raise sig)
+(syscall nr a1 a2 a3 a4 a5 a6) ; raw Linux syscall, 1-7 args
+(sys_exit code)           ; _exit, no cleanup
+(sigaction sig handler flags)
+```
+
+`sigaction` uses asynchronous MITA callbacks:
+
+```lisp
+(sigaction 10 (muhe (sig) (sys_exit 42)) 0)
+(raise 10)
+```
+
+The handler runs in signal context. Keep it simple: avoid allocation, `beru`, list/string operations, and other non async-signal-safe work. In the VM, the handler runs in a separate VM built from the globals snapshot taken when `sigaction` was registered, so it does not see later global changes. Native handlers call the compiled closure directly. Use this for flags, `syscall`, `sys_exit`, and similar primitives.
+
 ### Pre-defined variables
 
 * `da` True in boolean

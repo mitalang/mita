@@ -101,5 +101,6 @@ mita_value mita_getegid(void);
 mita_value mita_kill(mita_value pid, mita_value sig);
 mita_value mita_raise(mita_value sig);
 mita_value mita_sys_exit(mita_value code);
+mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags);
 
 #endif /* MITA_RUNTIME_H */

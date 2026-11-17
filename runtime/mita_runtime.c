@@ -10,12 +10,17 @@
 
 #include "mita_runtime.h"
 
+#include <dlfcn.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+
+#ifndef NSIG
+#define NSIG 65
+#endif
 
 static mita_value make_tagged(int64_t tag, int64_t payload) {
     mita_value v;
@@ -341,4 +346,71 @@ mita_value mita_raise(mita_value sig) {
 
 mita_value mita_sys_exit(mita_value code) {
     _exit((int)as_number(code, "sys_exit"));
+}
+
+/* ===== signal handlers (B: async callback into compiled MITA) ===== */
+
+static mita_value signal_handlers[NSIG];
+
+typedef int (*libc_sigaction_fn)(int, const struct sigaction *, struct sigaction *);
+
+static libc_sigaction_fn libc_sigaction(void) {
+    static libc_sigaction_fn fn;
+    if (fn == NULL) {
+        fn = (libc_sigaction_fn)dlsym(RTLD_NEXT, "sigaction");
+        if (fn == NULL) {
+            mita_panic("cannot resolve libc sigaction");
+        }
+    }
+    return fn;
+}
+
+static void signal_trampoline(int sig) {
+    if (sig < 0 || sig >= NSIG) {
+        return;
+    }
+    mita_value handler = signal_handlers[sig];
+    if (handler.tag != MITA_TAG_CLOSURE) {
+        return;
+    }
+    struct mita_closure *closure =
+        (struct mita_closure *)(intptr_t)handler.payload;
+    mita_value arg = mita_int((int64_t)sig);
+    mita_call(handler, closure->arity > 0 ? &arg : NULL,
+              closure->arity > 0 ? 1 : 0);
+}
+
+mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags) {
+    int signo = (int)as_number(sig, "sigaction");
+    if (signo <= 0 || signo >= NSIG) {
+        mita_panic("sigaction: invalid signal number");
+    }
+
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = (int)as_number(flags, "sigaction");
+
+    mita_value stored = mita_nil();
+    if (handler.tag == MITA_TAG_NIL) {
+        action.sa_handler = SIG_DFL;
+    } else if (handler.tag == MITA_TAG_BOOL && handler.payload == 0) {
+        action.sa_handler = SIG_IGN;
+    } else if (handler.tag == MITA_TAG_CLOSURE) {
+        struct mita_closure *closure =
+            (struct mita_closure *)(intptr_t)handler.payload;
+        if (closure->arity > 1) {
+            mita_panic("sigaction: handler must take 0 or 1 arguments");
+        }
+        action.sa_handler = signal_trampoline;
+        stored = handler;
+    } else {
+        mita_panic("sigaction: unsupported handler");
+    }
+
+    if (libc_sigaction()(signo, &action, NULL) != 0) {
+        mita_panic("sigaction failed");
+    }
+    signal_handlers[signo] = stored;
+    return mita_nil();
 }

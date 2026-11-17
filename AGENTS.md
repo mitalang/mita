@@ -52,6 +52,8 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 ├── odomu.mita       # Generic standard library
 ├── net.mita         # Socket primitives
 ├── http.mita        # HTTP server library
+├── sys.mita         # Syscall / process library
+├── signal.mita      # Signal (sigaction) library
 └── AGENTS.md        # This file
 ```
 
@@ -68,7 +70,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 | Modify compiler | `src/compiler/mod.rs` | `compile_expr()`, `compile_call()`, register allocation |
 | Modify CLI behavior | `src/main.rs` | REPL, flags, file loading, panic recovery |
 | Add language examples | `examples/*.mita` | MITA source files |
-| Update stdlib | `odomu.mita` (core), `net.mita` (sockets), `http.mita` (HTTP) | Loaded in that order by CLI |
+| Update stdlib | `odomu.mita` (core), `net.mita` (sockets), `http.mita` (HTTP), `sys.mita` (syscalls), `signal.mita` (signals) | Loaded explicitly by CLI |
 | Add C FFI function | `src/vm/builtins.rs` | `builtin_ffi_exec()`, uses `libloading` |
 | Add native codegen | `src/backend/mlir.rs` | `compile()` emits LLVM-dialect MLIR |
 | Change native build pipeline | `src/backend/build.rs` | `build_files()`, `cc_for_target()`, `llc_target_args()` |
@@ -79,7 +81,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Library + binary**: `src/lib.rs` exports public API; `src/main.rs` is the CLI binary
 - **Panic-driven errors**: `errorf()` panics with `panic_any(Error(...))`; CLI recovers via `catch_unwind`
 - **MITA naming**: Built-ins use fictional language names (`celi` = +, `movo` = -, `shato` = ==)
-- **External dependencies**: `libloading` for C FFI (only dependency)
+- **External dependencies**: `libloading` for C FFI, `libc` for VM syscalls/signals
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
@@ -124,6 +126,7 @@ List: `lawa` (car), `kucha` (cdr), `upa` (cons)
 ### VM Builtins (src/vm/builtins.rs)
 Same arithmetic and list functions as tree interpreter.
 Plus: `mite` (C FFI) - call C functions from shared libraries
+Plus system calls: `syscall`, `sys_getpid`, `sys_getppid`, `sys_getuid`, `sys_geteuid`, `sys_getgid`, `sys_getegid`, `sys_kill`, `sys_raise`, `sys_exit`, `sys_sigaction`
 
 ## C FFI (mite)
 Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`
@@ -131,6 +134,21 @@ Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`
 - Calls C function with 0-2 `int64_t` arguments
 - Returns `int64_t` as MITA number
 - Example: `(mite "libm.so" "pow" 2 3)` → `8`
+
+## SYSTEM LIBRARY (sys.mita / signal.mita)
+Load explicitly; neither is auto-included:
+
+```bash
+mita sys.mita signal.mita app.mita
+mita build sys.mita signal.mita app.mita -o app
+```
+
+- `sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise`
+- `signal.mita`: `sigaction`
+- direct builtins: `syscall` (1–7 args), `sys_exit`
+- native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
+- `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
+- Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.
 
 ## NATIVE BUILD (mita build)
 `mita build --target <triple> file.mita -o out` compiles MITA to a native Linux ELF:

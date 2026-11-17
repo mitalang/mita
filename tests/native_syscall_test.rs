@@ -18,7 +18,7 @@ fn tools_available() -> bool {
         })
 }
 
-fn build_and_run(source: &str) -> std::process::Output {
+fn build_with_libs(source: &str, libs: &[&str], target: &str) -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
@@ -30,20 +30,35 @@ fn build_and_run(source: &str) -> std::process::Output {
     let prog = dir.join("prog.mita");
     std::fs::write(&prog, source).unwrap();
     let exe = dir.join("prog");
+    let mut inputs: Vec<String> = libs
+        .iter()
+        .map(|lib| root.join(lib).display().to_string())
+        .collect();
+    inputs.push(prog.display().to_string());
     build_files(
-        &[
-            root.join("sys.mita").display().to_string(),
-            prog.display().to_string(),
-        ],
+        &inputs,
         &BuildOptions {
-            target: "x86_64-unknown-linux-gnu".into(),
+            target: target.into(),
             output: exe.clone(),
             emit_mlir: None,
             keep_temps: false,
         },
     )
     .unwrap();
+    exe
+}
+
+fn build_and_run_with_libs(source: &str, libs: &[&str]) -> std::process::Output {
+    let exe = build_with_libs(source, libs, "x86_64-unknown-linux-gnu");
     Command::new(&exe).output().unwrap()
+}
+
+fn build_and_run(source: &str) -> std::process::Output {
+    build_and_run_with_libs(source, &["sys.mita"])
+}
+
+fn build_and_run_with_signals(source: &str) -> std::process::Output {
+    build_and_run_with_libs(source, &["sys.mita", "signal.mita"])
 }
 
 #[test]
@@ -80,4 +95,68 @@ fn native_sys_exit_uses_process_exit() {
     }
     let out = build_and_run("(sys_exit 42)");
     assert_eq!(out.status.code(), Some(42));
+}
+
+#[test]
+fn native_signal_handler_runs_closure() {
+    if !tools_available() {
+        return;
+    }
+    let out = build_and_run_with_signals(
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+    );
+    assert_eq!(out.status.code(), Some(42));
+}
+
+#[test]
+fn native_zero_arg_signal_handler() {
+    if !tools_available() {
+        return;
+    }
+    let out = build_and_run_with_signals(
+        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise 10)",
+    );
+    assert_eq!(out.status.code(), Some(43));
+}
+
+fn cross_enabled() -> bool {
+    std::env::var("MITA_TEST_CROSS").as_deref() == Ok("1")
+}
+
+fn run_qemu(arch: &str, exe: &PathBuf) -> std::process::Output {
+    let (qemu, sysroot) = if arch == "aarch64" {
+        ("qemu-aarch64", "/usr/aarch64-linux-gnu")
+    } else {
+        ("qemu-riscv64", "/usr/riscv64-linux-gnu")
+    };
+    Command::new(qemu)
+        .args(["-L", sysroot, exe.to_str().unwrap()])
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn native_sigaction_aarch64() {
+    if !cross_enabled() {
+        return;
+    }
+    let exe = build_with_libs(
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        &["sys.mita", "signal.mita"],
+        "aarch64-unknown-linux-gnu",
+    );
+    assert_eq!(run_qemu("aarch64", &exe).status.code(), Some(42));
+}
+
+#[test]
+fn native_sigaction_riscv64() {
+    if !cross_enabled() {
+        return;
+    }
+    let exe = build_with_libs(
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        &["sys.mita", "signal.mita"],
+        "riscv64-unknown-linux-gnu",
+    );
+    assert_eq!(run_qemu("riscv64", &exe).status.code(), Some(42));
 }
