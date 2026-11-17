@@ -10,9 +10,12 @@
 
 #include "mita_runtime.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 static mita_value make_tagged(int64_t tag, int64_t payload) {
     mita_value v;
@@ -275,4 +278,67 @@ mita_value mita_print(mita_value *args, int64_t argc) {
     }
     putchar('\n');
     return mita_nil();
+}
+
+/* ===== syscall / process primitives ===== */
+
+mita_value mita_syscall(mita_value nr, mita_value a1, mita_value a2,
+                        mita_value a3, mita_value a4, mita_value a5,
+                        mita_value a6) {
+    long result = syscall(
+        (long)as_number(nr, "syscall"),
+        (long)as_number(a1, "syscall"),
+        (long)as_number(a2, "syscall"),
+        (long)as_number(a3, "syscall"),
+        (long)as_number(a4, "syscall"),
+        (long)as_number(a5, "syscall"),
+        (long)as_number(a6, "syscall"));
+    return mita_int((int64_t)result);
+}
+
+mita_value mita_getpid(void) {
+    return mita_int((int64_t)syscall(SYS_getpid));
+}
+
+mita_value mita_getppid(void) {
+    return mita_int((int64_t)syscall(SYS_getppid));
+}
+
+mita_value mita_getuid(void) {
+    return mita_int((int64_t)syscall(SYS_getuid));
+}
+
+mita_value mita_geteuid(void) {
+    return mita_int((int64_t)syscall(SYS_geteuid));
+}
+
+mita_value mita_getgid(void) {
+    return mita_int((int64_t)syscall(SYS_getgid));
+}
+
+mita_value mita_getegid(void) {
+    return mita_int((int64_t)syscall(SYS_getegid));
+}
+
+mita_value mita_kill(mita_value pid, mita_value sig) {
+    long result = syscall(SYS_kill, (long)as_number(pid, "kill"),
+                          (long)as_number(sig, "kill"));
+    if (result != 0) {
+        mita_panic("kill failed");
+    }
+    return mita_nil();
+}
+
+mita_value mita_raise(mita_value sig) {
+    long pid = syscall(SYS_getpid);
+    long tid = syscall(SYS_gettid);
+    long result = syscall(SYS_tgkill, pid, tid, (long)as_number(sig, "raise"));
+    if (result != 0) {
+        mita_panic("raise failed");
+    }
+    return mita_nil();
+}
+
+mita_value mita_sys_exit(mita_value code) {
+    _exit((int)as_number(code, "sys_exit"));
 }

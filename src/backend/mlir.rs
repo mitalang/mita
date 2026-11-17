@@ -46,6 +46,16 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_make_closure(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
+    "llvm.func @mita_syscall(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_getpid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_getppid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_getuid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_geteuid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_getgid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_getegid() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_kill(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_raise(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_exit(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
 ];
 
 /// A parsed function definition pending compilation.
@@ -628,6 +638,10 @@ impl<'a> FnCtx<'a> {
                 Builtin::Binary(f) => self.gen_binary(&args, f),
                 Builtin::Unary(f) => self.gen_unary(&args, f),
                 Builtin::Print => self.gen_print(&args),
+                Builtin::Runtime { name, arity } => {
+                    self.gen_runtime_call(name, arity, &args)
+                }
+                Builtin::Syscall => self.gen_syscall(&args),
             };
         }
         if let Some(arity) = self.shared.known_fns.get(&name).copied() {
@@ -751,6 +765,65 @@ impl<'a> FnCtx<'a> {
         self.body.push_str(&format!(
             "    {} = llvm.call @mita_print({}, {}) : (!llvm.ptr, i64) -> {}\n",
             result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    /// A fixed-arity C runtime builtin: `name(arg0, ..., argN)`.
+    fn gen_runtime_call(
+        &mut self,
+        name: &str,
+        arity: usize,
+        args: &[Rc<Expr>],
+    ) -> Result<String, String> {
+        if args.len() != arity {
+            return Err(format!(
+                "{}: expected {} arguments, got {}",
+                name,
+                arity,
+                args.len()
+            ));
+        }
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let result = self.fresh();
+        let param_types = vec![VALUE_TY; arity].join(", ");
+        self.body.push_str(&format!(
+            "    {} = llvm.call @{}({}) : ({}) -> {}\n",
+            result,
+            name,
+            vals.join(", "),
+            param_types,
+            VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    /// `syscall`: 1–7 args; pad the C 7-argument ABI with nil.
+    fn gen_syscall(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.is_empty() || args.len() > 7 {
+            return Err(format!(
+                "syscall expects 1 to 7 arguments, got {}",
+                args.len()
+            ));
+        }
+        let mut vals = Vec::with_capacity(7);
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        while vals.len() < 7 {
+            vals.push(self.emit_nil());
+        }
+        let result = self.fresh();
+        let param_types = vec![VALUE_TY; 7].join(", ");
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_syscall({}) : ({}) -> {}\n",
+            result,
+            vals.join(", "),
+            param_types,
+            VALUE_TY
         ));
         Ok(result)
     }
@@ -1004,6 +1077,8 @@ enum Builtin {
     Binary(&'static str),
     Unary(&'static str),
     Print,
+    Runtime { name: &'static str, arity: usize },
+    Syscall,
 }
 
 /// Whether `name` is a special form (reserved syntax, not shadowable).
@@ -1031,6 +1106,43 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "lawa" => Builtin::Unary("mita_car"),
         "kucha" => Builtin::Unary("mita_cdr"),
         "beru" => Builtin::Print,
+        "sys_getpid" => Builtin::Runtime {
+            name: "mita_getpid",
+            arity: 0,
+        },
+        "sys_getppid" => Builtin::Runtime {
+            name: "mita_getppid",
+            arity: 0,
+        },
+        "sys_getuid" => Builtin::Runtime {
+            name: "mita_getuid",
+            arity: 0,
+        },
+        "sys_geteuid" => Builtin::Runtime {
+            name: "mita_geteuid",
+            arity: 0,
+        },
+        "sys_getgid" => Builtin::Runtime {
+            name: "mita_getgid",
+            arity: 0,
+        },
+        "sys_getegid" => Builtin::Runtime {
+            name: "mita_getegid",
+            arity: 0,
+        },
+        "sys_kill" => Builtin::Runtime {
+            name: "mita_kill",
+            arity: 2,
+        },
+        "sys_raise" => Builtin::Runtime {
+            name: "mita_raise",
+            arity: 1,
+        },
+        "sys_exit" => Builtin::Runtime {
+            name: "mita_sys_exit",
+            arity: 1,
+        },
+        "syscall" => Builtin::Syscall,
         _ => return None,
     })
 }

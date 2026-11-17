@@ -88,4 +88,18 @@ mita_value mita_print_value(mita_value v);
 /* Fatal runtime error: print message to stderr and abort. */
 _Noreturn void mita_panic(const char *msg);
 
+/* Syscall/process primitives. */
+mita_value mita_syscall(mita_value nr, mita_value a1, mita_value a2,
+                        mita_value a3, mita_value a4, mita_value a5,
+                        mita_value a6);
+mita_value mita_getpid(void);
+mita_value mita_getppid(void);
+mita_value mita_getuid(void);
+mita_value mita_geteuid(void);
+mita_value mita_getgid(void);
+mita_value mita_getegid(void);
+mita_value mita_kill(mita_value pid, mita_value sig);
+mita_value mita_raise(mita_value sig);
+mita_value mita_sys_exit(mita_value code);
+
 #endif /* MITA_RUNTIME_H */
