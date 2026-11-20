@@ -65,6 +65,9 @@ and the roadmap, write it down here, and continue.
   `num_params` is the minimum arity; `num_fixed` is the number of fixed slots.
 - `while` is a special form, returns `nil`, and uses the standard truthiness
   rule (only `da`/`Bool(true)`). Native `while` is deferred.
+- `case` evaluates its key once, compares datums with `shato` semantics, and
+  returns `nil` when nothing matches and there is no `else`. Native `case` is
+  deferred.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

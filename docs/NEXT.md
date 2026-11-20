@@ -158,24 +158,43 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/arity_test.rs`
 - [x] full `cargo test` green, commit with R7.2
 
-## Next: R7.3 — while loops
+## R7.3 — while loops (complete)
 
-Add a `while` special form.
+- [x] `(while test body)` special form, returns `nil`
+- [x] standard `da`-only truthiness
+- [x] updates enclosing `zido`/`letrec` cells and globals
+- [x] nested loops
+- [x] clean errors from the body
+- [x] permanent tests in `tests/loop_test.rs`
+- [x] full `cargo test` green, commit with R7.3
 
-- `(while test body)` evaluates `test`; while truthy, evaluates `body` and
-  repeats. Returns `nil`.
-- Truthiness follows the existing rule: only `da`/`Bool(true)` is true.
-- `body` is a single form; use `in` to sequence multiple expressions.
-- `movo` updates shared cells inside the loop; locals declared by an enclosing
-  `zido`/`letrec` are visible.
-- Nested loops work.
-- VM-only for now; native support is deferred.
+## Next: R7.4 — case dispatch
+
+Add `case` for multi-way dispatch on a key evaluated once.
+
+```lisp
+(case 2
+  ((1) 'one)
+  ((2 3) 'two-or-three)
+  (else 'other))   ; => two-or-three
+```
+
+- `(case key ((datum ...) expr) ... (else expr))`.
+- `key` is evaluated exactly once.
+- Datums are literal atoms (numbers, strings, chars, symbols, booleans, nil) or
+  quoted literals; clauses may list several datums.
+- Comparison uses `shato` semantics.
+- `else` may be a bare atom or `(else expr)`; the last clause can also be a
+  bare expression.
+- No matching clause and no else returns `nil`.
+- Clauses compile non-tail for simplicity; the result is returned normally.
+- VM-only for now; native `case` is deferred.
 
 Acceptance:
-- [ ] top-level counter loop computes a sum (`i` 0..4 → 10)
-- [ ] `(while nye 1)` returns `nil` without running the body
-- [ ] a `zido`-local counter loop works
-- [ ] nested loops work
-- [ ] a non-`da` truthy value (number/string) stops immediately
-- [ ] permanent tests in `tests/loop_test.rs`
-- [ ] full `cargo test` green, commit with R7.3
+- [ ] number case selects the right clause
+- [ ] multiple datums in one clause work
+- [ ] string, char, symbol, bool, and nil keys work
+- [ ] `else` and no-match behavior
+- [ ] side-effecting key expression is evaluated once
+- [ ] permanent tests in `tests/case_test.rs`
+- [ ] full `cargo test` green, commit with R7.4

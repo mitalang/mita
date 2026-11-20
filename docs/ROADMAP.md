@@ -77,8 +77,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R7.1: `letrec`, named let
 - [x] R7.2: rest args combined with fixed params
-- [ ] R7.3: `while` loops
-- [ ] R7.4: internal defines
+- [x] R7.3: `while` loops
+- [ ] R7.4: `case` dispatch
+- [ ] R7.5: internal defines
 - [ ] Rest args combined with fixed params; `&optional` / `&key`
 - [ ] Multiple values and destructuring
 - [ ] `do` / `while` / `for` or guaranteed native TCO

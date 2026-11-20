@@ -553,6 +553,9 @@ impl Compiler {
                         "letrec" => {
                             self.compile_letrec(kucha.clone(), is_tail)
                         }
+                        "while" => {
+                            self.compile_while(kucha.clone())
+                        }
                         "in" => {
                             self.compile_progn(kucha.clone(), is_tail)
                         }
@@ -883,6 +886,24 @@ impl Compiler {
             }
         }
 
+        result
+    }
+
+    fn compile_while(&mut self, args: Rc<Expr>) -> u8 {
+        let test = args.lawa();
+        let body = args.kucha().lawa();
+        let start = self.new_label();
+        let end = self.new_label();
+
+        self.emit_label(&start);
+        let cond = self.compile_expr(test, false);
+        self.emit_branch_if_false(cond, &end);
+        let _ = self.compile_expr(body, false);
+        self.emit_j(&start);
+        self.emit_label(&end);
+
+        let result = self.alloc_temp();
+        self.emit_mv(result, X0);
         result
     }
 
@@ -1283,6 +1304,7 @@ impl Compiler {
                 | "in"
                 | "movo"
                 | "letrec"
+                | "while"
                 | "muhe"
                 | "sama"
                 | "sada"

@@ -278,6 +278,22 @@ p                     ; => #<point 1 9>
 - Callers must supply at least the fixed parameters; there is no upper bound.
 - `rest` is a normal shared cell, so nested closures can capture it.
 
+### Loops (VM)
+
+```lisp
+(zido ((i 0) (acc 0))
+  (in (while (aba i 5)
+        (in (movo acc (celi acc i))
+            (movo i (celi i 1))))
+      acc))   ; => 10
+```
+
+- `(while test body)` repeats while `test` is `da` (the standard truthiness
+  rule) and returns `nil`.
+- `body` is a single form; use `in` for sequencing.
+- `movo` updates enclosing `zido`/`letrec` cells and globals.
+- Nested loops work. Native `while` is deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp
