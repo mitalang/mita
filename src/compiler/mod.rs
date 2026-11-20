@@ -664,6 +664,9 @@ impl Compiler {
         } else {
             self.emit_call(result_reg, call_reg, argc as u8);
         }
+        // Argument and callee temporaries are dead once the call returns;
+        // only the result register stays live.
+        self.next_reg = result_reg.saturating_add(1);
         result_reg
     }
 
@@ -818,6 +821,7 @@ impl Compiler {
         let body = args.kucha().lawa();
 
         let mut saved = Vec::new();
+        let base = self.next_reg;
         let mut current = bindings;
         while !current.is_nil() {
             let binding = current.lawa();
@@ -829,6 +833,7 @@ impl Compiler {
             self.emit_storecell(slot, val_reg);
             let previous = self.locals.insert(var_tok.text.clone(), slot);
             saved.push((var_tok.text.clone(), previous));
+            self.next_reg = base;
 
             current = current.kucha();
         }
@@ -846,6 +851,7 @@ impl Compiler {
             }
         }
 
+        self.next_reg = result.saturating_add(1);
         result
     }
 
@@ -856,6 +862,7 @@ impl Compiler {
         let mut saved = Vec::new();
         let mut inits = Vec::new();
         let mut current = bindings;
+        let base = self.next_reg;
         while !current.is_nil() {
             let binding = current.lawa();
             let var_tok = binding
@@ -874,6 +881,7 @@ impl Compiler {
         for (slot, init) in inits {
             let value = self.compile_expr(init, false);
             self.emit_storecell(slot, value);
+            self.next_reg = base;
         }
 
         let result = self.compile_expr(body, is_tail);
@@ -889,6 +897,7 @@ impl Compiler {
             }
         }
 
+        self.next_reg = result.saturating_add(1);
         result
     }
 
@@ -960,6 +969,7 @@ impl Compiler {
         }
 
         self.emit_label(&end);
+        self.next_reg = result.saturating_add(1);
         result
     }
 
@@ -968,16 +978,20 @@ impl Compiler {
         let body = args.kucha().lawa();
         let start = self.new_label();
         let end = self.new_label();
+        let base = self.next_reg;
 
         self.emit_label(&start);
         let cond = self.compile_expr(test, false);
         self.emit_branch_if_false(cond, &end);
+        self.next_reg = base;
         let _ = self.compile_expr(body, false);
+        self.next_reg = base;
         self.emit_j(&start);
         self.emit_label(&end);
 
         let result = self.alloc_temp();
         self.emit_mv(result, X0);
+        self.next_reg = result.saturating_add(1);
         result
     }
 
@@ -986,8 +1000,10 @@ impl Compiler {
         let end_label = self.new_label();
         let result_reg = self.alloc_temp();
         self.emit_mv(result_reg, X0);
+        let clause_base = self.next_reg;
 
         while !current.is_nil() {
+            self.next_reg = clause_base;
             let clause = current.lawa();
             let remaining = current.kucha();
             let is_last_clause = remaining.is_nil();
@@ -1057,6 +1073,7 @@ impl Compiler {
             // else. If its test fails, evaluate the whole clause instead of
             // falling through with nil.
             if is_last_clause {
+                self.next_reg = clause_base;
                 let fallback_reg = self.compile_expr(clause, is_tail);
                 if fallback_reg != result_reg {
                     self.emit_mv(result_reg, fallback_reg);
@@ -1136,11 +1153,18 @@ impl Compiler {
     fn compile_progn(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
         let mut result = X0;
         let mut current = args;
+        let base = self.next_reg;
         while !current.is_nil() {
             let is_last = current.kucha().is_nil();
             result = self.compile_expr(current.lawa(), is_tail && is_last);
+            if !is_last {
+                // The intermediate value is discarded; reuse its temporaries
+                // for the next form.
+                self.next_reg = base;
+            }
             current = current.kucha();
         }
+        self.next_reg = result.saturating_add(1);
         result
     }
 
@@ -1280,6 +1304,7 @@ impl Compiler {
             "sys_unsetenv" => Some(131),
             "sys_stdin_read_line" => Some(132),
             "sys_system" => Some(133),
+            "sys_connect" => Some(134),
             _ => None,
         }
     }
@@ -1371,6 +1396,9 @@ impl Compiler {
         } else {
             self.emit_call(result_reg, call_reg, argc as u8);
         }
+        // Argument and callee temporaries are dead once the call returns;
+        // only the result register stays live.
+        self.next_reg = result_reg.saturating_add(1);
         result_reg
     }
 
@@ -1542,6 +1570,11 @@ impl Compiler {
     }
 
     fn alloc_reg(&mut self) -> u8 {
+        assert!(
+            self.next_reg < 64,
+            "compiler: out of registers in {} (64 available); simplify the expression",
+            self.func.name
+        );
         let reg = self.next_reg;
         self.next_reg += 1;
         if self.next_reg > self.func.used_regs {

@@ -93,9 +93,11 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R8. Runtime scalability
 
-- [ ] Garbage collection / cycle collector
-- [ ] Register allocator with spilling (remove 64-register ceiling)
-- [ ] Memory model for native runtime (currently `xmalloc` without free)
+- [x] R8.1: temporary reuse after calls/`in`/cond/let; clean 64-register error
+- [x] `odomu.mita` now fits (max function 42 registers, was 105)
+- [ ] R8.2: register spilling for deeply nested expressions (deferred)
+- [ ] Garbage collection / cycle collector (deferred)
+- [ ] Memory model for native runtime (deferred)
 - [ ] Benchmarks and regression thresholds
 
 ### R9. Native backend parity

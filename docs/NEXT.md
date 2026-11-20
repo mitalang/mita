@@ -196,21 +196,47 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/os_test.rs`
 - [x] full `cargo test` green, commit with R7.6
 
-## Next: R7.7 — TCP client
+## R7.7 — TCP client (complete)
 
-Make the socket layer usable as a client, not just a server.
+- [x] `sys_connect host port` returns a stream fd
+- [x] existing `sys_read`/`sys_write`/`sys_close` work on client sockets
+- [x] `net.mita` exposes `net_connect`
+- [x] local echo round-trip and clean refused/type/range errors
+- [x] permanent tests in `tests/net_client_test.rs`
+- [x] full `cargo test` green, commit with R7.7
+- [x] R7 core complete (internal defines and multiple values deferred)
 
-- `(sys_connect host port)` → stream fd; connection failure is a clean `io`
-  error.
-- Reuse `sys_read` / `sys_write` / `sys_close` on the returned fd.
-- Add `(net_connect host port)` to `net.mita`.
-- The listener/accept/read/write/close server path is unchanged.
-- VM-only; native sockets are deferred.
+## R8.1 — register reuse (complete)
+
+- [x] reuse call argument/callee temporaries after the call
+- [x] reuse `in` intermediates, cond clauses, let/letrec bindings, while bodies
+- [x] 64-register exhaustion is a clean compiler error
+- [x] `odomu.mita` max function drops from 105 to 42 registers
+- [x] sequential forms and deep nesting regression tests
+- [x] permanent tests in `tests/register_test.rs`
+- [x] full `cargo test` green, commit with R8.1
+- [x] R8 spilling/GC/native memory deferred
+
+## Next: R10.1 — CLI flags
+
+Add non-interactive CLI conveniences.
+
+- `--help` / `-h`: usage summary, exit 0.
+- `--version` / `-V`: print `mita <version>`, exit 0.
+- `-e <expr>` (repeatable): evaluate an expression, print its value, then exit;
+  combine with file arguments in order.
+- Existing behavior (`mita file.mita`, `--` script args, `-sexpr`,
+  `-doprompt`) must stay compatible.
+- `-e` compile errors and runtime errors exit non-zero with the existing clean
+  report format.
+- Update README usage.
 
 Acceptance:
-- [ ] connect to a local Rust echo server, write a request, read the reply
-- [ ] `sys_connect` to a closed port is a clean `io` error
-- [ ] `net_connect` in `net.mita` delegates to `sys_connect`
-- [ ] non-string/non-number host/port arguments are clean type errors
-- [ ] permanent tests in `tests/net_client_test.rs`
-- [ ] full `cargo test` green, commit with R7.7
+- [ ] `mita --help` prints usage and exits 0
+- [ ] `mita --version` prints a version line
+- [ ] `mita -e "(celi 1 2)"` prints `3`
+- [ ] multiple `-e` forms run in order
+- [ ] file + `-e` order is respected
+- [ ] bad `-e` exits non-zero with a clean error
+- [ ] permanent tests in `tests/cli_test.rs`
+- [ ] full `cargo test` green, commit with R10.1

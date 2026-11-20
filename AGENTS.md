@@ -183,7 +183,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Source spans / stack traces**: `FuncObject.spans` is parallel to bytecode; `CallFrame.pc` tracks the current instruction. `run_top` catches an uncaught error, appends `stack_trace()` (function names + `line:col`), and re-panics. Token positions come from the lexer (`line`/`col` on `Token`).
 
 ## COMPILER
-- **Register allocation**: Linear scan, `next_reg` increments per allocation
+- **Register allocation**: Linear scan with temporary reuse after calls, `in` forms, cond clauses, and let/letrec bindings. `next_reg` starts at X18; the 64-register ceiling is a clean compile error. Spilling is deferred
 - **Param mapping**: Lambda params → X18+ (saved registers)
 - **Arg evaluation**: Args evaluated before function loaded (prevents clobbering)
 - **Cond compilation**: Unified result register, branch to end after each clause

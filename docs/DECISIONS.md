@@ -76,6 +76,11 @@ and the roadmap, write it down here, and continue.
   nil at EOF.
 - `sys_connect` returns a stream fd usable with the existing socket helpers;
   failures raise `io` errors.
+- Register allocation reuses temporaries once values are dead. Deeply nested
+  expressions that still exceed 64 registers fail with a clean compile error;
+  spilling is deferred.
+- CLI `-e` evaluates and prints in argument order; `--help`/`--version` exit 0.
+  Script mode keeps the existing behavior.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
