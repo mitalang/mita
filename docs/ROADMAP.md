@@ -57,7 +57,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R5.1: `Value::Char(char)` and `#\a` / `#\space` / `#\x41` literals
 - [x] R5.2: Unicode-safe `string_length`, `string_ref`, `substring`
-- [ ] R5.3: `string=?` / `string->symbol` / `symbol->string` / `number->string`
+- [x] R5.3: `string=?` / `string->symbol` / `symbol->string` / `number->string`
 - [ ] R5.4: `format` / `display` vs `write` distinction
 - [ ] R5.5: Ports and string output streams
 

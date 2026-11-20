@@ -79,26 +79,39 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/char_test.rs`
 - [x] full `cargo test` green, commit with R5.2
 
-## Next: R5.3 — string/symbol conversions
+## R5.3 — string/symbol conversions (complete)
 
-Add the basic conversion and comparison builtins. Keep the existing
-`sys_string_*` helpers untouched.
+- [x] variadic `string=?`
+- [x] strict `string->symbol` / `symbol->string`
+- [x] `number->string` with stable integer/float formatting
+- [x] clean type and arity errors
+- [x] permanent tests in `tests/char_test.rs`
+- [x] full `cargo test` green, commit with R5.3
 
-- `(string=? a b ...)` compares strings; variadic, true when all are equal;
-  non-strings are type errors.
-- `(string->symbol s)` returns a symbol whose name is `s`.
-- `(symbol->string sym)` returns a string; non-symbols are type errors.
-- `(number->string n)` uses the same stable formatting as printing:
-  integers exact, floats shortest round-trip.
-- `(char->string ch)` and `(string->char s)`? Not in this slice; defer.
+## Next: R5.4 — display vs write and format
+
+Add explicit output builtins so programs can choose machine-readable versus
+human-readable output. `beru` stays the line-oriented debug printer.
+
+- `(display x ...)` writes args separated by spaces, no trailing newline.
+  Strings print raw (no quotes), chars print as the bare character, symbols
+  print bare, other values use the normal printer.
+- `(write x ...)` writes args separated by spaces, no trailing newline, using
+  the machine-readable printer (strings quoted, chars as `#\a`).
+- `(format control arg ...)` returns a string. Support `~a` (display style),
+  `~s` (write style), `~~`, and `~%` (newline). Extra args are ignored; missing
+  args use `nil` display. No width/precision directives yet.
+- Both return `nil`.
+- Native backend does not need these builtins in this slice; VM only.
 
 Acceptance:
-- [ ] `(string=? "a" "a")` → `da`; `(string=? "a" "b")` → `nye`
-- [ ] `(string=? "a" "a" "a")` → `da`; `(string=? "a" "a" "b")` → `nye`
-- [ ] `(string=? "a" 1)` is a clean type error
-- [ ] `(symbol->string (string->symbol "foo"))` → `"foo"`
-- [ ] `(string->symbol 1)` and `(symbol->string "foo")` are clean type errors
-- [ ] `(number->string 42)` → `"42"`; `(number->string 1.5)` → `"1.5"`
-- [ ] `(number->string "x")` is a clean type error
-- [ ] permanent tests in `tests/char_test.rs`
-- [ ] full `cargo test` green, commit with R5.3
+- [ ] `(display "hi")` prints `hi` with no quotes/newline
+- [ ] `(write "hi")` prints `"hi"` with quotes
+- [ ] `(display #\a)` prints `a`; `(write #\a)` prints `#\a`
+- [ ] `(display "a" "b")` prints `a b`
+- [ ] `(format "~a/~s" "x" "x")` → `"x/\"x\""`
+- [ ] `(format "~a~%b" 1)` → `"1\nb"`
+- [ ] `(format "~~")` → `"~"`
+- [ ] `(format 1)` is a clean type error
+- [ ] CLI stdout tests in `tests/char_test.rs`
+- [ ] full `cargo test` green, commit with R5.4

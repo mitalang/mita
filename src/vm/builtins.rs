@@ -88,6 +88,10 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("string_length", builtin_string_length_chars);
     vm.register_builtin("string_ref", builtin_string_ref);
     vm.register_builtin("substring", builtin_substring);
+    vm.register_builtin("string=?", builtin_string_eq);
+    vm.register_builtin("string->symbol", builtin_string_to_symbol);
+    vm.register_builtin("symbol->string", builtin_symbol_to_string);
+    vm.register_builtin("number->string", builtin_number_to_string);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1443,4 +1447,53 @@ fn builtin_substring(_vm: &mut VM, args: &[Value]) -> Value {
     let start_byte = char_byte_index(s, start as usize);
     let end_byte = char_byte_index(s, end as usize);
     Value::String(s[start_byte..end_byte].into())
+}
+
+fn builtin_string_eq(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() < 2 {
+        arity_error("string=?", "at least 2 arguments", args.len());
+    }
+    let first = expect_string("string=?", &args[0]);
+    for arg in &args[1..] {
+        let other = expect_string("string=?", arg);
+        if first != other {
+            return Value::Bool(false);
+        }
+    }
+    Value::Bool(true)
+}
+
+fn builtin_string_to_symbol(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("string->symbol", "exactly 1 argument", args.len());
+    }
+    let s = expect_string("string->symbol", &args[0]);
+    Value::Symbol(s.into())
+}
+
+fn builtin_symbol_to_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("symbol->string", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Symbol(s) => Value::String(s.clone()),
+        other => runtime_error(
+            "type",
+            format!("symbol->string: expected symbol, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_number_to_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("number->string", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Number(n) => Value::String(n.to_string().into()),
+        Value::Float(n) => Value::String(format!("{:?}", n).into()),
+        other => runtime_error(
+            "type",
+            format!("number->string: expected number, got {}", other.type_name()),
+        ),
+    }
 }

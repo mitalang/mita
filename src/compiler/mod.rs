@@ -1029,6 +1029,10 @@ impl Compiler {
             "string_length" => Some(80),
             "string_ref" => Some(81),
             "substring" => Some(82),
+            "string=?" => Some(83),
+            "string->symbol" => Some(84),
+            "symbol->string" => Some(85),
+            "number->string" => Some(86),
             _ => None,
         }
     }

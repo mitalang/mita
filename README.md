@@ -153,6 +153,16 @@ helpers stay byte-oriented for HTTP parsing.
 
 Out-of-range indices and non-string arguments raise clean runtime errors.
 
+```lisp
+(string=? "a" "a" "a")                 ; => da
+(symbol->string (string->symbol "foo")) ; => "foo"
+(number->string 1.5)                    ; => "1.5"
+```
+
+Conversions are strict: `string->symbol` accepts only strings,
+`symbol->string` accepts only symbols, and `number->string` accepts only
+numbers.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

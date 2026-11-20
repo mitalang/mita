@@ -165,3 +165,36 @@ fn string_builtin_type_and_arity_errors_are_clean() {
     let err = eval_vm_result("(string_ref \"abc\")").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }
+
+#[test]
+fn string_equality_is_variadic() {
+    assert_eq!(eval_vm("(string=? \"a\" \"a\")"), "da");
+    assert_eq!(eval_vm("(string=? \"a\" \"b\")"), "nye");
+    assert_eq!(eval_vm("(string=? \"a\" \"a\" \"a\")"), "da");
+    assert_eq!(eval_vm("(string=? \"a\" \"a\" \"b\")"), "nye");
+    let err = eval_vm_result("(string=? \"a\")").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+    let err = eval_vm_result("(string=? \"a\" 1)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+}
+
+#[test]
+fn symbol_and_string_conversions_round_trip() {
+    assert_eq!(eval_vm("(symbol->string (string->symbol \"foo\"))"), "\"foo\"");
+    assert_eq!(eval_vm("(symbol->string 'foo)"), "\"foo\"");
+    assert_eq!(eval_vm("(string->symbol \"foo\")"), "foo");
+    let err = eval_vm_result("(string->symbol 1)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(symbol->string \"foo\")").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+}
+
+#[test]
+fn number_to_string_uses_stable_formatting() {
+    assert_eq!(eval_vm("(number->string 42)"), "\"42\"");
+    assert_eq!(eval_vm("(number->string (lata 5))"), "\"-5\"");
+    assert_eq!(eval_vm("(number->string 1.5)"), "\"1.5\"");
+    assert_eq!(eval_vm("(number->string 3.0)"), "\"3.0\"");
+    let err = eval_vm_result("(number->string \"x\")").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+}
