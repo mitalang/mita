@@ -90,8 +90,63 @@ unusi
 * `zido` let (local binding)
 * `ka` if (conditional)
 * `in` progn (sequential evaluation)
-* `movo` setq (variable assignment)
+* `movo` setq (variable assignment); top-level `movo` defines a global, while a function-level `movo` updates an existing global
+* `sama` type hint / declaration — carries a type tag that is erased at runtime
 * `beru` print
+
+### Type hints (erased)
+
+MITA is dynamically typed. `sama` (shaman / classification) is a compiler
+directive: it carries a Hilichurlian type tag for compilers and is erased from
+runtime behavior.
+
+```lisp
+(sama mani (celi 1 2))                   ; => 3
+(sama ((mani n) (sadaberu s)))           ; declaration; => nya
+(zido ((n 0)) (sama mani (celi n du)))   ; => 2
+```
+
+Type tags:
+
+| tag | type |
+|-----|------|
+| `mani` | number (hand / count / five) |
+| `sadaberu` | string (`sada` solidify + `beru` speech) |
+| `da` | bool |
+| `unusi` | symbol / atom |
+| `upa` | cons |
+| `nya` | nil |
+| `muhe` | closure |
+| `beru` | builtin |
+| `todo` | any |
+
+* `(sama <tag> <expr>)` evaluates `<expr>`; the tag is erased at runtime.
+* `(sama ((<tag> <var> ...) ...))` is a declaration; it returns `nya`.
+* Type tags are matched as symbols, not evaluated; declarations do not bind
+  variables (use `zido` or `muhe` for bindings).
+* Type tags are validated at compile time; values are **not** checked.
+* The tree interpreter, VM, and native backend all accept `sama`; the native
+  backend erases hints today and reserves them for future optimization.
+* `mani` is also the pre-defined value five; as a tag it is matched as a symbol
+  and never evaluated.
+* `sama` (shaman / classification) and `sadaberu` (solid speech) are MITA
+  machine-dialect words documented in `docs/hilichurlian-naming.md`.
+
+### Closures (VM)
+
+`muhe` captures the local bindings visible where it is created. Capturing is
+currently by value for captured locals: a closure sees the value at creation
+time, not later `movo` changes to that local. Free globals are not captured;
+they remain live and see later `movo` changes. Capturing closures are a VM
+feature; the tree interpreter and native backend do not support them yet.
+
+```lisp
+(sada ((make_adder (muhe (n) (muhe (x) (celi x n))))))
+((make_adder 2) 3)   ; => 5
+```
+
+`movo` on a captured variable is rejected:
+`movo: cannot assign captured variable n`.
 
 ### Library functions (odomu.mita)
 
@@ -205,13 +260,16 @@ It is a VM example; the native backend does not yet implement the socket/HTTP bu
 ### Pre-defined variables
 
 * `da` True in boolean
-* `nye` False in boolean
-* `nya` null, nil, 0
+* `nye` False in boolean; distinct from the empty list
+* `nya` / `nil` empty list / nil value (the same value as `'()`)
 * `unu` one, 1
 * `du` two, 2
 * `unudu` three, 3
 * `dudu` four, 4
 * `mani` five, 5
+
+Top-level `(movo name value)` defines a global; inside a function it updates
+an existing global and errors if the name is unbound.
 
 ### License
 MITA is released under Sumeru Akademiya License.

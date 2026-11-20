@@ -6,6 +6,7 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 - **隐喻其次**：`plata`（盾）→ quote，`mosi`（吃）→ reduce，`valo`（告别）→ filter。
 - **复合词最后**：`untasi`（after-thing）→ last，`elekasi`（at-thing）→ position，`tigakundala`（拆开一捆）→ flatten。
 - **系统层保留英文**：`sys_*`、`net_*`、`http_*`、数学/字符串底层内建、`mite` FFI。丘丘语没有对应概念，硬造词会降低可读性。
+- **类型提示用机器方言**：类型是编译器概念，但 MITA 的 surface 仍用丘丘语词根/复合词：`sama`（萨满/辨识）做类型提示，`mani`、`sadaberu` 等做类型标签。它们不是官方丘丘语，属于 MITA 的机器方言。
 
 ## 核心
 
@@ -31,6 +32,30 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | <= / >= | `abashato` / `untashato` | |
 | not | `biat` | hate/negate |
 | print | `beru` | speak |
+| type hint / declaration | `sama` | 萨满/辨识；给编译器看，运行时擦除 |
+
+### 类型标签（`sama`）
+
+| 标签 | 类型 | 构造 |
+|---|---|---|
+| `mani` | number | 手/数/五；数数用手 |
+| `sadaberu` | string | `sada`（做实）+ `beru`（说），固化的言语/文字 |
+| `da` | bool | 真/好 |
+| `unusi` | symbol / atom | 一物/原子 |
+| `upa` | cons | 合起来 |
+| `nya` | nil | 空 |
+| `muhe` | closure | 愿望/函数 |
+| `beru` | builtin | 说/做 |
+| `todo` | any | 任一/或 |
+
+`sama` 有两种形状：
+
+```lisp
+(sama mani (celi 1 2))            ; 表达式提示：=> 3
+(sama ((mani n) (sadaberu s)))    ; 声明：=> nya
+```
+
+类型标签只做编译期校验，不做运行时检查；`the`/`declare`/`number` 这类英文 surface 不再使用。`mani` 同时是预定义值五；作为标签时只按符号匹配，不会被求值。
 
 ## `odomu.mita`
 

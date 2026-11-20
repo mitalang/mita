@@ -81,11 +81,12 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Library + binary**: `src/lib.rs` exports public API; `src/main.rs` is the CLI binary
 - **Panic-driven errors**: `errorf()` panics with `panic_any(Error(...))`; CLI recovers via `catch_unwind`
 - **MITA naming**: Built-ins use fictional language names (`celi` = +, `movo` = -, `shato` = ==)
+- **Type hints**: `sama` is an erased compiler directive in `src/type_hint.rs`. Type tags are Hilichurlian machine-dialect words (`mani` number, `sadaberu` string, `da` bool, `unusi` symbol, `upa` cons, `nya` nil, `muhe` closure, `beru` builtin, `todo` any). Tree interpreter, VM, and native backend all validate them and ignore the values at runtime; the native backend currently erases them and may use them for optimization later.
 - **External dependencies**: `libloading` for C FFI, `libc` for VM syscalls/signals
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
-- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `ka` (if), `in` (progn), `movo` (setq)
+- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration)
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **Panics for normal control flow**: Parse errors, undefined symbols, stack overflow all panic rather than return errors
@@ -174,9 +175,10 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 ## VM ARCHITECTURE
 - **Register file**: 64 registers (X0=zero, X3=temp, X10-X17=arg regs, X18+=saved/local regs)
 - **Instruction set**: RISC-V style encoding (op[31:24], rd[23:18], rs1[17:12], rs2[11:6], funct3[5:0])
-- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL
+- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL, GETGLOBAL, DEFGLOBAL, MAKE_CLOSURE, GETUPVAL
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
+- **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Capture is by value; `movo` on a captured variable is a compile error. Tree and native do not support capturing closures yet.
 
 ## COMPILER
 - **Register allocation**: Linear scan, `next_reg` increments per allocation
@@ -184,6 +186,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Arg evaluation**: Args evaluated before function loaded (prevents clobbering)
 - **Cond compilation**: Unified result register, branch to end after each clause
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
+- **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
 
 ## LIBRARY FUNCTIONS (odomu.mita)
 All library functions use Hilichurlian (丘丘语) names aligned with their meanings:

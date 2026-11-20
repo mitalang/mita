@@ -358,7 +358,7 @@ fn builtin_ne(_vm: &mut VM, args: &[Value]) -> Value {
 fn values_eq(a: &Value, b: &Value) -> bool {
     use Value::*;
     match (a, b) {
-        (Nil, Nil) | (Nil, Bool(false)) | (Bool(false), Nil) => true,
+        (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Bool(a), Bool(b)) => a == b,
         (String(a), String(b)) => a == b,

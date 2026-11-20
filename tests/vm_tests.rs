@@ -146,3 +146,27 @@ fn test_vm_many_toplevel_forms() {
     code.push_str("(celi 20 22)");
     assert_eq!(eval_vm(&code), "42");
 }
+
+#[test]
+fn test_vm_type_hints_are_erased() {
+    assert_eq!(eval_vm("(sama mani (celi 1 2))"), "3");
+    assert_eq!(eval_vm("(sama mani 'x)"), "x");
+    assert_eq!(eval_vm("(sama ((mani x) (upa xs)))"), "nil");
+    assert_eq!(
+        eval_vm("(in (sama ((mani x))) (sama mani (celi 1 2)))"),
+        "3"
+    );
+    assert_eq!(eval_vm("(sama todo (plata (a b)))"), "(a b)");
+    assert_eq!(eval_vm("(sama sadaberu \"x\")"), "\"x\"");
+    assert_eq!(eval_vm("(sama ((mani n m) (sadaberu s)))"), "nil");
+}
+
+#[test]
+fn test_vm_type_hint_preserves_tail_calls() {
+    assert_eq!(
+        eval_vm(
+            "(sada ((f (muhe (n) (sama mani (ka (shato n unu) n (f (lata n unu)))))))) (f 5000)"
+        ),
+        "1"
+    );
+}

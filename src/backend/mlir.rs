@@ -18,6 +18,7 @@ use std::rc::Rc;
 
 use crate::expr::Expr;
 use crate::token::TokenType;
+use crate::type_hint;
 
 const VALUE_TY: &str = "!llvm.struct<(i64, i64)>";
 
@@ -620,6 +621,17 @@ impl<'a> FnCtx<'a> {
             }
             "in" => return self.gen_progn(expr.kucha()),
             "movo" => return self.gen_setq(expr.kucha()),
+            "sama" => {
+                let hint_args = type_hint::proper_list(expr.kucha().as_ref())
+                    .ok_or_else(|| "type hint: expected a proper argument list".to_string())?;
+                match type_hint::parse_sama(&hint_args) {
+                    Ok(type_hint::SamaForm::Hint(inner)) => {
+                        return self.gen_expr(inner.as_ref());
+                    }
+                    Ok(type_hint::SamaForm::Declare) => return Ok(self.emit_nil()),
+                    Err(msg) => return Err(format!("type hint: {}", msg)),
+                }
+            }
             "muhe" => {
                 if args.len() < 2 {
                     return Err("muhe expects formals and a body".to_string());
@@ -1086,7 +1098,7 @@ enum Builtin {
 fn is_special_form(name: &str) -> bool {
     matches!(
         name,
-        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe"
+        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama"
     )
 }
 

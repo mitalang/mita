@@ -463,3 +463,28 @@ fn test_tail_call_no_stack_overflow() {
     }));
     assert!(result.is_ok(), "TCO should prevent stack overflow for tail-recursive calls");
 }
+
+#[test]
+fn test_type_hints_are_erased() {
+    let cases = [
+        ("(sama mani (celi 1 2))", "3"),
+        ("(sama mani 'x)", "x"),
+        ("(sama ((mani x)))", "nil"),
+        ("(in (sama ((mani x))) (celi 1 2))", "3"),
+        ("(sama todo (plata (a b)))", "(a b)"),
+        ("(sama sadaberu \"x\")", "x"),
+        ("(sama ((mani n m) (sadaberu s)))", "nil"),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(str_eval(input), expected, "{}", input);
+    }
+}
+
+#[test]
+fn test_type_hint_preserves_tail_calls() {
+    let mut c = Context::new(100);
+    let prog = "(sada((f (muhe (n) (sama mani (ka (shato n unu) n (f (lata n unu))))))))";
+    let mut p = Parser::new(prog);
+    c.eval_toplevel(p.list());
+    assert_eq!(eval_with_context(&mut c, "(f 500)"), "1");
+}

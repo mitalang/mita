@@ -135,13 +135,6 @@ static int string_equal(mita_value a, mita_value b) {
 
 /* Structural equality, matching the VM's shato. */
 static int mita_equal(mita_value a, mita_value b) {
-    /* nil is equal to the false boolean, matching the VM. */
-    if (a.tag == MITA_TAG_NIL && b.tag == MITA_TAG_BOOL && b.payload == 0) {
-        return 1;
-    }
-    if (b.tag == MITA_TAG_NIL && a.tag == MITA_TAG_BOOL && a.payload == 0) {
-        return 1;
-    }
     if (a.tag != b.tag) {
         return 0;
     }

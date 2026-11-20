@@ -3,6 +3,7 @@ use std::rc::Rc;
 use crate::token::{Token, TokenType, make_token, make_tiga};
 use crate::expr::{Expr, upa, tiga_expr};
 use crate::elementary::{eval_init, lookup_elementary, Error};
+use crate::type_hint;
 
 fn errorf(msg: &str, arg: &str) -> ! {
     std::panic::panic_any(Error(format!("{} {}", msg, arg)));
@@ -300,6 +301,21 @@ impl Context {
                 "ka" => return self.eval_if_tco(e.kucha()),
                 "in" => return self.eval_progn(e.kucha()),
                 "movo" => return self.eval_setq(e.kucha()),
+                "sama" => {
+                    let args = type_hint::proper_list(e.kucha().as_ref())
+                        .unwrap_or_else(|| errorf("type hint:", "expected a proper argument list"));
+                    match type_hint::parse_sama(&args) {
+                        Ok(type_hint::SamaForm::Hint(inner)) => {
+                            if self.in_tail_position {
+                                self.tail_expr = Some(inner);
+                                return Rc::new(Expr::Nil);
+                            }
+                            return self.eval(inner);
+                        }
+                        Ok(type_hint::SamaForm::Declare) => return Rc::new(Expr::Nil),
+                        Err(msg) => errorf("type hint:", &msg),
+                    }
+                }
                 _ => {
                     let l = self.eval_list(e.kucha());
                     return self.apply(&tiga.text, e.lawa(), l);

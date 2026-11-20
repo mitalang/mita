@@ -1,6 +1,7 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use crate::vm::value::{Value, Closure};
+use crate::vm::value::{Value, Closure, UpvalueDesc};
 use crate::vm::isa::*;
 
 pub enum Socket {
@@ -308,6 +309,7 @@ impl VM {
 
                     match func_val {
                         Value::Closure(closure) => {
+                            check_arity(&closure, argc);
                             if closure.func.variadic {
                                 let mut list = Value::Nil;
                                 for i in (0..argc).rev() {
@@ -350,6 +352,7 @@ impl VM {
                             if let Some(global) = self.globals.get(&*name).cloned() {
                                 match global {
                                     Value::Closure(closure) => {
+                                        check_arity(&closure, argc);
                                         if closure.func.variadic {
                                             let mut list = Value::Nil;
                                             for i in (0..argc).rev() {
@@ -440,8 +443,62 @@ impl VM {
                         Value::String(s) | Value::Symbol(s) => s.to_string(),
                         _ => panic!("setglobal: expected symbol"),
                     };
+                    if !self.globals.contains_key(&name) {
+                        panic!("undefined variable: {}", name);
+                    }
                     let val = self.reg(decode_rd(inst)).clone();
                     self.globals.insert(name, val);
+                }
+                OP_GETGLOBAL => {
+                    let name_idx = decode_imm18(inst) as usize;
+                    let name = match &self.frame().closure.func.const_pool[name_idx] {
+                        Value::String(s) | Value::Symbol(s) => s.to_string(),
+                        _ => panic!("getglobal: expected symbol"),
+                    };
+                    let val = self
+                        .globals
+                        .get(&name)
+                        .cloned()
+                        .unwrap_or_else(|| panic!("undefined variable: {}", name));
+                    self.set_reg(decode_rd(inst), val);
+                }
+                OP_DEFGLOBAL => {
+                    let name_idx = decode_imm18(inst) as usize;
+                    let name = match &self.frame().closure.func.const_pool[name_idx] {
+                        Value::String(s) | Value::Symbol(s) => s.to_string(),
+                        _ => panic!("defglobal: expected symbol"),
+                    };
+                    let val = self.reg(decode_rd(inst)).clone();
+                    self.globals.insert(name, val);
+                }
+                OP_MAKE_CLOSURE => {
+                    let idx = decode_imm18(inst) as usize;
+                    let template = match &self.frame().closure.func.const_pool[idx] {
+                        Value::Closure(closure) => closure.clone(),
+                        _ => panic!("make_closure: expected closure template"),
+                    };
+                    let mut upvalues = Vec::with_capacity(template.func.upvalues.len());
+                    for desc in &template.func.upvalues {
+                        let cell = match desc {
+                            UpvalueDesc::Local(reg) => {
+                                Rc::new(RefCell::new(self.reg(*reg).clone()))
+                            }
+                            UpvalueDesc::Upvalue(i) => {
+                                self.frame().closure.upvalues[*i as usize].clone()
+                            }
+                        };
+                        upvalues.push(cell);
+                    }
+                    let closure = Value::Closure(Rc::new(Closure {
+                        func: template.func.clone(),
+                        upvalues,
+                    }));
+                    self.set_reg(decode_rd(inst), closure);
+                }
+                OP_GETUPVAL => {
+                    let idx = decode_imm18(inst) as usize;
+                    let val = self.frame().closure.upvalues[idx].borrow().clone();
+                    self.set_reg(decode_rd(inst), val);
                 }
                 _ => panic!("unknown opcode: 0x{:02X} at pc={}", decode_op(inst), pc - 1),
             }
@@ -463,6 +520,7 @@ impl VM {
     }
 
     fn enter_closure(&mut self, closure: Rc<Closure>, return_pc: usize, result_reg: u8, argc: usize) {
+        check_arity(&closure, argc);
         if closure.func.variadic {
             let mut list = Value::Nil;
             for i in (0..argc).rev() {
@@ -489,10 +547,19 @@ impl VM {
 
     }
 
+fn check_arity(closure: &Closure, argc: usize) {
+    if !closure.func.variadic && argc != closure.func.num_params as usize {
+        panic!(
+            "arity mismatch: {} expected {} args, got {}",
+            closure.func.name, closure.func.num_params, argc
+        );
+    }
+}
+
 fn values_equal(a: &Value, b: &Value) -> bool {
     use Value::*;
     match (a, b) {
-        (Nil, Nil) | (Nil, Bool(false)) | (Bool(false), Nil) => true,
+        (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Bool(a), Bool(b)) => a == b,
         (String(a), String(b)) => a == b,

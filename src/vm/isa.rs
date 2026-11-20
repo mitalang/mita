@@ -32,6 +32,10 @@ pub const OP_TAIL:    u8 = 0x1B;
 pub const OP_RET:     u8 = 0x1C;
 pub const OP_BUILTIN: u8 = 0x1D;
 pub const OP_SETGLOBAL: u8 = 0x1E;
+pub const OP_GETGLOBAL: u8 = 0x1F;
+pub const OP_DEFGLOBAL: u8 = 0x20;
+pub const OP_MAKE_CLOSURE: u8 = 0x21;
+pub const OP_GETUPVAL: u8 = 0x22;
 
 // Register indices (RISC-V style)
 pub const X0: u8 = 0;   // zero
@@ -192,6 +196,24 @@ pub fn disasm(inst: Inst, _pc: usize, const_pool: &[crate::vm::value::Value]) ->
             let idx = decode_imm18(inst) as usize;
             let name = if idx < const_pool.len() { format!("{}", const_pool[idx]) } else { "?".to_string() };
             format!("SETGLOBAL x{}, {} ; {}", decode_rd(inst), idx, name)
+        }
+        OP_GETGLOBAL => {
+            let idx = decode_imm18(inst) as usize;
+            let name = if idx < const_pool.len() { format!("{}", const_pool[idx]) } else { "?".to_string() };
+            format!("GETGLOBAL x{}, {} ; {}", decode_rd(inst), idx, name)
+        }
+        OP_DEFGLOBAL => {
+            let idx = decode_imm18(inst) as usize;
+            let name = if idx < const_pool.len() { format!("{}", const_pool[idx]) } else { "?".to_string() };
+            format!("DEFGLOBAL x{}, {} ; {}", decode_rd(inst), idx, name)
+        }
+        OP_MAKE_CLOSURE => {
+            let idx = decode_imm18(inst) as usize;
+            let name = if idx < const_pool.len() { format!("{}", const_pool[idx]) } else { "?".to_string() };
+            format!("MAKE_CLOSURE x{}, {} ; {}", decode_rd(inst), idx, name)
+        }
+        OP_GETUPVAL => {
+            format!("GETUPVAL x{}, {}", decode_rd(inst), decode_imm18(inst))
         }
         _ => format!(".word 0x{:08X}", inst),
     }

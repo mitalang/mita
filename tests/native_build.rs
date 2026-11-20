@@ -7,11 +7,27 @@ use mita::backend::build::{build_files, BuildOptions};
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn tool_exists(name: &str) -> bool {
-    Command::new(name)
+    if Command::new(name)
         .arg("--version")
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false)
+    {
+        return true;
+    }
+    if let Ok(entries) = std::fs::read_dir("/usr/lib") {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            let dirname = dir
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if dirname.starts_with("llvm-") && dir.join("bin").join(name).exists() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn tempdir() -> PathBuf {
@@ -424,4 +440,48 @@ fn builds_riscv64_and_runs_under_qemu() {
         "/usr/riscv64-linux-gnu",
     );
     assert_eq!(out, "42\n");
+}
+
+#[test]
+fn builds_and_runs_type_hints() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(in (sama ((mani n) (upa xs))) (sama mani (celi 1 2)))",
+    );
+    assert_eq!(out, "3\n");
+}
+
+#[test]
+fn builds_and_runs_type_hint_tail_call() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(sada ((f (muhe (n) (sama mani (ka (shato n unu) n (f (lata n unu)))))))) (f 5000)",
+    );
+    assert_eq!(out, "1\n");
+}
+
+#[test]
+fn native_rejects_capturing_lambda() {
+    let dir = tempdir();
+    let src = dir.join("capture.mita");
+    std::fs::write(&src, "(sada ((make (muhe (n) (muhe () n))))) ((make 1))").unwrap();
+    let exe = dir.join("capture");
+    let result = build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe,
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    );
+    let err = result.expect_err("expected native capture error");
+    assert!(
+        err.contains("lambda captures outer variable"),
+        "unexpected error: {err}"
+    );
 }

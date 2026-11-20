@@ -3,6 +3,7 @@ pub mod expr;
 pub mod parser;
 pub mod eval;
 pub mod elementary;
+pub mod type_hint;
 pub mod vm;
 pub mod compiler;
 pub mod backend;

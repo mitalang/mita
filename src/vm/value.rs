@@ -29,6 +29,13 @@ pub struct FuncObject {
     pub num_locals: u8,
     pub used_regs: u8,
     pub variadic: bool,
+    pub upvalues: Vec<UpvalueDesc>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum UpvalueDesc {
+    Local(u8),
+    Upvalue(u16),
 }
 
 impl Value {

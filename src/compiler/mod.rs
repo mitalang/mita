@@ -1,12 +1,26 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 use crate::expr::Expr;
-use crate::vm::value::{Value, Closure, FuncObject};
+use crate::type_hint;
+use crate::vm::value::{Value, Closure, FuncObject, UpvalueDesc};
 use crate::vm::isa::*;
+
+#[derive(Clone, Copy)]
+enum UpvalueSource {
+    Local(u8),
+    Upvalue(u16),
+}
+
+struct CaptureEnv {
+    bindings: HashMap<String, UpvalueSource>,
+}
 
 pub struct Compiler {
     func: FuncObject,
     locals: HashMap<String, u8>,
+    upvalues: Vec<UpvalueDesc>,
+    upvalue_names: HashMap<String, u16>,
+    capture_env: Option<CaptureEnv>,
     next_reg: u8,
     label_counter: u32,
     pending_jumps: Vec<(usize, String)>,
@@ -25,8 +39,12 @@ impl Compiler {
                 num_locals: 0,
                 used_regs: 0,
                 variadic: false,
+                upvalues: Vec::new(),
             },
             locals: HashMap::new(),
+            upvalues: Vec::new(),
+            upvalue_names: HashMap::new(),
+            capture_env: None,
             next_reg: X10,
             label_counter: 0,
             pending_jumps: Vec::new(),
@@ -84,7 +102,7 @@ impl Compiler {
             let name = name_tok.text.clone();
             let lambda = def.kucha().lawa();
 
-            let func_compiler = Compiler::compile_lambda(&name, lambda);
+            let func_compiler = compiler.compile_lambda(&name, lambda);
             let idx = compiler.func.const_pool.len();
             compiler.func.const_pool.push(Value::Closure(Rc::new(Closure {
                 func: Rc::new(func_compiler),
@@ -92,12 +110,10 @@ impl Compiler {
             })));
 
             let target_reg = X3;
-            compiler.emit_li(target_reg, idx as u32);
-            compiler.locals.retain(|_, &mut reg| reg != target_reg);
-            compiler.locals.insert(name.clone(), target_reg);
+            compiler.emit_make_closure(target_reg, idx as u32);
 
             let name_idx = compiler.add_const(Value::Symbol(name.clone().into()));
-            compiler.func.bytecode.push(encode_u(OP_SETGLOBAL, target_reg, name_idx as u32));
+            compiler.emit_defglobal(target_reg, name_idx as u32);
 
             globals.insert(name, Value::Nil);
 
@@ -105,8 +121,36 @@ impl Compiler {
         }
     }
 
-    fn compile_lambda(name: &str, lambda: Rc<Expr>) -> FuncObject {
+    fn compile_lambda(&mut self, name: &str, lambda: Rc<Expr>) -> FuncObject {
         let mut compiler = Compiler::new(name, false);
+
+        let mut bindings = HashMap::new();
+        for (name, &reg) in &self.locals {
+            bindings.insert(name.clone(), UpvalueSource::Local(reg));
+        }
+        for (name, &idx) in &self.upvalue_names {
+            bindings
+                .entry(name.clone())
+                .or_insert(UpvalueSource::Upvalue(idx));
+        }
+        let inherited: Vec<(String, UpvalueSource)> = self
+            .capture_env
+            .as_ref()
+            .map(|env| {
+                env.bindings
+                    .iter()
+                    .map(|(name, source)| (name.clone(), *source))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (name, source) in inherited {
+            if bindings.contains_key(&name) {
+                continue;
+            }
+            let parent_idx = self.ensure_upvalue(&name, source);
+            bindings.insert(name, UpvalueSource::Upvalue(parent_idx));
+        }
+        compiler.capture_env = Some(CaptureEnv { bindings });
 
         let formals = lambda.kucha().lawa();
         let body = lambda.kucha().kucha().lawa();
@@ -137,6 +181,7 @@ impl Compiler {
         compiler.resolve_labels();
         compiler.func.num_locals = compiler.locals.len() as u8;
         compiler.func.used_regs = compiler.next_reg;
+        compiler.func.upvalues = compiler.upvalues.clone();
         compiler.func
     }
 
@@ -165,12 +210,23 @@ impl Compiler {
                         let text = tok.text.clone();
                         if let Some(&reg) = self.locals.get(&text) {
                             reg
+                        } else if let Some(&idx) = self.upvalue_names.get(&text) {
+                            let reg = self.alloc_temp();
+                            self.emit_getupval(reg, idx as u32);
+                            reg
+                        } else if let Some(idx) = self.resolve_upvalue(&text) {
+                            let reg = self.alloc_temp();
+                            self.emit_getupval(reg, idx as u32);
+                            reg
                         } else {
                             let reg = self.alloc_temp();
-                            let val = Self::predefined_value(&text)
-                                .unwrap_or_else(|| Value::Symbol(text.into()));
-                            let idx = self.add_const(val);
-                            self.emit_li(reg, idx as u32);
+                            if let Some(val) = Self::predefined_value(&text) {
+                                let idx = self.add_const(val);
+                                self.emit_li(reg, idx as u32);
+                            } else {
+                                let name_idx = self.add_const(Value::Symbol(text.into()));
+                                self.emit_getglobal(reg, name_idx as u32);
+                            }
                             reg
                         }
                     }
@@ -202,15 +258,32 @@ impl Compiler {
                         "movo" => {
                             self.compile_setq(kucha.clone(), is_tail)
                         }
+                        "sama" => {
+                            let args = type_hint::proper_list(kucha.as_ref()).unwrap_or_else(|| {
+                                panic!("type hint: expected a proper argument list")
+                            });
+                            match type_hint::parse_sama(&args) {
+                                Ok(type_hint::SamaForm::Hint(inner)) => {
+                                    self.compile_expr(inner, is_tail)
+                                }
+                                Ok(type_hint::SamaForm::Declare) => {
+                                    let reg = self.alloc_temp();
+                                    let idx = self.add_const(Value::Nil);
+                                    self.emit_li(reg, idx as u32);
+                                    reg
+                                }
+                                Err(msg) => panic!("type hint: {}", msg),
+                            }
+                        }
                         "muhe" => {
                             let reg = self.alloc_temp();
                             let idx = self.func.const_pool.len();
-                            let func = Self::compile_lambda("lambda", expr);
+                            let func = self.compile_lambda("lambda", expr);
                             self.func.const_pool.push(Value::Closure(Rc::new(Closure {
                                 func: Rc::new(func),
                                 upvalues: Vec::new(),
                             })));
-                            self.emit_li(reg, idx as u32);
+                            self.emit_make_closure(reg, idx as u32);
                             reg
                         }
                         _ => {
@@ -316,16 +389,23 @@ impl Compiler {
             let val_reg = self.compile_expr(val_expr, false);
             let local_reg = self.alloc_local();
             self.emit_mv(local_reg, val_reg);
-            saved.push((var_tok.text.clone(), local_reg));
-            self.locals.insert(var_tok.text.clone(), local_reg);
+            let previous = self.locals.insert(var_tok.text.clone(), local_reg);
+            saved.push((var_tok.text.clone(), previous));
 
             current = current.kucha();
         }
 
         let result = self.compile_expr(body, is_tail);
 
-        for (name, _) in saved {
-            self.locals.remove(&name);
+        for (name, previous) in saved.into_iter().rev() {
+            match previous {
+                Some(reg) => {
+                    self.locals.insert(name, reg);
+                }
+                None => {
+                    self.locals.remove(&name);
+                }
+            }
         }
 
         result
@@ -342,7 +422,9 @@ impl Compiler {
             let remaining = current.kucha();
             let is_last_clause = remaining.is_nil();
 
-            if clause.is_atom() {
+            let value_clause =
+                clause.is_atom() || (is_last_clause && Self::is_quote_form(&clause));
+            if value_clause {
                 let reg = self.compile_expr(clause, is_tail);
                 if reg != result_reg {
                     self.emit_mv(result_reg, reg);
@@ -359,6 +441,13 @@ impl Compiler {
                     }
                 }
                 break;
+            }
+
+            // A quoted clause that is not last behaves like the tree
+            // interpreter: its `plata` test is false, so it is skipped.
+            if Self::is_quote_form(&clause) {
+                current = remaining;
+                continue;
             }
 
             let test_expr = clause.lawa();
@@ -444,8 +533,19 @@ impl Compiler {
             if let Some(&reg) = self.locals.get(&var_tok.text) {
                 self.emit_mv(reg, val);
                 result = reg;
+            } else if self.is_captured(&var_tok.text) {
+                panic!(
+                    "movo: cannot assign captured variable {}",
+                    var_tok.text
+                );
             } else {
-                panic!("movo: undefined variable {}", var_tok.text);
+                let name_idx = self.add_const(Value::Symbol(var_tok.text.clone().into()));
+                if self.is_toplevel {
+                    self.emit_defglobal(val, name_idx as u32);
+                } else {
+                    self.emit_setglobal(val, name_idx as u32);
+                }
+                result = val;
             }
         }
 
@@ -557,6 +657,14 @@ impl Compiler {
 
         let func_reg = if let Some(&reg) = self.locals.get(name) {
             reg
+        } else if let Some(&idx) = self.upvalue_names.get(name) {
+            let reg = self.alloc_temp();
+            self.emit_getupval(reg, idx as u32);
+            reg
+        } else if let Some(idx) = self.resolve_upvalue(name) {
+            let reg = self.alloc_temp();
+            self.emit_getupval(reg, idx as u32);
+            reg
         } else if let Some(builtin_idx) = Self::builtin_index(name) {
             let reg = self.alloc_temp();
             let idx = self.add_const(Value::Builtin(builtin_idx));
@@ -606,11 +714,46 @@ impl Compiler {
         result_reg
     }
 
+    fn is_quote_form(expr: &Expr) -> bool {
+        expr.lawa()
+            .get_atom()
+            .map(|tok| tok.text == "plata")
+            .unwrap_or(false)
+    }
+
+    fn ensure_upvalue(&mut self, name: &str, source: UpvalueSource) -> u16 {
+        if let Some(&idx) = self.upvalue_names.get(name) {
+            return idx;
+        }
+        let idx = self.upvalues.len() as u16;
+        let desc = match source {
+            UpvalueSource::Local(reg) => UpvalueDesc::Local(reg),
+            UpvalueSource::Upvalue(up) => UpvalueDesc::Upvalue(up),
+        };
+        self.upvalues.push(desc);
+        self.upvalue_names.insert(name.to_string(), idx);
+        idx
+    }
+
+    fn resolve_upvalue(&mut self, name: &str) -> Option<u16> {
+        let source = self.capture_env.as_ref()?.bindings.get(name).copied()?;
+        Some(self.ensure_upvalue(name, source))
+    }
+
+    fn is_captured(&self, name: &str) -> bool {
+        self.upvalue_names.contains_key(name)
+            || self
+                .capture_env
+                .as_ref()
+                .map_or(false, |env| env.bindings.contains_key(name))
+    }
+
     fn predefined_value(name: &str) -> Option<Value> {
         match name {
             "da" => Some(Value::Bool(true)),
             "nye" => Some(Value::Bool(false)),
             "nya" => Some(Value::Nil),
+            "nil" => Some(Value::Nil),
             "unu" => Some(Value::Number(1)),
             "du" => Some(Value::Number(2)),
             "unudu" => Some(Value::Number(3)),
@@ -680,6 +823,36 @@ impl Compiler {
 
     fn emit_li(&mut self, rd: u8, idx: u32) {
         self.func.bytecode.push(encode_u(OP_LI, rd, idx));
+    }
+
+    fn emit_make_closure(&mut self, rd: u8, idx: u32) {
+        self.func
+            .bytecode
+            .push(encode_u(OP_MAKE_CLOSURE, rd, idx));
+    }
+
+    fn emit_getupval(&mut self, rd: u8, idx: u32) {
+        self.func
+            .bytecode
+            .push(encode_u(OP_GETUPVAL, rd, idx));
+    }
+
+    fn emit_getglobal(&mut self, rd: u8, name_idx: u32) {
+        self.func
+            .bytecode
+            .push(encode_u(OP_GETGLOBAL, rd, name_idx));
+    }
+
+    fn emit_defglobal(&mut self, rd: u8, name_idx: u32) {
+        self.func
+            .bytecode
+            .push(encode_u(OP_DEFGLOBAL, rd, name_idx));
+    }
+
+    fn emit_setglobal(&mut self, rd: u8, name_idx: u32) {
+        self.func
+            .bytecode
+            .push(encode_u(OP_SETGLOBAL, rd, name_idx));
     }
 
     fn emit_ret(&mut self, rs1: u8) {
