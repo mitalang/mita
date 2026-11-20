@@ -48,6 +48,7 @@ impl Context {
                 typ: TokenType::Number,
                 num: (i + 1) as i64,
                 text: "".to_string(),
+                float: 0.0,
                 line: 0,
                 col: 0,
             };
@@ -143,7 +144,7 @@ impl Context {
 
     pub fn get(&self, tok: &Token) -> Rc<Expr> {
         match tok.typ {
-            TokenType::Number | TokenType::String => {
+            TokenType::Number | TokenType::Float | TokenType::String => {
                 return Rc::new(Expr::Atom(Rc::new(tok.clone())));
             }
             _ => {}

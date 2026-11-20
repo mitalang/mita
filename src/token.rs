@@ -9,6 +9,7 @@ pub enum TokenType {
     Tiga,
     Const,
     Number,
+    Float,
     Lpar,
     Rpar,
     Dot,
@@ -21,11 +22,12 @@ pub enum TokenType {
     String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Token {
     pub typ: TokenType,
     pub text: String,
     pub num: i64,
+    pub float: f64,
     pub line: usize,
     pub col: usize,
 }
@@ -34,6 +36,7 @@ impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self.typ {
             TokenType::Number => write!(f, "{}", self.num),
+            TokenType::Float => write!(f, "{:?}", self.float),
             _ => write!(f, "{}", self.text),
         }
     }
@@ -43,6 +46,7 @@ impl Token {
     pub fn build_string(&self, s: &mut String) {
         match self.typ {
             TokenType::Number => s.push_str(&self.num.to_string()),
+            TokenType::Float => s.push_str(&format!("{:?}", self.float)),
             _ => s.push_str(&self.text),
         }
     }
@@ -55,6 +59,7 @@ pub fn make_token(typ: TokenType, text: &str) -> Token {
             typ: TokenType::Number,
             text: "".to_string(),
             num,
+            float: 0.0,
             line: 0,
             col: 0,
         };
@@ -63,6 +68,7 @@ pub fn make_token(typ: TokenType, text: &str) -> Token {
         typ,
         text: text.to_string(),
         num: 0,
+        float: 0.0,
         line: 0,
         col: 0,
     }
@@ -77,6 +83,17 @@ fn make_token_at(typ: TokenType, text: &str, line: usize, col: usize) -> Token {
     tok.line = line;
     tok.col = col;
     tok
+}
+
+fn make_float_at(text: &str, line: usize, col: usize) -> Token {
+    Token {
+        typ: TokenType::Float,
+        text: text.to_string(),
+        num: 0,
+        float: text.parse::<f64>().expect("invalid float syntax"),
+        line,
+        col,
+    }
 }
 
 pub struct Lexer<'a> {
@@ -225,9 +242,32 @@ impl<'a> Lexer<'a> {
     }
 
     fn number(&mut self, r: char, line: usize, col: usize) -> Token {
-        self.accum(r, |c| c.is_ascii_digit());
+        self.buf.clear();
+        self.buf.push(r);
+        let mut is_float = false;
+        loop {
+            let c = self.read();
+            if c == EOFRUNE {
+                break;
+            }
+            if c.is_ascii_digit() {
+                self.buf.push(c);
+                continue;
+            }
+            if c == '.' && !is_float && self.peek().is_ascii_digit() {
+                is_float = true;
+                self.buf.push(c);
+                continue;
+            }
+            self.back(c);
+            break;
+        }
         self.end_token();
-        make_token_at(TokenType::Number, &self.buf, line, col)
+        if is_float {
+            make_float_at(&self.buf, line, col)
+        } else {
+            make_token_at(TokenType::Number, &self.buf, line, col)
+        }
     }
 
     fn alphanum(&mut self, typ: TokenType, r: char, line: usize, col: usize) -> Token {

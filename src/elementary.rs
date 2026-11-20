@@ -211,6 +211,7 @@ impl Context {
             typ: TokenType::Number,
             num: f(a, b),
             text: "".to_string(),
+            float: 0.0,
             line: 0,
             col: 0,
         };
@@ -265,6 +266,7 @@ fn equal_expr(a: &Expr, b: &Expr) -> bool {
             }
             match tok_a.typ {
                 TokenType::Number => tok_a.num == tok_b.num,
+                TokenType::Float => tok_a.float == tok_b.float,
                 _ => tok_a.text == tok_b.text,
             }
         }

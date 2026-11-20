@@ -459,6 +459,12 @@ impl Compiler {
                         self.emit_li(reg, idx as u32);
                         reg
                     }
+                    crate::token::TokenType::Float => {
+                        let reg = self.alloc_temp();
+                        let idx = self.add_const(Value::Float(tok.float));
+                        self.emit_li(reg, idx as u32);
+                        reg
+                    }
                     _ => {
                         let text = tok.text.clone();
                         if let Some(&slot) = self.locals.get(&text) {
@@ -1238,6 +1244,7 @@ impl Compiler {
             Expr::Atom(tok) => {
                 match tok.typ {
                     crate::token::TokenType::Number => Value::Number(tok.num),
+                    crate::token::TokenType::Float => Value::Float(tok.float),
                     crate::token::TokenType::String => Value::String(tok.text.clone().into()),
                     _ => {
                         Self::predefined_value(&tok.text)

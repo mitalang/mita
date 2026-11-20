@@ -21,15 +21,31 @@ Acceptance:
 - [x] Commit with `R3.1` in the message.
 - [x] Update `docs/ROADMAP.md` and this file.
 
-## Next: R4.1 — float literal + Value::Float
+## R4.1 — float literal + Value::Float (complete)
 
-Add `Value::Float(f64)`, float literals in the lexer/parser, printing, and
-basic tests. Arithmetic promotion is R4.2. Keep native backend parity deferred.
+- [x] `1.5` lexes as a float value.
+- [x] float Display/Debug is stable.
+- [x] equality and truthiness behavior documented.
+- [x] permanent tests in `tests/float_test.rs`.
+- [x] native backend rejects floats with a clear error.
+- [x] full suite green.
+- [x] commit with R4.1.
+
+## Next: R4.2 — mixed arithmetic and numeric comparison
+
+Make `celi`/`lata`/`kuzi`/`gusha` and `aba`/`unta`/`abashato`/`untashato`
+accept floats, promoting an integer operand to float when the other side is a
+float. Keep integer-only paths producing `Value::Number`.
 
 Acceptance:
-- [ ] `1.5` lexes as a float value.
-- [ ] float Display/Debug is stable.
-- [ ] equality and truthiness behavior documented.
-- [ ] permanent tests.
-- [ ] full suite green.
-- [ ] commit with R4.1.
+- [ ] `(celi 1.5 2)` → `3.5`, `(celi 2 1.5)` → `3.5`
+- [ ] `(lata 5 1.5)` → `3.5`, `(kuzi 2 1.5)` → `3.0`
+- [ ] `(gusha 3.0 2)` → `1.5`; division by zero is a clean runtime error
+- [ ] `(aba 1 1.5)` → `da`, `(untashato 2.0 2)` → `da`
+- [ ] `(shato 1 1.0)` → `da`; `(shato 1.0 1)` → `da`
+- [ ] mixed comparisons return `da`/`nye`, never floats
+- [ ] integer-only arithmetic still returns `Number`
+- [ ] `Value::as_number` keeps rejecting floats for integer-only call sites;
+      add a separate float-aware helper
+- [ ] permanent tests in `tests/float_test.rs`
+- [ ] full `cargo test` green, commit with R4.2

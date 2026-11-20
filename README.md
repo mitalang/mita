@@ -79,6 +79,27 @@ string?
 - `#| ... |#` block comments, nested.
 - `;` starts a line comment.
 
+### Numbers and floats (VM)
+
+Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
+(`Value::Float(f64)`); integer literals stay exact `Number` values.
+
+```lisp
+1.5        ; => 1.5
+(shato 1.5 1.5)   ; => da
+(shato 1.5 1)     ; => nye
+```
+
+- Printing uses Rust's shortest round-trip representation (`1.5`, `3.0`,
+  `0.25`).
+- Equality (`shato`/`nyeshato`) currently compares floats only with floats;
+  mixed integer/float equality and arithmetic promotion arrive in R4.2.
+- Truthiness is unchanged: only `da` is true in `ka`/`dala`; float values are
+  not booleans.
+- The native backend rejects float literals with a clear error until native
+  float parity lands. The tree interpreter and VM can read them; arithmetic on
+  floats is not implemented yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

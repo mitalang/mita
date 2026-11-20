@@ -44,10 +44,12 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R4. Numeric tower
 
-- [ ] f64; later bignum / rational / complex
-- [ ] Variadic arithmetic with identity values
-- [ ] Mixed-type arithmetic and numeric comparison
-- [ ] Bitwise operations and overflow policy
+- [x] R4.1: `Value::Float(f64)` and decimal literals (`1.5`)
+- [ ] R4.2: mixed-type arithmetic, comparison, and int→float promotion
+- [ ] R4.3: float printing/precision policy
+- [ ] R4.4: variadic arithmetic with identity values
+- [ ] R4.5: bitwise operations and overflow policy
+- [ ] R4.6: bignum / rational / complex (later)
 
 ### R5. Strings, chars, Unicode
 

@@ -563,6 +563,10 @@ impl<'a> FnCtx<'a> {
             Expr::Nil => Ok(self.emit_nil()),
             Expr::Atom(tok) => match tok.typ {
                 TokenType::Number => Ok(self.emit_int(tok.num)),
+                TokenType::Float => Err(format!(
+                    "native backend does not support float literals yet: {}",
+                    tok.text
+                )),
                 TokenType::String => Ok(self.emit_string(&tok.text)),
                 _ => match tok.text.as_str() {
                     "nil" | "nya" | "da" | "nye" | "unu" | "du" | "unudu" | "dudu"
@@ -1073,6 +1077,10 @@ impl<'a> FnCtx<'a> {
             Expr::Nil => Ok(self.emit_nil()),
             Expr::Atom(tok) => match tok.typ {
                 TokenType::Number => Ok(self.emit_int(tok.num)),
+                TokenType::Float => Err(format!(
+                    "native backend does not support float literals yet: {}",
+                    tok.text
+                )),
                 TokenType::String => Ok(self.emit_string(&tok.text)),
                 _ => Ok(self.constant_value(&tok.text)),
             },

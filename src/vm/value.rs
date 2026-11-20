@@ -6,6 +6,7 @@ use std::cell::RefCell;
 pub enum Value {
     Nil,
     Number(i64),
+    Float(f64),
     Bool(bool),
     String(Rc<str>),
     Symbol(Rc<str>),
@@ -66,6 +67,7 @@ impl Value {
         match self {
             Value::Nil => "nil",
             Value::Number(_) => "number",
+            Value::Float(_) => "float",
             Value::Bool(_) => "bool",
             Value::String(_) => "string",
             Value::Symbol(_) => "symbol",
@@ -81,6 +83,7 @@ impl fmt::Debug for Value {
         match self {
             Value::Nil => write!(f, "nil"),
             Value::Number(n) => write!(f, "{}", n),
+            Value::Float(n) => write!(f, "{:?}", n),
             Value::Bool(b) => write!(f, "{}", if *b { "da" } else { "nye" }),
             Value::String(s) => write!(f, "\"{}\"", s),
             Value::Symbol(s) => write!(f, "{}", s),

@@ -361,6 +361,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
+        (Float(a), Float(b)) => a == b,
         (Bool(a), Bool(b)) => a == b,
         (String(a), String(b)) => a == b,
         (Symbol(a), Symbol(b)) => a == b,

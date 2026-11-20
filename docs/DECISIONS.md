@@ -28,10 +28,15 @@ and the roadmap, write it down here, and continue.
 ## R4 numbers
 
 - Add f64 as `Value::Float`; keep integers exact.
-- Mixed arithmetic promotes to float.
+- Mixed arithmetic promotes to float when either operand is a float.
+- Numeric equality/comparison across int/float compares numerically; equality
+  stays `da`/`nye`, unlike `shato`'s structural list equality.
+- Float printing uses Rust's shortest round-trip `Debug` form (`3.0`, not `3`).
+- Division by zero and NaN/infinity behavior follows the integer rules first;
+  document any change in R4.2.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
-  stable.
+  stable; it must return a clear error, never silently emit a symbol.
 
 ## R5 strings/chars
 

@@ -66,7 +66,7 @@ impl<'a> Parser<'a> {
             TokenType::Quasiquote => self.prefix_form("quasiquote"),
             TokenType::Unquote => self.prefix_form("unquote"),
             TokenType::UnquoteSplicing => self.prefix_form("unquote-splicing"),
-            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::String => {
+            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::Float | TokenType::String => {
                 tiga_expr(tok)
             }
             TokenType::Lpar => {
@@ -106,7 +106,7 @@ impl<'a> Parser<'a> {
                 let rest = self.lpar_list();
                 upa(q, rest)
             }
-            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::String => {
+            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::Float | TokenType::String => {
                 let atom = tiga_expr(tok);
                 let rest = self.lpar_list();
                 upa(atom, rest)
@@ -136,7 +136,7 @@ impl<'a> Parser<'a> {
             TokenType::Quasiquote => self.prefix_form("quasiquote"),
             TokenType::Unquote => self.prefix_form("unquote"),
             TokenType::UnquoteSplicing => self.prefix_form("unquote-splicing"),
-            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::String => {
+            TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::Float | TokenType::String => {
                 tiga_expr(tok)
             }
             TokenType::Lpar => {
