@@ -453,6 +453,12 @@ impl Compiler {
                         self.emit_li(reg, idx as u32);
                         reg
                     }
+                    crate::token::TokenType::Char => {
+                        let reg = self.alloc_temp();
+                        let idx = self.add_const(Value::Char(tok.ch));
+                        self.emit_li(reg, idx as u32);
+                        reg
+                    }
                     crate::token::TokenType::String => {
                         let reg = self.alloc_temp();
                         let idx = self.add_const(Value::String(tok.text.clone().into()));
@@ -1262,6 +1268,7 @@ impl Compiler {
                 match tok.typ {
                     crate::token::TokenType::Number => Value::Number(tok.num),
                     crate::token::TokenType::Float => Value::Float(tok.float),
+                    crate::token::TokenType::Char => Value::Char(tok.ch),
                     crate::token::TokenType::String => Value::String(tok.text.clone().into()),
                     _ => {
                         Self::predefined_value(&tok.text)

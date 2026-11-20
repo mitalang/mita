@@ -28,6 +28,7 @@ pub struct Token {
     pub text: String,
     pub num: i64,
     pub float: f64,
+    pub ch: char,
     pub line: usize,
     pub col: usize,
 }
@@ -60,6 +61,7 @@ pub fn make_token(typ: TokenType, text: &str) -> Token {
             text: "".to_string(),
             num,
             float: 0.0,
+            ch: '\0',
             line: 0,
             col: 0,
         };
@@ -69,6 +71,7 @@ pub fn make_token(typ: TokenType, text: &str) -> Token {
         text: text.to_string(),
         num: 0,
         float: 0.0,
+        ch: '\0',
         line: 0,
         col: 0,
     }
@@ -91,6 +94,31 @@ fn make_float_at(text: &str, line: usize, col: usize) -> Token {
         text: text.to_string(),
         num: 0,
         float: text.parse::<f64>().expect("invalid float syntax"),
+        ch: '\0',
+        line,
+        col,
+    }
+}
+
+pub fn char_display(ch: char) -> String {
+    match ch {
+        ' ' => "#\\space".to_string(),
+        '\n' => "#\\newline".to_string(),
+        '\t' => "#\\tab".to_string(),
+        '\r' => "#\\return".to_string(),
+        '\0' => "#\\nul".to_string(),
+        '\\' => "#\\\\".to_string(),
+        other => format!("#\\{}", other),
+    }
+}
+
+fn make_char_at(ch: char, line: usize, col: usize) -> Token {
+    Token {
+        typ: TokenType::Char,
+        text: char_display(ch),
+        num: 0,
+        float: 0.0,
+        ch,
         line,
         col,
     }
@@ -210,7 +238,11 @@ impl<'a> Lexer<'a> {
                         self.skip_block_comment();
                         continue;
                     }
-                    return make_token_at(TokenType::Char, "#", line, col);
+                    if self.peek() == '\\' {
+                        self.read();
+                        return self.char_literal(line, col);
+                    }
+                    return make_char_at('#', line, col);
                 }
                 '\0' => return make_token_at(TokenType::EOF, "EOF", line, col),
                 '(' => return make_token_at(TokenType::Lpar, "(", line, col),
@@ -268,6 +300,45 @@ impl<'a> Lexer<'a> {
         } else {
             make_token_at(TokenType::Number, &self.buf, line, col)
         }
+    }
+
+    fn char_literal(&mut self, line: usize, col: usize) -> Token {
+        let first = self.read();
+        if first == EOFRUNE {
+            self.error_at("unterminated character literal", "");
+        }
+        if !first.is_alphabetic() {
+            return make_char_at(first, line, col);
+        }
+        self.accum(first, is_symbol_char);
+        let name = self.buf.clone();
+        let ch = match name.as_str() {
+            "space" => ' ',
+            "newline" => '\n',
+            "tab" => '\t',
+            "return" => '\r',
+            "nul" => '\0',
+            "backslash" => '\\',
+            _ => {
+                if let Some(hex) = name.strip_prefix('x') {
+                    if !hex.is_empty() && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                        match u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) {
+                            Some(ch) => ch,
+                            None => self.error_at("invalid hex character literal", &name),
+                        }
+                    } else if name.chars().count() == 1 {
+                        'x'
+                    } else {
+                        self.error_at("unknown character name", &name)
+                    }
+                } else if name.chars().count() == 1 {
+                    name.chars().next().unwrap()
+                } else {
+                    self.error_at("unknown character name", &name)
+                }
+            }
+        };
+        make_char_at(ch, line, col)
     }
 
     fn alphanum(&mut self, typ: TokenType, r: char, line: usize, col: usize) -> Token {

@@ -451,6 +451,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Float(a), Float(b)) => a == b,
+        (Char(a), Char(b)) => a == b,
         (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
         (Bool(a), Bool(b)) => a == b,
         (String(a), String(b)) => a == b,

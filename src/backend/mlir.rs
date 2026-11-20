@@ -567,6 +567,10 @@ impl<'a> FnCtx<'a> {
                     "native backend does not support float literals yet: {}",
                     tok.text
                 )),
+                TokenType::Char => Err(format!(
+                    "native backend does not support char literals yet: {}",
+                    tok.text
+                )),
                 TokenType::String => Ok(self.emit_string(&tok.text)),
                 _ => match tok.text.as_str() {
                     "nil" | "nya" | "da" | "nye" | "unu" | "du" | "unudu" | "dudu"
@@ -1079,6 +1083,10 @@ impl<'a> FnCtx<'a> {
                 TokenType::Number => Ok(self.emit_int(tok.num)),
                 TokenType::Float => Err(format!(
                     "native backend does not support float literals yet: {}",
+                    tok.text
+                )),
+                TokenType::Char => Err(format!(
+                    "native backend does not support char literals yet: {}",
                     tok.text
                 )),
                 TokenType::String => Ok(self.emit_string(&tok.text)),

@@ -510,3 +510,28 @@ fn native_rejects_float_literals() {
         "unexpected error: {err}"
     );
 }
+
+#[test]
+fn native_rejects_char_literals() {
+    if !tools_available() {
+        return;
+    }
+    let dir = tempdir();
+    let src = dir.join("char.mita");
+    std::fs::write(&src, "#\\a").unwrap();
+    let exe = dir.join("char");
+    let result = build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe,
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    );
+    let err = result.expect_err("expected native char error");
+    assert!(
+        err.contains("char literals"),
+        "unexpected error: {err}"
+    );
+}

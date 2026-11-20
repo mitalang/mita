@@ -120,6 +120,25 @@ Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
   float parity lands. The tree interpreter can read floats but its arithmetic
   remains integer-only; the VM is the reference implementation.
 
+### Characters (VM)
+
+Character literals use `#\` syntax:
+
+```lisp
+#\a          ; => #\a
+#\space      ; => #\space
+#\newline    ; => #\newline
+#\x41        ; => #\A
+#\backslash  ; => #\\
+```
+
+- Named forms: `space`, `newline`, `tab`, `return`, `nul`, `backslash`.
+- `Value::Char(char)` is distinct from strings: `(shato #\a "a")` is `nye`.
+- Chars are not numbers; arithmetic raises a type error.
+- Chars survive quote and list construction. String/char conversion and
+  Unicode-safe indexing arrive in R5.2/R5.3.
+- The native backend rejects char literals with a clear error.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

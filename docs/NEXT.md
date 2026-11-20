@@ -60,34 +60,38 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/bitwise_test.rs`
 - [x] full `cargo test` green, commit with R4.6
 
-## Next: R5.1 — char type and char literals
+## R5.1 — char type and char literals (complete)
 
-Add a distinct `Value::Char(char)` and reader syntax, before changing string
-indexing or formatting.
+- [x] `#\a`, named chars, `#\xNN`, and arbitrary single chars
+- [x] `Value::Char(char)` with stable display
+- [x] char-vs-char equality; strings/numbers are not equal
+- [x] chars survive quote and list construction
+- [x] native rejects char literals with a clear error
+- [x] permanent tests in `tests/char_test.rs`
+- [x] full `cargo test` green, commit with R5.1
 
-Syntax:
-- `#\a` is the character `a`.
-- Named: `#\space`, `#\newline`, `#\tab`, `#\return`, `#\nul`,
-  `#\backslash`.
-- Hex: `#\x41` is `A`.
-- Any single character after `#\` is itself (`#\(`, `#\#`).
+## Next: R5.2 — Unicode-safe string access
 
-Semantics:
-- `Value::Char(char)` prints as `#\a` / `#\space`.
-- Equality is char-vs-char only; `#\a` and `"a"` are not equal.
-- `numberp` is false; arithmetic raises a clean type error.
-- Quote (`'#\a`) and lists containing chars work.
-- Native rejects char literals with a clear error (like floats).
-- Tree interpreter can read chars as atoms; string/char operations come later.
+Add high-level string builtins that index by character (Unicode scalar value),
+not by byte. Keep the existing `sys_string_*` byte-oriented helpers untouched
+because HTTP parsing depends on them.
+
+Names and semantics:
+- `(string_length s)` → number of chars.
+- `(string_ref s i)` → `Value::Char` at char index `i`; out of range is a clean
+  runtime error (`index`).
+- `(substring s start end)` → new string from char indices `[start, end)`;
+  end may be omitted for “to the end”. Out-of-range or `start > end` is a clean
+  error.
+- Non-string arguments are clean type errors.
 
 Acceptance:
-- [ ] `#\a` evaluates and prints as `#\a`
-- [ ] `#\space`, `#\newline`, `#\tab`, `#\return`, `#\nul`, `#\backslash`
-- [ ] `#\x41` → `#\A`
-- [ ] `(shato #\a #\a)` → `da`; `(shato #\a #\b)` → `nye`
-- [ ] `(shato #\a "a")` → `nye`
-- [ ] `(numberp #\a)` → `nye`
-- [ ] `'#\a` and `(lawa (upa #\a '()))` preserve the char
-- [ ] native build rejects `#\a` with a clear error
+- [ ] `(string_length "hello")` → `5`
+- [ ] `(string_length "héllo")` → `5` (not the byte length 6)
+- [ ] `(string_ref "héllo" 1)` → `#\é`
+- [ ] `(substring "héllo" 1 3)` → `"él"`
+- [ ] `(substring "héllo" 2)` → `"llo"`
+- [ ] out-of-range `string_ref`/`substring` are clean errors
+- [ ] non-string arguments are clean type errors
 - [ ] permanent tests in `tests/char_test.rs`
-- [ ] full `cargo test` green, commit with R5.1
+- [ ] full `cargo test` green, commit with R5.2
