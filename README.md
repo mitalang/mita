@@ -144,13 +144,11 @@ Type tags:
 
 ### Closures (VM)
 
-`muhe` captures the local bindings visible where it is created. Captured
-locals become shared cells: `movo` inside the closure chain mutates the cell, so
-stateful counters work. The defining frame's register is still a snapshot, so a
-later `movo` in the defining frame does not update existing closures. Free
-globals are not captured; they remain live and see later `movo` changes.
-Capturing closures are a VM feature; the tree interpreter and native backend do
-not support them yet.
+`muhe` captures the local bindings visible where it is created. Named locals
+are stored in shared cells, so closures, the defining frame, and sibling
+closures all observe `movo` updates to the same binding. Free globals are not
+captured; they remain live and see later `movo` changes. Capturing closures are
+a VM feature; the tree interpreter and native backend do not support them yet.
 
 ```lisp
 (sada ((make_adder (muhe (n) (muhe (x) (celi x n))))))
@@ -164,8 +162,8 @@ not support them yet.
 (zido ((c (make_counter))) (celi (c) (c)))   ; => 3
 ```
 
-Full cell-based locals (defining frame and sibling closures sharing the same
-cell) are the next R2 step.
+Sibling closures share the same captured cell, so counters and shared state
+work across the closure chain.
 
 ### Macros (VM)
 

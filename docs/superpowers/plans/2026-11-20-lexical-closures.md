@@ -411,4 +411,4 @@ pre-existing edits, so only commit with the owner's confirmation.
 - Added `native_rejects_capturing_lambda` and fixed native test tool discovery to look
   under `/usr/lib/llvm-*/bin` in addition to `PATH`.
 
-- R2 update: `SETUPVAL` and `movo` on captured cells implemented; defining frame snapshot and sibling-cell sharing remain R2b.
+- R2 complete: all named locals are cells (`LOADCELL`/`STORECELL`), cells are shared by defining frame and sibling/nested closures; `SETUPVAL` mutates captured cells.

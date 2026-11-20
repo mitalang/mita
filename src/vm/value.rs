@@ -26,7 +26,7 @@ pub struct FuncObject {
     pub bytecode: Vec<u32>,
     pub const_pool: Vec<Value>,
     pub num_params: u8,
-    pub num_locals: u8,
+    pub num_locals: u16,
     pub used_regs: u8,
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
@@ -35,7 +35,7 @@ pub struct FuncObject {
 
 #[derive(Clone, Copy, Debug)]
 pub enum UpvalueDesc {
-    Local(u8),
+    Local(u16),
     Upvalue(u16),
 }
 

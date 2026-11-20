@@ -33,6 +33,7 @@ struct CallFrame {
     saved_regs: Vec<Value>,
     result_reg: u8,
     pc: usize,
+    cells: Vec<Rc<RefCell<Value>>>,
 }
 
 impl VM {
@@ -142,6 +143,7 @@ impl VM {
             saved_regs: Vec::new(),
             result_reg: X10,
             pc: 0,
+            cells: new_cells(closure.func.num_locals),
         });
 
         let mut pc: usize = 0;
@@ -378,6 +380,7 @@ impl VM {
                             frame.result_reg = result_reg;
                             frame.saved_regs = saved_regs;
                             frame.pc = 0;
+                            frame.cells = new_cells(frame.closure.func.num_locals);
                             pc = 0;
                         }
                         Value::Builtin(idx) => {
@@ -422,6 +425,7 @@ impl VM {
                                         frame.result_reg = result_reg;
                                         frame.saved_regs = saved_regs;
                                         frame.pc = 0;
+                                        frame.cells = new_cells(frame.closure.func.num_locals);
                                         pc = 0;
                                     }
                                     Value::Builtin(idx) => {
@@ -537,8 +541,8 @@ impl VM {
                     let mut upvalues = Vec::with_capacity(template.func.upvalues.len());
                     for desc in &template.func.upvalues {
                         let cell = match desc {
-                            UpvalueDesc::Local(reg) => {
-                                Rc::new(RefCell::new(self.reg(*reg).clone()))
+                            UpvalueDesc::Local(slot) => {
+                                self.frame().cells[*slot as usize].clone()
                             }
                             UpvalueDesc::Upvalue(i) => {
                                 self.frame().closure.upvalues[*i as usize].clone()
@@ -561,6 +565,17 @@ impl VM {
                     let idx = decode_imm18(inst) as usize;
                     let val = self.reg(decode_rd(inst)).clone();
                     let cell = self.frame().closure.upvalues[idx].clone();
+                    *cell.borrow_mut() = val;
+                }
+                OP_LOADCELL => {
+                    let slot = decode_imm18(inst) as usize;
+                    let val = self.frame().cells[slot].borrow().clone();
+                    self.set_reg(decode_rd(inst), val);
+                }
+                OP_STORECELL => {
+                    let slot = decode_imm18(inst) as usize;
+                    let val = self.reg(decode_rd(inst)).clone();
+                    let cell = self.frame().cells[slot].clone();
                     *cell.borrow_mut() = val;
                 }
                 OP_RAISE => {
@@ -719,15 +734,22 @@ impl VM {
         }
 
         self.frames.push(CallFrame {
-            closure,
+            closure: closure.clone(),
             return_pc,
             saved_regs: saved,
             result_reg,
             pc: 0,
+            cells: new_cells(closure.func.num_locals),
         });
     }
 
     }
+
+fn new_cells(count: u16) -> Vec<Rc<RefCell<Value>>> {
+    (0..count)
+        .map(|_| Rc::new(RefCell::new(Value::Nil)))
+        .collect()
+}
 
 fn error_value(kind: &str, message: &str) -> Value {
     let payload = Value::Cons(Rc::new((

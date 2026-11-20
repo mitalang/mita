@@ -121,11 +121,23 @@ fn shadowed_binding_is_captured_at_creation() {
 }
 
 #[test]
-fn snapshot_capture_does_not_observe_later_movo() {
+fn later_movo_updates_the_shared_captured_cell() {
     let source = "(zido ((n 1)) \
                     (in (zido ((f (muhe () n))) \
                         (in (movo n 2) (f)))))";
-    assert_eq!(eval_vm(source), "1");
+    assert_eq!(eval_vm(source), "2");
+}
+
+#[test]
+fn sibling_closures_share_the_same_captured_cell() {
+    let source = "(sada ((make (muhe () (zido ((n 0)) \
+                    (upa (muhe () (in (movo n (celi n unu)) n)) \
+                         (upa (muhe () n) '()))))))) \
+                  (zido ((pair (make)) \
+                         (inc (lawa pair)) \
+                         (get (lawa (kucha pair)))) \
+                    (in (inc) (inc) (get)))";
+    assert_eq!(eval_vm(source), "2");
 }
 
 #[test]

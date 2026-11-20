@@ -159,8 +159,9 @@ VM 测试（`tests/closure_test.rs`）：
 
 ## R2 后续更新（2026-11-20）
 
-`movo` 不再对捕获变量报错：新增 `SETUPVAL`，闭包内修改捕获 cell。当前仍是部分语义：
-定义帧寄存器不会同步更新，兄弟闭包各自捕获不同 cell；完整 cell 局部变量是 R2b。
+已完成完整 cell 化：命名局部变量存于 `CallFrame.cells`，`LOADCELL`/`STORECELL`
+访问；闭包通过 `MAKE_CLOSURE` 共享同一 `Rc<RefCell<Value>>` cell，`SETUPVAL`
+修改捕获变量。定义帧、兄弟闭包、嵌套闭包都能看到更新。
 
 ## 实施记录（2026-11-20）
 

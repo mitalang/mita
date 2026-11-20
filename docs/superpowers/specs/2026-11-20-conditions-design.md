@@ -218,5 +218,5 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
 - 已有 `line:col` token span 和 MITA 函数名/调用点 stack trace；仍无文件名、完整 source map。
 - tree/native 不支持条件系统。
 - globals/文件/socket 副作用不回滚。
-- body/cleanup 是 thunk，handler 必须求值为一参闭包；`movo` 在闭包内会修改捕获 cell，定义帧仍是快照（R2b 完整 cell 化）。
+- body/cleanup 是 thunk，handler 必须求值为一参闭包；命名局部变量已经是共享 cell，`movo` 对捕获变量的修改对定义帧/兄弟闭包可见。
 - 顶层来源的 guard/unwind thunk 中，`movo` 可定义新全局；函数内的 thunk 仍只能更新已有全局。

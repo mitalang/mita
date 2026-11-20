@@ -10,7 +10,7 @@ use crate::vm::isa::*;
 
 #[derive(Clone, Copy)]
 enum UpvalueSource {
-    Local(u8),
+    Local(u16),
     Upvalue(u16),
 }
 
@@ -36,7 +36,7 @@ pub type SharedMacros = Rc<RefCell<MacroEnv>>;
 
 pub struct Compiler {
     func: FuncObject,
-    locals: HashMap<String, u8>,
+    locals: HashMap<String, u16>,
     upvalues: Vec<UpvalueDesc>,
     upvalue_names: HashMap<String, u16>,
     capture_env: Option<CaptureEnv>,
@@ -45,6 +45,7 @@ pub struct Compiler {
     top_level_origin: bool,
     current_span: (usize, usize),
     next_reg: u8,
+    next_cell: u16,
     label_counter: u32,
     pending_jumps: Vec<(usize, String)>,
     labels: HashMap<String, usize>,
@@ -82,6 +83,7 @@ impl Compiler {
             top_level_origin: is_toplevel,
             current_span: (0, 0),
             next_reg: X10,
+            next_cell: 0,
             label_counter: 0,
             pending_jumps: Vec::new(),
             labels: HashMap::new(),
@@ -144,6 +146,7 @@ impl Compiler {
             }
         }
         compiler.resolve_labels();
+        compiler.func.num_locals = compiler.next_cell;
         (compiler.func, globals)
     }
 
@@ -217,8 +220,9 @@ impl Compiler {
         let body = lambda.kucha().kucha().lawa();
         let num_params = if formals.is_atom() {
             let tok = formals.get_atom().expect("lambda: expected param");
-            compiler.emit_mv(X18, X10);
-            compiler.locals.insert(tok.text.clone(), X18);
+            let slot = compiler.alloc_local();
+            compiler.emit_storecell(slot, X10);
+            compiler.locals.insert(tok.text.clone(), slot);
             compiler.func.variadic = true;
             1
         } else {
@@ -226,21 +230,21 @@ impl Compiler {
             let mut f = formals;
             while !f.is_nil() {
                 let tok = f.lawa().get_atom().expect("lambda: expected param");
-                let local_reg = X18 + count;
-                compiler.emit_mv(local_reg, X10 + count);
-                compiler.locals.insert(tok.text.clone(), local_reg);
+                let slot = compiler.alloc_local();
+                compiler.emit_storecell(slot, X10 + count);
+                compiler.locals.insert(tok.text.clone(), slot);
                 count += 1;
                 f = f.kucha();
             }
             count
         };
         compiler.func.num_params = num_params;
-        compiler.next_reg = X18 + num_params;
+        compiler.next_reg = X18;
 
         let result_reg = compiler.compile_expr(body, true);
         compiler.emit_ret(result_reg);
         compiler.resolve_labels();
-        compiler.func.num_locals = compiler.locals.len() as u8;
+        compiler.func.num_locals = compiler.next_cell;
         compiler.func.used_regs = compiler.next_reg;
         compiler.func.upvalues = compiler.upvalues.clone();
         compiler.func
@@ -284,7 +288,9 @@ impl Compiler {
                     }
                     _ => {
                         let text = tok.text.clone();
-                        if let Some(&reg) = self.locals.get(&text) {
+                        if let Some(&slot) = self.locals.get(&text) {
+                            let reg = self.alloc_temp();
+                            self.emit_loadcell(reg, slot as u32);
                             reg
                         } else if let Some(&idx) = self.upvalue_names.get(&text) {
                             let reg = self.alloc_temp();
@@ -558,9 +564,9 @@ impl Compiler {
             let val_expr = binding.kucha().lawa();
 
             let val_reg = self.compile_expr(val_expr, false);
-            let local_reg = self.alloc_local();
-            self.emit_mv(local_reg, val_reg);
-            let previous = self.locals.insert(var_tok.text.clone(), local_reg);
+            let slot = self.alloc_local();
+            self.emit_storecell(slot, val_reg);
+            let previous = self.locals.insert(var_tok.text.clone(), slot);
             saved.push((var_tok.text.clone(), previous));
 
             current = current.kucha();
@@ -701,9 +707,9 @@ impl Compiler {
             current = current.kucha();
 
             let var_tok = var.get_atom().expect("movo: no tiga param");
-            if let Some(&reg) = self.locals.get(&var_tok.text) {
-                self.emit_mv(reg, val);
-                result = reg;
+            if let Some(&slot) = self.locals.get(&var_tok.text) {
+                self.emit_storecell(slot, val);
+                result = val;
             } else if let Some(&idx) = self.upvalue_names.get(&var_tok.text) {
                 self.emit_setupval(val, idx as u32);
                 result = val;
@@ -827,7 +833,9 @@ impl Compiler {
             current = current.kucha();
         }
 
-        let func_reg = if let Some(&reg) = self.locals.get(name) {
+        let func_reg = if let Some(&slot) = self.locals.get(name) {
+            let reg = self.alloc_temp();
+            self.emit_loadcell(reg, slot as u32);
             reg
         } else if let Some(&idx) = self.upvalue_names.get(name) {
             let reg = self.alloc_temp();
@@ -995,7 +1003,7 @@ impl Compiler {
         }
         let idx = self.upvalues.len() as u16;
         let desc = match source {
-            UpvalueSource::Local(reg) => UpvalueDesc::Local(reg),
+            UpvalueSource::Local(slot) => UpvalueDesc::Local(slot),
             UpvalueSource::Upvalue(up) => UpvalueDesc::Upvalue(up),
         };
         self.upvalues.push(desc);
@@ -1058,8 +1066,10 @@ impl Compiler {
         self.alloc_reg()
     }
 
-    fn alloc_local(&mut self) -> u8 {
-        self.alloc_reg()
+    fn alloc_local(&mut self) -> u16 {
+        let slot = self.next_cell;
+        self.next_cell += 1;
+        slot
     }
 
     fn add_const(&mut self, val: Value) -> usize {
@@ -1089,6 +1099,14 @@ impl Compiler {
 
     fn emit_li(&mut self, rd: u8, idx: u32) {
         self.push_inst(encode_u(OP_LI, rd, idx));
+    }
+
+    fn emit_loadcell(&mut self, rd: u8, slot: u32) {
+        self.push_inst(encode_u(OP_LOADCELL, rd, slot));
+    }
+
+    fn emit_storecell(&mut self, slot: u16, value: u8) {
+        self.push_inst(encode_u(OP_STORECELL, value, slot as u32));
     }
 
     fn emit_make_closure(&mut self, rd: u8, idx: u32) {
