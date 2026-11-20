@@ -429,3 +429,84 @@ fn failed_macro_expansion_does_not_poison_context() {
     );
     assert_eq!(result, "3");
 }
+
+#[test]
+fn odomu_kuzitomo_short_circuits() {
+    let source = format!("{}\n(kuzitomo nye (gusha unu 0))", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "nye");
+}
+
+#[test]
+fn odomu_todo_short_circuits() {
+    let source = format!("{}\n(todo da (gusha unu 0))", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "da");
+}
+
+#[test]
+fn odomu_kuzitomo_short_circuits_middle() {
+    let source = format!(
+        "{}\n(kuzitomo da nye (gusha unu 0))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "nye");
+}
+
+#[test]
+fn odomu_todo_short_circuits_middle() {
+    let source = format!(
+        "{}\n(todo nye da (gusha unu 0))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "da");
+}
+
+#[test]
+fn odomu_kuzitomo_and_todo_value_results() {
+    let odomu = include_str!("../odomu.mita");
+    let cases = [
+        ("(kuzitomo)", "da"),
+        ("(kuzitomo 42)", "42"),
+        ("(kuzitomo da 42)", "42"),
+        ("(kuzitomo da da)", "da"),
+        ("(todo)", "nye"),
+        ("(todo 42)", "42"),
+        ("(todo nye 42)", "42"),
+        ("(todo nye nye 42)", "42"),
+        ("(todo nye da)", "da"),
+    ];
+    for (expr, expected) in cases {
+        let source = format!("{}\n{}", odomu, expr);
+        assert_eq!(eval_vm(&source), expected, "{expr}");
+    }
+}
+
+#[test]
+fn odomu_kuzitomo_function_remains_a_value() {
+    let source = format!(
+        "{}\n(movo f kuzitomo) (f da nye)",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "nye");
+}
+
+#[test]
+fn odomu_kuzitomo_evaluates_short_circuit_operand_once() {
+    let source = format!(
+        "{}\n(movo n 0) \
+         (sada ((bump (muhe () (in (movo n (celi n unu)) nye))))) \
+         (in (kuzitomo (bump) (gusha unu 0)) n)",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "1");
+}
+
+#[test]
+fn odomu_todo_evaluates_short_circuit_operand_once() {
+    let source = format!(
+        "{}\n(movo n 0) \
+         (sada ((bump (muhe () (in (movo n (celi n unu)) da))))) \
+         (in (todo (bump) (gusha unu 0)) n)",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "1");
+}

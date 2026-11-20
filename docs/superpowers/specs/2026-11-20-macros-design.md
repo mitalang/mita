@@ -32,7 +32,7 @@ M3 先做**非卫生宏**，不追求 `syntax-rules`；先让宏可以工作，�
 
 - 不做卫生宏 / `syntax-rules` / `macroexpand`。
 - 不做运行时 VM quasiquote；`quasiquote` 只保证在宏体中工作。
-- 不做 `and`/`or` 的短路宏（它们需要更复杂的递归展开；后续再做）。
+- 初版不做 `and`/`or` 的短路宏；后续补充为 `kuzitomo`/`todo` 短路宏。
 - 不做 `defmacro` 嵌套/函数内定义；只支持顶层。
 - 不做宏的 docstring/元数据。
 
@@ -103,7 +103,7 @@ M3 先做**非卫生宏**，不追求 `syntax-rules`；先让宏可以工作，�
   (defmacro nyekasi (cond body) `(ka ,cond nye ,body))
   ```
 - 保留原来的 `kasi`/`nyekasi` 函数定义，供 tree 测试和“作为值”的场景使用。
-- `kuzitomo`/`todo` 仍是函数；短路版留给后续。
+- `kuzitomo`/`todo` 初版仍是函数；后续已改为短路宏，函数定义保留给 tree/一等值。
 
 ## 方案对比
 
@@ -184,7 +184,7 @@ M3 先做**非卫生宏**，不追求 `syntax-rules`；先让宏可以工作，�
 
 ## 实施记录（2026-11-20）
 
-已完成。`cargo test` 200 passed / 0 failed；`tests/macro_test.rs` 有 42 个永久测试，
+已完成。`cargo test` 208 passed / 0 failed；`tests/macro_test.rs` 有 50 个永久测试，
 `tests/parse_tests.rs` 新增 2 个 reader 测试。
 
 实现：
@@ -193,7 +193,7 @@ M3 先做**非卫生宏**，不追求 `syntax-rules`；先让宏可以工作，�
 - `MacroEnv` + `SharedMacros`；`compile_toplevel_shared` 跨文件/REPL 持久化；
   `compile_expr` 在特殊形式之前展开宏，传递原始 AST 参数。
 - 顶层 `sada` 同步到宏 `Context`，宏体可以调用 `odomu.mita` helper。
-- `odomu.mita` 的 `kasi`/`nyekasi` 改为宏（保留函数定义给 tree）。
+- `odomu.mita` 的 `kasi`/`nyekasi`、`kuzitomo`/`todo` 改为宏（保留函数定义给 tree）；`and`/`or` 现在短路。`kuzitomo`/`todo` 使用本地递归 helper 生成嵌套 `zido`/`ka`，每个操作数只求值一次。
 - 保留特殊形式不可被宏覆盖；宏展开深度上限 128；运行时 VM quasiquote 明确报错。
 - 宏展开失败会重置宏求值上下文，避免失败宏的局部绑定污染后续展开；dotted-tail 的嵌套 quasiquote 保留 depth；字符串头不会被误认为特殊形式或宏。
 - CLI `main.rs` 使用共享 `MacroEnv`，宏跨文件和 REPL 行可用。
@@ -202,7 +202,6 @@ M3 先做**非卫生宏**，不追求 `syntax-rules`；先让宏可以工作，�
 - 非卫生宏，无 `syntax-rules` / `macroexpand`。
 - 宏体由 tree 解释器求值，受 tree 能力限制；宏体不能调用其他宏。
 - 顶层 `movo` 常量不进入宏上下文；宏 helper 用 `sada` 定义。
-- `kuzitomo`/`todo` 仍是函数，尚未短路。
 - 宏只能顶层定义；不能生成 `sada`/`defmacro`；保留特殊形式不可被宏重定义。
 - 运行时 VM quasiquote 未实现；native 不支持宏。
 - `(a . ,b)` 与字面列表 `(a unquote b)` 在 reader 后结构相同，quasiquote 按 dotted

@@ -167,8 +167,9 @@ returns the syntax tree to compile.
 - Macro definitions persist across files and REPL lines in the CLI.
 - Macro bodies run in the tree interpreter and can call top-level `sada`
   helpers, including `odomu.mita` functions. They cannot call other macros.
-- `kasi` / `nyekasi` are macros in `odomu.mita`, so they short-circuit.
-  `kuzitomo` / `todo` are still functions (no short-circuit yet).
+- `kasi` / `nyekasi` / `kuzitomo` / `todo` are macros in `odomu.mita`, so they
+  short-circuit. Their function definitions are retained for tree compatibility
+  and first-class-value use.
 - `defmacro` is top-level only. Macros cannot generate `sada` or `defmacro`.
 - A literal tail such as `(a unquote b)` is indistinguishable from the reader
   form `(a . ,b)`; avoid literal `unquote` / `unquote-splicing` symbols in a
