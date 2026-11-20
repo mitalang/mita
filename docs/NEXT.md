@@ -255,28 +255,23 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/sandbox_test.rs`
 - [x] full `cargo test` green, commit with R11.2
 
-## Next: R11.3 — minimal package runner
+## R11.3 — minimal package runner (complete)
 
-Add a small project manifest so multi-file programs do not need long CLI
-argument lists.
+- [x] `mita pkg init [dir]` creates `mita.pkg` + `main.mita` and refuses overwrite
+- [x] `mita pkg run [dir]` reads `path`/`main` directives
+- [x] manifest paths are prepended to `MITA_PATH`
+- [x] default `main.mita`; exits after the program
+- [x] clean errors for missing manifest/main, bad directives, unknown subcommands
+- [x] permanent tests in `tests/pkg_test.rs`
+- [x] full `cargo test` green, commit with R11.3
 
-- Manifest file: `mita.pkg` in the project root.
-- Line-oriented syntax, `#` comments:
-  `path <dir>` adds an import search path, `main <file>` selects the entry
-  file. Unknown directives are clean errors.
-- CLI: `mita pkg run [dir]` reads `<dir>/mita.pkg` (default `.`), prepends its
-  `path` entries to `MITA_PATH`, and runs the `main` file. If `main` is
-  missing, use `main.mita`.
-- CLI: `mita pkg init [dir]` creates `mita.pkg` and `main.mita` skeletons and
-  refuses to overwrite existing files.
-- `mita pkg run` exits after the program (does not enter the REPL).
-- No registry, download, version resolution, or lockfile yet.
+## Deferred (documented, not blockers for this session)
 
-Acceptance:
-- [ ] `mita pkg init` creates both files
-- [ ] `mita pkg run` runs the manifest main with `path` imports available
-- [ ] default `main.mita` works when `main` is omitted
-- [ ] missing manifest/main and bad directives are clean errors
-- [ ] `pkg init` refuses to overwrite
-- [ ] permanent tests in `tests/pkg_test.rs`
-- [ ] full `cargo test` green, commit with R11.3
+- R8.2 register spilling; cycle-collecting GC; native memory model/benchmarks
+- R9 native parity (variadic closures, upvalues, TCO, FFI, sockets, conditions)
+- R10 debugger/LSP/formatter/docstrings
+- R11 registry/download/version resolution, concurrency/async, cross-platform
+- R3.5 module-scoped macros and splitting `odomu.mita`
+- R5.5 ports/string output streams
+- R6.5/R6.6 mutable pairs, `apply`/`funcall`/`eval`/`read`
+- R7.8 internal defines / multiple values / destructuring

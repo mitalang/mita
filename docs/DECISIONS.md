@@ -90,6 +90,8 @@ and the roadmap, write it down here, and continue.
   not a per-path or per-host policy engine.
 - `mita.pkg` is a line-oriented manifest with `path` and `main` directives.
   `mita pkg run` prepends paths to `MITA_PATH`; no registry or lockfile.
+- Deferred phases are recorded in `docs/NEXT.md`; they must not silently
+  change VM semantics when they resume.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

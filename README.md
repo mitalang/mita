@@ -50,6 +50,8 @@ mita --version
 mita -e "(celi 1 2)"          # prints 3 and exits
 mita program.mita              # load then enter the REPL
 mita program.mita -- arg1 arg2 # script args via sys_args
+mita pkg init myproj           # create myproj/mita.pkg + main.mita
+mita pkg run myproj            # run the manifest main
 ```
 
 - `-e <expr>` may be repeated and runs interleaved with file arguments in the
@@ -60,6 +62,10 @@ mita program.mita -- arg1 arg2 # script args via sys_args
   unchanged). Tail calls print the new entry and reuse the frame.
 - `--sandbox` blocks FFI, shell, filesystem, environment writes, and socket
   creation with a clean `sandbox` error. Pure language features keep working.
+- `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
+  path and `main <file>` selects the entry (default `main.mita`). `pkg run`
+  prepends manifest paths to `MITA_PATH` and exits after the program. There is
+  no registry or lockfile yet.
 
 ### Native builds
 
