@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 use std::cell::RefCell;
@@ -13,6 +14,7 @@ pub enum Value {
     Symbol(Rc<str>),
     Cons(Rc<(Value, Value)>),
     Vector(Rc<RefCell<Vec<Value>>>),
+    HashTable(Rc<RefCell<HashMap<HashKey, Value>>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -34,6 +36,44 @@ pub struct FuncObject {
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
     pub spans: Vec<(usize, usize)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum HashKey {
+    Nil,
+    Bool(bool),
+    Number(i64),
+    Float(u64),
+    Char(char),
+    String(Rc<str>),
+    Symbol(Rc<str>),
+}
+
+impl HashKey {
+    pub fn from_value(value: &Value) -> Option<HashKey> {
+        match value {
+            Value::Nil => Some(HashKey::Nil),
+            Value::Bool(b) => Some(HashKey::Bool(*b)),
+            Value::Number(n) => Some(HashKey::Number(*n)),
+            Value::Float(n) => Some(HashKey::Float(n.to_bits())),
+            Value::Char(c) => Some(HashKey::Char(*c)),
+            Value::String(s) => Some(HashKey::String(s.clone())),
+            Value::Symbol(s) => Some(HashKey::Symbol(s.clone())),
+            _ => None,
+        }
+    }
+
+    pub fn to_value(&self) -> Value {
+        match self {
+            HashKey::Nil => Value::Nil,
+            HashKey::Bool(b) => Value::Bool(*b),
+            HashKey::Number(n) => Value::Number(*n),
+            HashKey::Float(bits) => Value::Float(f64::from_bits(*bits)),
+            HashKey::Char(c) => Value::Char(*c),
+            HashKey::String(s) => Value::String(s.clone()),
+            HashKey::Symbol(s) => Value::Symbol(s.clone()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -102,6 +142,7 @@ impl Value {
             Value::Symbol(_) => "symbol",
             Value::Cons(_) => "cons",
             Value::Vector(_) => "vector",
+            Value::HashTable(_) => "hash-table",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -132,6 +173,9 @@ impl fmt::Debug for Value {
                     write!(f, "{:?}", item)?;
                 }
                 write!(f, ")")
+            }
+            Value::HashTable(table) => {
+                write!(f, "#<hash-table {}>", table.borrow().len())
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),
             Value::Builtin(idx) => write!(f, "<builtin {}:u003e", idx),

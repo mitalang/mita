@@ -827,6 +827,7 @@ fn values_equal(a: &Value, b: &Value) -> bool {
             let b = b.borrow();
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_equal(x, y))
         }
+        (HashTable(a), HashTable(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }

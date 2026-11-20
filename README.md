@@ -192,6 +192,25 @@ implemented yet.
   arguments raise clean runtime errors.
 - Vectors are VM-only; the native backend has no vector support yet.
 
+### Hash tables (VM)
+
+```lisp
+(movo t (make-hash-table))
+(hash-set! t 'answer 42)
+(hash-ref t 'answer)        ; => 42
+(hash-ref t 'missing 0)     ; => 0
+(hash-has-key? t 'answer)   ; => da
+(hash-count t)              ; => 1
+```
+
+- `make-hash-table`, `hash?`, `hash-set!`, `hash-ref`, `hash-has-key?`,
+  `hash-delete!`, `hash-count`, `hash-keys`, `hash-values`.
+- Keys are atoms: nil, bool, number, char, string, symbol, float. Float keys
+  compare by bit pattern; `1` and `1.0` are different keys.
+- Cons/vector/closure keys are clean type errors.
+- Printing uses `#<hash-table N>`; equality is identity only.
+- VM-only; the native backend has no hash tables yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

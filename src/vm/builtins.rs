@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, NumericPair, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::rc::Rc;
@@ -104,6 +104,15 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("vector-set!", builtin_vector_set);
     vm.register_builtin("vector->list", builtin_vector_to_list);
     vm.register_builtin("list->vector", builtin_list_to_vector);
+    vm.register_builtin("make-hash-table", builtin_make_hash_table);
+    vm.register_builtin("hash?", builtin_hash_p);
+    vm.register_builtin("hash-set!", builtin_hash_set);
+    vm.register_builtin("hash-ref", builtin_hash_ref);
+    vm.register_builtin("hash-has-key?", builtin_hash_has_key);
+    vm.register_builtin("hash-delete!", builtin_hash_delete);
+    vm.register_builtin("hash-count", builtin_hash_count);
+    vm.register_builtin("hash-keys", builtin_hash_keys);
+    vm.register_builtin("hash-values", builtin_hash_values);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -484,6 +493,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
             let b = b.borrow();
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_eq(x, y))
         }
+        (HashTable(a), HashTable(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }
@@ -1698,4 +1708,123 @@ fn builtin_list_to_vector(_vm: &mut VM, args: &[Value]) -> Value {
         }
     }
     Value::Vector(Rc::new(RefCell::new(items)))
+}
+
+fn expect_hash_table<'a>(
+    name: &str,
+    value: &'a Value,
+) -> &'a Rc<RefCell<std::collections::HashMap<HashKey, Value>>> {
+    match value {
+        Value::HashTable(table) => table,
+        other => runtime_error(
+            "type",
+            format!("{}: expected hash table, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn expect_hash_key(name: &str, value: &Value) -> HashKey {
+    HashKey::from_value(value).unwrap_or_else(|| {
+        runtime_error(
+            "type",
+            format!(
+                "{}: expected an atom key, got {}",
+                name,
+                value.type_name()
+            ),
+        )
+    })
+}
+
+fn builtin_make_hash_table(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("make-hash-table", "no arguments", args.len());
+    }
+    Value::HashTable(Rc::new(RefCell::new(std::collections::HashMap::new())))
+}
+
+fn builtin_hash_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("hash?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::HashTable(_)))
+}
+
+fn builtin_hash_set(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        arity_error("hash-set!", "exactly 3 arguments", args.len());
+    }
+    let table = expect_hash_table("hash-set!", &args[0]);
+    let key = expect_hash_key("hash-set!", &args[1]);
+    let value = args[2].clone();
+    table.borrow_mut().insert(key, value.clone());
+    value
+}
+
+fn builtin_hash_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 && args.len() != 3 {
+        arity_error("hash-ref", "2 or 3 arguments", args.len());
+    }
+    let table = expect_hash_table("hash-ref", &args[0]);
+    let key = expect_hash_key("hash-ref", &args[1]);
+    if let Some(value) = table.borrow().get(&key) {
+        return value.clone();
+    }
+    if args.len() == 3 {
+        return args[2].clone();
+    }
+    runtime_error("key", "hash-ref: missing key".to_string())
+}
+
+fn builtin_hash_has_key(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("hash-has-key?", "exactly 2 arguments", args.len());
+    }
+    let table = expect_hash_table("hash-has-key?", &args[0]);
+    let key = expect_hash_key("hash-has-key?", &args[1]);
+    Value::Bool(table.borrow().contains_key(&key))
+}
+
+fn builtin_hash_delete(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("hash-delete!", "exactly 2 arguments", args.len());
+    }
+    let table = expect_hash_table("hash-delete!", &args[0]);
+    let key = expect_hash_key("hash-delete!", &args[1]);
+    table.borrow_mut().remove(&key);
+    Value::Nil
+}
+
+fn builtin_hash_count(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("hash-count", "exactly 1 argument", args.len());
+    }
+    let table = expect_hash_table("hash-count", &args[0]);
+    Value::Number(table.borrow().len() as i64)
+}
+
+fn builtin_hash_keys(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("hash-keys", "exactly 1 argument", args.len());
+    }
+    let table = expect_hash_table("hash-keys", &args[0]);
+    let table = table.borrow();
+    let mut list = Value::Nil;
+    for key in table.keys() {
+        list = Value::Cons(Rc::new((key.to_value(), list)));
+    }
+    list
+}
+
+fn builtin_hash_values(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("hash-values", "exactly 1 argument", args.len());
+    }
+    let table = expect_hash_table("hash-values", &args[0]);
+    let table = table.borrow();
+    let mut list = Value::Nil;
+    for value in table.values() {
+        list = Value::Cons(Rc::new((value.clone(), list)));
+    }
+    list
 }

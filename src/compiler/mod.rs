@@ -1044,6 +1044,15 @@ impl Compiler {
             "vector-set!" => Some(95),
             "vector->list" => Some(96),
             "list->vector" => Some(97),
+            "make-hash-table" => Some(98),
+            "hash?" => Some(99),
+            "hash-set!" => Some(100),
+            "hash-ref" => Some(101),
+            "hash-has-key?" => Some(102),
+            "hash-delete!" => Some(103),
+            "hash-count" => Some(104),
+            "hash-keys" => Some(105),
+            "hash-values" => Some(106),
             _ => None,
         }
     }

@@ -108,33 +108,43 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/vector_test.rs`
 - [x] full `cargo test` green, commit with R6.1
 
-## Next: R6.2 — hash tables
+## R6.2 — hash tables (complete)
 
-Add a mutable hash table value keyed by atoms.
+- [x] `Value::HashTable` with atom keys
+- [x] `make-hash-table`, `hash?`, `hash-set!`, `hash-ref`
+- [x] `hash-has-key?`, `hash-delete!`, `hash-count`
+- [x] `hash-keys` / `hash-values`
+- [x] clean key/type/arity errors; identity equality
+- [x] permanent tests in `tests/hash_test.rs`
+- [x] full `cargo test` green, commit with R6.2
 
-- `Value::HashTable(Rc<RefCell<HashMap<HashKey, Value>>>)`.
-- `HashKey` covers `nil`, bool, number, char, string, symbol, and float
-  (float keys compare by bit pattern; document `-0.0` vs `0.0`).
-- `(make-hash-table)` → empty table.
-- `(hash? x)` → `da`/`nye`.
-- `(hash-set! table key value)` mutates and returns `value`.
-- `(hash-ref table key [default])` → value or default; a missing key with no
-  default is a clean `key` error.
-- `(hash-has-key? table key)` → `da`/`nye`.
-- `(hash-delete! table key)` → `nil`.
-- `(hash-count table)` → number.
-- `(hash-keys table)` / `(hash-values table)` → lists (order unspecified).
-- Printing uses `#<hash-table N>`. Equality is identity only.
-- Non-atom keys (cons/vector/closure/etc.) are clean type errors.
-- VM-only; native has no hash tables in this slice.
+## Next: R6.3 — bytevectors
+
+Add a mutable byte-vector value for binary data and future FFI/socket work.
+
+- `Value::Bytes(Rc<RefCell<Vec<u8>>>)`.
+- `(bytes b ...)` builds from integer byte arguments; values outside 0..255 are
+  clean `range` errors.
+- `(make-bytes n [fill])`; negative length and non-byte fill are clean errors.
+- `(bytes? x)` → `da`/`nye`.
+- `(bytes-length b)`.
+- `(bytes-ref b i)` → number 0..255; out-of-range is a clean `index` error.
+- `(bytes-set! b i v)` mutates and returns `v`; validates index and 0..255.
+- `(bytes->list b)` / `(list->bytes list)`; non-byte list elements are `range`
+  errors and improper lists are `type` errors.
+- Printing uses `#u8(...)`.
+- Structural equality with `shato`.
+- VM-only; native has no bytevectors in this slice.
 
 Acceptance:
-- [ ] `(hash-count (make-hash-table))` → `0`
-- [ ] set/ref round-trip; overwriting a key replaces the value
-- [ ] `hash-has-key?` and `hash-delete!` behave correctly
-- [ ] `(hash-ref t 'missing)` is a clean `key` error; with a default returns it
-- [ ] string, symbol, number, char, bool, nil, and float keys work
-- [ ] `(hash-keys t)` / `(hash-values t)` return the expected members
-- [ ] cons/vector keys and non-table arguments are clean type errors
-- [ ] permanent tests in `tests/hash_test.rs`
-- [ ] full `cargo test` green, commit with R6.2
+- [ ] `(bytes 1 2 255)` prints `#u8(1 2 255)`
+- [ ] `(make-bytes 3 0)` prints `#u8(0 0 0)`
+- [ ] `(bytes-length (bytes 1 2))` → `2`
+- [ ] `(bytes-ref (bytes 1 2) 1)` → `2`
+- [ ] `(bytes-set! b 0 9)` mutates and returns `9`
+- [ ] out-of-range refs/sets and bytes outside 0..255 are clean errors
+- [ ] `(bytes->list (bytes 1 2))` → `(1 2)`
+- [ ] `(list->bytes '(1 2))` prints `#u8(1 2)`
+- [ ] `(shato (bytes 1 2) (bytes 1 2))` → `da`
+- [ ] permanent tests in `tests/bytes_test.rs`
+- [ ] full `cargo test` green, commit with R6.3
