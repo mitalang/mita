@@ -85,6 +85,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("logxor", builtin_logxor);
     vm.register_builtin("lognot", builtin_lognot);
     vm.register_builtin("ash", builtin_ash);
+    vm.register_builtin("string_length", builtin_string_length_chars);
+    vm.register_builtin("string_ref", builtin_string_ref);
+    vm.register_builtin("substring", builtin_substring);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1366,4 +1369,78 @@ fn builtin_ash(_vm: &mut VM, args: &[Value]) -> Value {
     } else {
         Value::Number(value >> (-count as u32))
     }
+}
+
+fn expect_string<'a>(name: &str, value: &'a Value) -> &'a str {
+    match value {
+        Value::String(s) => s,
+        other => runtime_error(
+            "type",
+            format!("{}: expected string, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn expect_index(name: &str, value: &Value) -> i64 {
+    match value {
+        Value::Number(n) => *n,
+        other => runtime_error(
+            "type",
+            format!("{}: expected integer index, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn char_byte_index(s: &str, n: usize) -> usize {
+    s.char_indices().nth(n).map(|(i, _)| i).unwrap_or(s.len())
+}
+
+fn builtin_string_length_chars(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("string_length", "exactly 1 argument", args.len());
+    }
+    let s = expect_string("string_length", &args[0]);
+    Value::Number(s.chars().count() as i64)
+}
+
+fn builtin_string_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("string_ref", "exactly 2 arguments", args.len());
+    }
+    let s = expect_string("string_ref", &args[0]);
+    let index = expect_index("string_ref", &args[1]);
+    let len = s.chars().count() as i64;
+    if index < 0 || index >= len {
+        runtime_error(
+            "index",
+            format!("string_ref: index {} out of range for length {}", index, len),
+        );
+    }
+    Value::Char(s.chars().nth(index as usize).unwrap())
+}
+
+fn builtin_substring(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 && args.len() != 3 {
+        arity_error("substring", "2 or 3 arguments", args.len());
+    }
+    let s = expect_string("substring", &args[0]);
+    let start = expect_index("substring", &args[1]);
+    let count = s.chars().count() as i64;
+    let end = if args.len() == 3 {
+        expect_index("substring", &args[2])
+    } else {
+        count
+    };
+    if start < 0 || end < start || end > count {
+        runtime_error(
+            "index",
+            format!(
+                "substring: range {}..{} out of bounds for length {}",
+                start, end, count
+            ),
+        );
+    }
+    let start_byte = char_byte_index(s, start as usize);
+    let end_byte = char_byte_index(s, end as usize);
+    Value::String(s[start_byte..end_byte].into())
 }

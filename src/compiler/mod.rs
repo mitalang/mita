@@ -1026,6 +1026,9 @@ impl Compiler {
             "logxor" => Some(77),
             "lognot" => Some(78),
             "ash" => Some(79),
+            "string_length" => Some(80),
+            "string_ref" => Some(81),
+            "substring" => Some(82),
             _ => None,
         }
     }

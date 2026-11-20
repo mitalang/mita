@@ -44,6 +44,10 @@ and the roadmap, write it down here, and continue.
   wrapping. `ash` is the explicit exception (low-64-bit wrapping).
 - Character literals use `#\a`, named `#\space` etc., and `#\xNN` hex.
   `Value::Char(char)` is distinct from strings.
+- High-level string builtins index by Unicode scalar values; `sys_string_*`
+  stays byte-oriented for protocol parsing.
+- String conversions are strict: `string->symbol` accepts strings only and
+  `symbol->string` accepts symbols only.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

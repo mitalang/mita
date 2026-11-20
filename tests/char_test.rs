@@ -115,3 +115,53 @@ fn chars_follow_the_only_da_is_true_rule() {
     assert_eq!(eval_vm("(ka #\\a 1 2)"), "2");
     assert_eq!(eval_vm("(ka da 1 2)"), "1");
 }
+
+#[test]
+fn string_length_counts_chars_not_bytes() {
+    assert_eq!(eval_vm("(string_length \"hello\")"), "5");
+    assert_eq!(eval_vm("(string_length \"héllo\")"), "5");
+    assert_eq!(eval_vm("(string_length \"\")"), "0");
+    assert_eq!(eval_vm("(string_length \"日本語\")"), "3");
+}
+
+#[test]
+fn string_ref_returns_chars_by_char_index() {
+    assert_eq!(eval_vm("(string_ref \"hello\" 0)"), "#\\h");
+    assert_eq!(eval_vm("(string_ref \"héllo\" 1)"), "#\\é");
+    assert_eq!(eval_vm("(string_ref \"日本語\" 2)"), "#\\語");
+}
+
+#[test]
+fn substring_uses_char_indices() {
+    assert_eq!(eval_vm("(substring \"héllo\" 1 3)"), "\"él\"");
+    assert_eq!(eval_vm("(substring \"héllo\" 2)"), "\"llo\"");
+    assert_eq!(eval_vm("(substring \"hello\" 0 0)"), "\"\"");
+    assert_eq!(eval_vm("(substring \"hello\" 5)"), "\"\"");
+    assert_eq!(eval_vm("(substring \"日本語\" 1 2)"), "\"本\"");
+}
+
+#[test]
+fn string_index_errors_are_clean() {
+    for source in [
+        "(string_ref \"abc\" 3)",
+        "(string_ref \"abc\" (lata 1))",
+        "(substring \"abc\" 2 1)",
+        "(substring \"abc\" 0 4)",
+        "(substring \"abc\" (lata 1))",
+    ] {
+        let err = eval_vm_result(source).expect_err("expected index error");
+        assert!(err.contains("index"), "source: {source}, unexpected: {err}");
+    }
+}
+
+#[test]
+fn string_builtin_type_and_arity_errors_are_clean() {
+    let err = eval_vm_result("(string_length 1)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(substring 'foo 0 1)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(string_ref \"abc\" 1.5)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(string_ref \"abc\")").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+}

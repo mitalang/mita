@@ -70,28 +70,35 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/char_test.rs`
 - [x] full `cargo test` green, commit with R5.1
 
-## Next: R5.2 — Unicode-safe string access
+## R5.2 — Unicode-safe string access (complete)
 
-Add high-level string builtins that index by character (Unicode scalar value),
-not by byte. Keep the existing `sys_string_*` byte-oriented helpers untouched
-because HTTP parsing depends on them.
+- [x] `string_length` counts chars, not bytes
+- [x] `string_ref` returns `Value::Char` by char index
+- [x] `substring` slices by char indices, optional end
+- [x] out-of-range and type/arity errors are clean
+- [x] permanent tests in `tests/char_test.rs`
+- [x] full `cargo test` green, commit with R5.2
 
-Names and semantics:
-- `(string_length s)` → number of chars.
-- `(string_ref s i)` → `Value::Char` at char index `i`; out of range is a clean
-  runtime error (`index`).
-- `(substring s start end)` → new string from char indices `[start, end)`;
-  end may be omitted for “to the end”. Out-of-range or `start > end` is a clean
-  error.
-- Non-string arguments are clean type errors.
+## Next: R5.3 — string/symbol conversions
+
+Add the basic conversion and comparison builtins. Keep the existing
+`sys_string_*` helpers untouched.
+
+- `(string=? a b ...)` compares strings; variadic, true when all are equal;
+  non-strings are type errors.
+- `(string->symbol s)` returns a symbol whose name is `s`.
+- `(symbol->string sym)` returns a string; non-symbols are type errors.
+- `(number->string n)` uses the same stable formatting as printing:
+  integers exact, floats shortest round-trip.
+- `(char->string ch)` and `(string->char s)`? Not in this slice; defer.
 
 Acceptance:
-- [ ] `(string_length "hello")` → `5`
-- [ ] `(string_length "héllo")` → `5` (not the byte length 6)
-- [ ] `(string_ref "héllo" 1)` → `#\é`
-- [ ] `(substring "héllo" 1 3)` → `"él"`
-- [ ] `(substring "héllo" 2)` → `"llo"`
-- [ ] out-of-range `string_ref`/`substring` are clean errors
-- [ ] non-string arguments are clean type errors
+- [ ] `(string=? "a" "a")` → `da`; `(string=? "a" "b")` → `nye`
+- [ ] `(string=? "a" "a" "a")` → `da`; `(string=? "a" "a" "b")` → `nye`
+- [ ] `(string=? "a" 1)` is a clean type error
+- [ ] `(symbol->string (string->symbol "foo"))` → `"foo"`
+- [ ] `(string->symbol 1)` and `(symbol->string "foo")` are clean type errors
+- [ ] `(number->string 42)` → `"42"`; `(number->string 1.5)` → `"1.5"`
+- [ ] `(number->string "x")` is a clean type error
 - [ ] permanent tests in `tests/char_test.rs`
-- [ ] full `cargo test` green, commit with R5.2
+- [ ] full `cargo test` green, commit with R5.3

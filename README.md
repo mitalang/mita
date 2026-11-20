@@ -139,6 +139,20 @@ Character literals use `#\` syntax:
   Unicode-safe indexing arrive in R5.2/R5.3.
 - The native backend rejects char literals with a clear error.
 
+### Strings (VM)
+
+High-level string access is Unicode-scalar based; the low-level `sys_string_*`
+helpers stay byte-oriented for HTTP parsing.
+
+```lisp
+(string_length "héllo")   ; => 5
+(string_ref "héllo" 1)    ; => #\é
+(substring "héllo" 1 3)   ; => "él"
+(substring "héllo" 2)     ; => "llo"
+```
+
+Out-of-range indices and non-string arguments raise clean runtime errors.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp
