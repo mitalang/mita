@@ -11,6 +11,10 @@
   (net_accept (muhe (listen_fd)
     (sys_accept listen_fd)))
 
+  ; net_connect: connect to host:port, returns stream fd
+  (net_connect (muhe (host port)
+    (sys_connect host port)))
+
   ; net_read: read data from socket, returns string
   (net_read (muhe (fd)
     (sys_read fd)))

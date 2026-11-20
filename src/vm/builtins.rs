@@ -140,6 +140,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_unsetenv", builtin_unsetenv);
     vm.register_builtin("sys_stdin_read_line", builtin_stdin_read_line);
     vm.register_builtin("sys_system", builtin_system);
+    vm.register_builtin("sys_connect", builtin_sys_connect);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2287,4 +2288,40 @@ fn builtin_system(_vm: &mut VM, args: &[Value]) -> Value {
             format!("sys_system: {}: {}", command, err),
         ),
     }
+}
+
+fn builtin_sys_connect(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_connect", "exactly 2 arguments", args.len());
+    }
+    let host = match &args[0] {
+        Value::String(s) | Value::Symbol(s) => s.to_string(),
+        other => runtime_error(
+            "type",
+            format!("sys_connect: expected host string, got {}", other.type_name()),
+        ),
+    };
+    let port = match &args[1] {
+        Value::Number(n) if (0..=65535).contains(n) => *n as u16,
+        Value::Number(n) => runtime_error(
+            "range",
+            format!("sys_connect: port {} is outside 0..65535", n),
+        ),
+        Value::String(s) | Value::Symbol(s) => s.parse::<u16>().unwrap_or_else(|_| {
+            runtime_error("range", format!("sys_connect: invalid port '{}'", s))
+        }),
+        other => runtime_error(
+            "type",
+            format!("sys_connect: expected port number, got {}", other.type_name()),
+        ),
+    };
+    let stream = std::net::TcpStream::connect((host.as_str(), port)).unwrap_or_else(|err| {
+        runtime_error(
+            "io",
+            format!("sys_connect: failed to connect to {}:{}: {}", host, port, err),
+        )
+    });
+    let fd = vm.alloc_fd();
+    vm.sockets.insert(fd, Socket::Stream(stream));
+    Value::Number(fd)
 }
