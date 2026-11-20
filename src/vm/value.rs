@@ -33,6 +33,7 @@ pub struct FuncObject {
     pub bytecode: Vec<u32>,
     pub const_pool: Vec<Value>,
     pub num_params: u8,
+    pub num_fixed: u8,
     pub num_locals: u16,
     pub used_regs: u8,
     pub variadic: bool,

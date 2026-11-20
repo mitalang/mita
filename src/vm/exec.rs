@@ -364,11 +364,12 @@ impl VM {
                         Value::Closure(closure) => {
                             check_arity(&closure, argc);
                             if closure.func.variadic {
+                                let fixed = closure.func.num_fixed as usize;
                                 let mut list = Value::Nil;
-                                for i in (0..argc).rev() {
+                                for i in (fixed..argc).rev() {
                                     list = Value::Cons(Rc::new((self.regs[X10 as usize + i].clone(), list)));
                                 }
-                                self.regs[X10 as usize] = list;
+                                self.regs[X10 as usize + fixed] = list;
                             }
                             let frame = self.frames.last_mut().unwrap();
                             frame.closure = closure;
@@ -409,11 +410,12 @@ impl VM {
                                     Value::Closure(closure) => {
                                         check_arity(&closure, argc);
                                         if closure.func.variadic {
+                                            let fixed = closure.func.num_fixed as usize;
                                             let mut list = Value::Nil;
-                                            for i in (0..argc).rev() {
+                                            for i in (fixed..argc).rev() {
                                                 list = Value::Cons(Rc::new((self.regs[X10 as usize + i].clone(), list)));
                                             }
-                                            self.regs[X10 as usize] = list;
+                                            self.regs[X10 as usize + fixed] = list;
                                         }
                                         let frame = self.frames.last_mut().unwrap();
                                         frame.closure = closure;
@@ -714,11 +716,12 @@ impl VM {
     fn enter_closure(&mut self, closure: Rc<Closure>, return_pc: usize, result_reg: u8, argc: usize) {
         check_arity(&closure, argc);
         if closure.func.variadic {
+            let fixed = closure.func.num_fixed as usize;
             let mut list = Value::Nil;
-            for i in (0..argc).rev() {
+            for i in (fixed..argc).rev() {
                 list = Value::Cons(Rc::new((self.regs[X10 as usize + i].clone(), list)));
             }
-            self.regs[X10 as usize] = list;
+            self.regs[X10 as usize + fixed] = list;
         }
 
         // Preserve the caller's register file. The compiler allocates
@@ -760,12 +763,23 @@ fn error_value(kind: &str, message: &str) -> Value {
 }
 
 fn check_arity(closure: &Closure, argc: usize) {
-    if !closure.func.variadic && argc != closure.func.num_params as usize {
+    let expected = closure.func.num_params as usize;
+    let valid = if closure.func.variadic {
+        argc >= expected
+    } else {
+        argc == expected
+    };
+    if !valid {
+        let expectation = if closure.func.variadic {
+            format!("at least {}", expected)
+        } else {
+            format!("{}", expected)
+        };
         runtime_error(
             "arity",
             format!(
                 "arity mismatch: {} expected {} args, got {}",
-                closure.func.name, closure.func.num_params, argc
+                closure.func.name, expectation, argc
             ),
         );
     }

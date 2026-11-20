@@ -1,0 +1,94 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
+
+use mita::compiler::Compiler;
+use mita::vm::builtins::register_all;
+use mita::vm::value::Closure;
+use mita::vm::VM;
+use mita::{Expr, Parser};
+
+fn parse_all(source: &str) -> Vec<Rc<Expr>> {
+    let mut parser = Parser::new(source);
+    let mut exprs = Vec::new();
+    loop {
+        match parser.skip_space() {
+            '\n' => continue,
+            '\0' => break,
+            _ => {}
+        }
+        exprs.push(parser.list());
+    }
+    exprs
+}
+
+fn eval_vm(source: &str) -> String {
+    let mut vm = VM::new();
+    register_all(&mut vm);
+    let (func, globals) = Compiler::compile_toplevel(&parse_all(source));
+    for (name, value) in globals {
+        vm.define_global(&name, value);
+    }
+    let closure = Rc::new(Closure {
+        func: Rc::new(func),
+        upvalues: Vec::new(),
+    });
+    format!("{}", vm.run(closure))
+}
+
+fn eval_vm_result(source: &str) -> Result<String, String> {
+    match catch_unwind(AssertUnwindSafe(|| eval_vm(source))) {
+        Ok(value) => Ok(value),
+        Err(payload) => {
+            if let Some(err) = payload.downcast_ref::<mita::Error>() {
+                Err(err.0.clone())
+            } else if let Some(err) = payload.downcast_ref::<mita::vm::error::RuntimeError>() {
+                Err(format!("{}: {}", err.kind, err.message))
+            } else if let Some(err) = payload.downcast_ref::<&str>() {
+                Err((*err).to_string())
+            } else if let Some(err) = payload.downcast_ref::<String>() {
+                Err(err.clone())
+            } else {
+                Err("panic".to_string())
+            }
+        }
+    }
+}
+
+#[test]
+fn fixed_params_plus_rest() {
+    assert_eq!(eval_vm("((muhe (a . rest) rest) 1 2 3)"), "(2 3)");
+    assert_eq!(eval_vm("((muhe (a b . rest) rest) 1 2)"), "nil");
+    assert_eq!(
+        eval_vm("((muhe (a b . rest) (celi a (lawa rest))) 1 2 3)"),
+        "4"
+    );
+}
+
+#[test]
+fn pure_rest_parameters_still_work() {
+    assert_eq!(eval_vm("((muhe args args) 1 2)"), "(1 2)");
+    assert_eq!(eval_vm("((muhe args args))"), "nil");
+    assert_eq!(eval_vm("((muhe args (lawa args)) 1 2 3)"), "1");
+}
+
+#[test]
+fn too_few_fixed_args_is_a_clean_arity_error() {
+    let err = eval_vm_result("((muhe (a b . rest) rest) 1)").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+    assert!(err.contains("at least 2"), "unexpected: {err}");
+}
+
+#[test]
+fn tail_calls_pack_rest_correctly() {
+    let source = "(sada ((f (muhe (n . rest)
+        (ka (shato n 0) rest (f (lata n 1) n))))))
+      (f 3)";
+    assert_eq!(eval_vm(source), "(1)");
+}
+
+#[test]
+fn rest_is_captured_by_nested_closures() {
+    let source = "(zido ((f (muhe (a . rest) (muhe () rest))))
+      ((f 1 2 3)))";
+    assert_eq!(eval_vm(source), "(2 3)");
+}

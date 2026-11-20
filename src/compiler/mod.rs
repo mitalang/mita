@@ -72,6 +72,7 @@ impl Compiler {
                 bytecode: Vec::new(),
                 const_pool: Vec::new(),
                 num_params: 0,
+                num_fixed: 0,
                 num_locals: 0,
                 used_regs: 0,
                 variadic: false,
@@ -391,27 +392,43 @@ impl Compiler {
 
         let formals = lambda.kucha().lawa();
         let body = lambda.kucha().kucha().lawa();
-        let num_params = if formals.is_atom() {
-            let tok = formals.get_atom().expect("lambda: expected param");
+        let mut num_fixed = 0usize;
+        let mut variadic = false;
+        if formals.is_atom() {
+            let tok = formals
+                .get_atom()
+                .filter(|tok| tok.typ == TokenType::Tiga)
+                .expect("lambda: expected param");
             let slot = compiler.alloc_local();
             compiler.emit_storecell(slot, X10);
             compiler.locals.insert(tok.text.clone(), slot);
-            compiler.func.variadic = true;
-            1
+            variadic = true;
         } else {
-            let mut count = 0;
             let mut f = formals;
-            while !f.is_nil() {
-                let tok = f.lawa().get_atom().expect("lambda: expected param");
+            while matches!(f.as_ref(), Expr::Cons { .. }) {
+                let tok = f
+                    .lawa()
+                    .get_atom()
+                    .filter(|tok| tok.typ == TokenType::Tiga)
+                    .expect("lambda: expected param");
                 let slot = compiler.alloc_local();
-                compiler.emit_storecell(slot, X10 + count);
+                compiler.emit_storecell(slot, X10 + num_fixed as u8);
                 compiler.locals.insert(tok.text.clone(), slot);
-                count += 1;
+                num_fixed += 1;
                 f = f.kucha();
             }
-            count
-        };
-        compiler.func.num_params = num_params;
+            if let Some(tok) = f.get_atom().filter(|tok| tok.typ == TokenType::Tiga) {
+                let slot = compiler.alloc_local();
+                compiler.emit_storecell(slot, X10 + num_fixed as u8);
+                compiler.locals.insert(tok.text.clone(), slot);
+                variadic = true;
+            } else if !f.is_nil() {
+                panic!("lambda: expected parameter or dotted rest");
+            }
+        }
+        compiler.func.variadic = variadic;
+        compiler.func.num_params = num_fixed as u8;
+        compiler.func.num_fixed = num_fixed as u8;
         compiler.next_reg = X18;
 
         let result_reg = compiler.compile_expr(body, true);

@@ -264,6 +264,20 @@ p                     ; => #<point 1 9>
   local function plus an immediate call. Tail calls to `name` reuse the frame.
 - Ordinary `(zido ((var init)) body)` is unchanged.
 
+### Variadic parameters (VM)
+
+```lisp
+((muhe (a . rest) rest) 1 2 3)      ; => (2 3)
+((muhe (a b . rest) rest) 1 2)      ; => nil
+((muhe args args) 1 2)              ; => (1 2)
+```
+
+- Dotted formals bind fixed parameters from the left and collect the remaining
+  arguments into a list.
+- Pure-rest `(muhe args ...)` binds the entire argument list (minimum arity 0).
+- Callers must supply at least the fixed parameters; there is no upper bound.
+- `rest` is a normal shared cell, so nested closures can capture it.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

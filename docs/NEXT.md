@@ -148,26 +148,34 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/letrec_test.rs`
 - [x] full `cargo test` green, commit with R7.1
 
-## Next: R7.2 — fixed params plus rest
+## R7.2 — fixed params plus rest (complete)
 
-Support `(muhe (a b . rest) ...)` in addition to the existing pure-rest
-`(muhe args ...)`.
+- [x] dotted formals `(a b . rest)`
+- [x] pure-rest `(muhe args ...)` with minimum arity 0
+- [x] `FuncObject.num_fixed` drives arity and rest packing
+- [x] tail calls pack rest at `X10 + fixed`
+- [x] nested closures capture the rest cell
+- [x] permanent tests in `tests/arity_test.rs`
+- [x] full `cargo test` green, commit with R7.2
 
-Semantics:
-- Fixed params are bound positionally from the left.
-- `rest` receives a list of the remaining arguments (possibly `nil`).
-- Arity requires at least the number of fixed params; there is no upper bound.
-- Pure rest `(muhe args ...)` keeps working and now has minimum arity 0.
-- Tail calls and `enter_closure` must pack the rest list at `X10 + fixed`.
-- Add `FuncObject.num_fixed` so arity checks and rest packing are explicit.
-- Native backend still rejects capturing/variadic forms as before.
+## Next: R7.3 — while loops
+
+Add a `while` special form.
+
+- `(while test body)` evaluates `test`; while truthy, evaluates `body` and
+  repeats. Returns `nil`.
+- Truthiness follows the existing rule: only `da`/`Bool(true)` is true.
+- `body` is a single form; use `in` to sequence multiple expressions.
+- `movo` updates shared cells inside the loop; locals declared by an enclosing
+  `zido`/`letrec` are visible.
+- Nested loops work.
+- VM-only for now; native support is deferred.
 
 Acceptance:
-- [ ] `((muhe (a . rest) rest) 1 2 3)` → `(2 3)`
-- [ ] `((muhe (a b . rest) rest) 1 2)` → `nil`
-- [ ] `((muhe (a b . rest) (celi a (lawa rest))) 1 2 3)` → `3`
-- [ ] `((muhe args args) 1 2)` still → `(1 2)`
-- [ ] too few fixed args is a clean arity error
-- [ ] tail-call path packs rest correctly
-- [ ] permanent tests in `tests/arity_test.rs` or `tests/closure_test.rs`
-- [ ] full `cargo test` green, commit with R7.2
+- [ ] top-level counter loop computes a sum (`i` 0..4 → 10)
+- [ ] `(while nye 1)` returns `nil` without running the body
+- [ ] a `zido`-local counter loop works
+- [ ] nested loops work
+- [ ] a non-`da` truthy value (number/string) stops immediately
+- [ ] permanent tests in `tests/loop_test.rs`
+- [ ] full `cargo test` green, commit with R7.3
