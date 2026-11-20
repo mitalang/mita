@@ -138,42 +138,36 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green, commit with R6.4
 - [x] R6 core complete; mutable pairs and `apply`/`eval`/`read` deferred
 
-## Next: R7.1 — letrec and named let
+## R7.1 — letrec and named let (complete)
 
-Add recursive local bindings and named `zido`.
+- [x] `letrec` allocates all cells before inits
+- [x] self and mutual recursion, forward cell references
+- [x] named `zido` desugars to recursive local function + call
+- [x] named let tail calls reuse the frame
+- [x] zero-binding named let and outer capture
+- [x] permanent tests in `tests/letrec_test.rs`
+- [x] full `cargo test` green, commit with R7.1
 
-### `letrec`
+## Next: R7.2 — fixed params plus rest
 
-```lisp
-(letrec ((fact (muhe (n) (ka (shato n 0) 1 (kuzi n (fact (lata n 1)))))))
-  (fact 5))   ; => 120
-```
+Support `(muhe (a b . rest) ...)` in addition to the existing pure-rest
+`(muhe args ...)`.
 
-- `(letrec ((name init) ...) body)`.
-- All cells are allocated before any init is compiled, so init expressions and
-  lambdas can refer to every binding, including themselves.
-- Inits are evaluated in order and stored into their cells.
-- Single body form like `zido`; use `in` for sequencing.
-- Duplicate names and undefined names follow normal lexical rules.
-
-### Named `zido`
-
-```lisp
-(zido loop ((i 5) (acc 0))
-  (ka (shato i 0) acc (loop (lata i 1) (celi acc i))))   ; => 15
-```
-
-- `(zido name ((var init) ...) body)` is sugar for
-  `(letrec ((name (muhe (var ...) body))) (name init ...))`.
-- Named `zido` must not be confused with ordinary `(zido ((var init)) body)`.
-- Captures outer locals normally; tail calls to `name` reuse the frame.
+Semantics:
+- Fixed params are bound positionally from the left.
+- `rest` receives a list of the remaining arguments (possibly `nil`).
+- Arity requires at least the number of fixed params; there is no upper bound.
+- Pure rest `(muhe args ...)` keeps working and now has minimum arity 0.
+- Tail calls and `enter_closure` must pack the rest list at `X10 + fixed`.
+- Add `FuncObject.num_fixed` so arity checks and rest packing are explicit.
+- Native backend still rejects capturing/variadic forms as before.
 
 Acceptance:
-- [ ] letrec factorial → 120
-- [ ] letrec mutual recursion (even?/odd?) works
-- [ ] letrec init order and forward cell references work
-- [ ] named let sum loop → 15
-- [ ] named let with zero bindings works
-- [ ] named let captures outer locals
-- [ ] permanent tests in `tests/letrec_test.rs`
-- [ ] full `cargo test` green, commit with R7.1
+- [ ] `((muhe (a . rest) rest) 1 2 3)` → `(2 3)`
+- [ ] `((muhe (a b . rest) rest) 1 2)` → `nil`
+- [ ] `((muhe (a b . rest) (celi a (lawa rest))) 1 2 3)` → `3`
+- [ ] `((muhe args args) 1 2)` still → `(1 2)`
+- [ ] too few fixed args is a clean arity error
+- [ ] tail-call path packs rest correctly
+- [ ] permanent tests in `tests/arity_test.rs` or `tests/closure_test.rs`
+- [ ] full `cargo test` green, commit with R7.2

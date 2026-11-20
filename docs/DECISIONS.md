@@ -61,6 +61,8 @@ and the roadmap, write it down here, and continue.
   and `#<name ...>` printing. No inheritance or named field access yet.
 - `letrec` follows Scheme semantics: all cells allocated before inits run.
   Named `zido` desugars to `letrec` plus an immediate call.
+- Variadic formals support fixed params plus a dotted rest (`(a b . rest)`).
+  `num_params` is the minimum arity; `num_fixed` is the number of fixed slots.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

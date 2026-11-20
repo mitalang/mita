@@ -533,6 +533,9 @@ impl Compiler {
                         "zido" => {
                             self.compile_let(kucha.clone(), is_tail)
                         }
+                        "letrec" => {
+                            self.compile_letrec(kucha.clone(), is_tail)
+                        }
                         "in" => {
                             self.compile_progn(kucha.clone(), is_tail)
                         }
@@ -745,8 +748,50 @@ impl Compiler {
         then_reg
     }
 
+    fn expr_list(items: Vec<Rc<Expr>>) -> Rc<Expr> {
+        items.into_iter().rev().fold(Rc::new(Expr::Nil), |cdr, item| {
+            upa(item, cdr)
+        })
+    }
+
     fn compile_let(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
         let bindings = args.lawa();
+
+        if let Some(name_tok) = bindings.get_atom() {
+            let actual = args.kucha().lawa();
+            let body = args.kucha().kucha().lawa();
+            let mut vars = Vec::new();
+            let mut inits = Vec::new();
+            let mut current = actual;
+            while !current.is_nil() {
+                let binding = current.lawa();
+                let var = binding
+                    .lawa()
+                    .get_atom()
+                    .expect("named zido: expected var")
+                    .clone();
+                vars.push(var);
+                inits.push(binding.kucha().lawa());
+                current = current.kucha();
+            }
+
+            let formals = Self::expr_list(
+                vars.into_iter().map(|tok| Rc::new(Expr::Atom(tok))).collect(),
+            );
+            let lambda = upa(
+                tiga_expr(make_tiga("muhe")),
+                upa(formals, Self::expr_list(vec![body])),
+            );
+            let name_expr = Rc::new(Expr::Atom(name_tok));
+            let binding = upa(name_expr.clone(), Self::expr_list(vec![lambda]));
+            let call = upa(name_expr, Self::expr_list(inits));
+            let letrec_args = upa(
+                Self::expr_list(vec![binding]),
+                Self::expr_list(vec![call]),
+            );
+            return self.compile_letrec(letrec_args, is_tail);
+        }
+
         let body = args.kucha().lawa();
 
         let mut saved = Vec::new();
@@ -763,6 +808,49 @@ impl Compiler {
             saved.push((var_tok.text.clone(), previous));
 
             current = current.kucha();
+        }
+
+        let result = self.compile_expr(body, is_tail);
+
+        for (name, previous) in saved.into_iter().rev() {
+            match previous {
+                Some(reg) => {
+                    self.locals.insert(name, reg);
+                }
+                None => {
+                    self.locals.remove(&name);
+                }
+            }
+        }
+
+        result
+    }
+
+    fn compile_letrec(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
+        let bindings = args.lawa();
+        let body = args.kucha().lawa();
+
+        let mut saved = Vec::new();
+        let mut inits = Vec::new();
+        let mut current = bindings;
+        while !current.is_nil() {
+            let binding = current.lawa();
+            let var_tok = binding
+                .lawa()
+                .get_atom()
+                .expect("letrec: expected var")
+                .clone();
+            let init = binding.kucha().lawa();
+            let slot = self.alloc_local();
+            let previous = self.locals.insert(var_tok.text.clone(), slot);
+            saved.push((var_tok.text.clone(), previous));
+            inits.push((slot, init));
+            current = current.kucha();
+        }
+
+        for (slot, init) in inits {
+            let value = self.compile_expr(init, false);
+            self.emit_storecell(slot, value);
         }
 
         let result = self.compile_expr(body, is_tail);
@@ -1177,6 +1265,7 @@ impl Compiler {
                 | "zido"
                 | "in"
                 | "movo"
+                | "letrec"
                 | "muhe"
                 | "sama"
                 | "sada"

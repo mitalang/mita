@@ -75,8 +75,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R7. Control flow and standard library
 
-- [ ] R7.1: `letrec`, named let
-- [ ] R7.2: internal defines
+- [x] R7.1: `letrec`, named let
+- [ ] R7.2: rest args combined with fixed params
+- [ ] R7.3: internal defines
 - [ ] Rest args combined with fixed params; `&optional` / `&key`
 - [ ] Multiple values and destructuring
 - [ ] `do` / `while` / `for` or guaranteed native TCO

@@ -247,6 +247,23 @@ p                     ; => #<point 1 9>
   arguments are `type` errors.
 - VM-only; the native backend has no structs yet.
 
+### Recursive bindings (VM)
+
+```lisp
+(letrec ((fact (muhe (n)
+                (ka (shato n 0) 1 (kuzi n (fact (lata n 1)))))))
+  (fact 5))   ; => 120
+
+(zido loop ((i 5) (acc 0))
+  (ka (shato i 0) acc (loop (lata i 1) (celi acc i))))   ; => 15
+```
+
+- `letrec` allocates all binding cells before evaluating any init, so
+  functions can refer to themselves and to later bindings.
+- `(zido name ((var init) ...) body)` is named let: sugar for a recursive
+  local function plus an immediate call. Tail calls to `name` reuse the frame.
+- Ordinary `(zido ((var init)) body)` is unchanged.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp
