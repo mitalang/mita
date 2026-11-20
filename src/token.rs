@@ -26,6 +26,8 @@ pub struct Token {
     pub typ: TokenType,
     pub text: String,
     pub num: i64,
+    pub line: usize,
+    pub col: usize,
 }
 
 impl fmt::Display for Token {
@@ -53,12 +55,16 @@ pub fn make_token(typ: TokenType, text: &str) -> Token {
             typ: TokenType::Number,
             text: "".to_string(),
             num,
+            line: 0,
+            col: 0,
         };
     }
     Token {
         typ,
         text: text.to_string(),
         num: 0,
+        line: 0,
+        col: 0,
     }
 }
 
@@ -66,10 +72,21 @@ pub fn make_tiga(text: &str) -> Token {
     make_token(TokenType::Tiga, text)
 }
 
+fn make_token_at(typ: TokenType, text: &str, line: usize, col: usize) -> Token {
+    let mut tok = make_token(typ, text);
+    tok.line = line;
+    tok.col = col;
+    tok
+}
+
 pub struct Lexer<'a> {
     chars: std::str::Chars<'a>,
-    backed: Option<char>,
+    backed: Option<(char, usize, usize, usize, usize)>,
     pub last: char,
+    line: usize,
+    col: usize,
+    last_line: usize,
+    last_col: usize,
     buf: String,
 }
 
@@ -79,35 +96,61 @@ impl<'a> Lexer<'a> {
             chars: input.chars(),
             backed: None,
             last: '\0',
+            line: 1,
+            col: 1,
+            last_line: 0,
+            last_col: 0,
             buf: String::new(),
         }
     }
 
     pub fn read(&mut self) -> char {
-        if let Some(c) = self.backed.take() {
+        if let Some((c, before_line, before_col, after_line, after_col)) = self.backed.take() {
             self.last = c;
+            self.last_line = before_line;
+            self.last_col = before_col;
+            self.line = after_line;
+            self.col = after_col;
             return c;
         }
         self.next_rune()
     }
 
     fn next_rune(&mut self) -> char {
+        let before_line = self.line;
+        let before_col = self.col;
         let c = self.chars.next().unwrap_or(EOFRUNE);
         self.last = c;
+        self.last_line = before_line;
+        self.last_col = before_col;
+        if c == '\n' {
+            self.line += 1;
+            self.col = 1;
+        } else if c != EOFRUNE {
+            self.col += 1;
+        }
         c
     }
 
     pub fn peek(&mut self) -> char {
-        if let Some(c) = self.backed {
+        if let Some((c, ..)) = self.backed {
             return c;
         }
         let c = self.read();
-        self.backed = Some(c);
+        self.back(c);
         c
     }
 
     pub fn back(&mut self, r: char) {
-        self.backed = Some(r);
+        self.backed = Some((
+            r,
+            self.last_line,
+            self.last_col,
+            self.line,
+            self.col,
+        ));
+        self.line = self.last_line;
+        self.col = self.last_col;
     }
 
     pub fn skip_space(&mut self) -> char {
@@ -139,6 +182,8 @@ impl<'a> Lexer<'a> {
     pub fn next_token(&mut self) -> Token {
         loop {
             let r = self.read();
+            let line = self.last_line;
+            let col = self.last_col;
             match r {
                 ' ' | '\t' | '\r' | '\n' => {}
                 ';' => self.skip_to_newline(),
@@ -148,47 +193,47 @@ impl<'a> Lexer<'a> {
                         self.skip_block_comment();
                         continue;
                     }
-                    return make_token(TokenType::Char, "#");
+                    return make_token_at(TokenType::Char, "#", line, col);
                 }
-                '\0' => return make_token(TokenType::EOF, "EOF"),
-                '(' => return make_token(TokenType::Lpar, "("),
-                ')' => return make_token(TokenType::Rpar, ")"),
-                '.' => return make_token(TokenType::Dot, "."),
+                '\0' => return make_token_at(TokenType::EOF, "EOF", line, col),
+                '(' => return make_token_at(TokenType::Lpar, "(", line, col),
+                ')' => return make_token_at(TokenType::Rpar, ")", line, col),
+                '.' => return make_token_at(TokenType::Dot, ".", line, col),
                 '-' | '+' => {
                     if self.peek().is_ascii_digit() {
-                        return self.number(r);
+                        return self.number(r, line, col);
                     }
-                    return self.alphanum(TokenType::Tiga, r);
+                    return self.alphanum(TokenType::Tiga, r, line, col);
                 }
-                '0'..='9' => return self.number(r),
-                '\'' => return make_token(TokenType::Quote, "'"),
-                '`' => return make_token(TokenType::Quasiquote, "`"),
+                '0'..='9' => return self.number(r, line, col),
+                '\'' => return make_token_at(TokenType::Quote, "'", line, col),
+                '`' => return make_token_at(TokenType::Quasiquote, "`", line, col),
                 ',' => {
                     if self.peek() == '@' {
                         self.read();
-                        return make_token(TokenType::UnquoteSplicing, ",@");
+                        return make_token_at(TokenType::UnquoteSplicing, ",@", line, col);
                     }
-                    return make_token(TokenType::Unquote, ",");
+                    return make_token_at(TokenType::Unquote, ",", line, col);
                 }
                 '_' | 'a'..='z' | 'A'..='Z' | '?' | '!' | '*' | '/' | '<' | '>' | '=' => {
-                    return self.alphanum(TokenType::Tiga, r)
+                    return self.alphanum(TokenType::Tiga, r, line, col)
                 }
-                '"' => return self.string_token(r),
-                _ => return make_token(TokenType::Char, &r.to_string()),
+                '"' => return self.string_token(r, line, col),
+                _ => return make_token_at(TokenType::Char, &r.to_string(), line, col),
             }
         }
     }
 
-    fn number(&mut self, r: char) -> Token {
+    fn number(&mut self, r: char, line: usize, col: usize) -> Token {
         self.accum(r, |c| c.is_ascii_digit());
         self.end_token();
-        make_token(TokenType::Number, &self.buf)
+        make_token_at(TokenType::Number, &self.buf, line, col)
     }
 
-    fn alphanum(&mut self, typ: TokenType, r: char) -> Token {
+    fn alphanum(&mut self, typ: TokenType, r: char, line: usize, col: usize) -> Token {
         self.accum(r, is_symbol_char);
         self.end_token();
-        make_token(typ, &self.buf)
+        make_token_at(typ, &self.buf, line, col)
     }
 
     fn skip_block_comment(&mut self) {
@@ -196,7 +241,7 @@ impl<'a> Lexer<'a> {
         loop {
             let c = self.read();
             if c == EOFRUNE {
-                lex_error("unterminated block comment", "");
+                self.error_at("unterminated block comment", "");
             }
             if c == '#' && self.peek() == '|' {
                 self.read();
@@ -227,7 +272,14 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn string_token(&mut self, _r: char) -> Token {
+    fn error_at(&self, msg: &str, arg: &str) -> ! {
+        lex_error(
+            &format!("{}:{}: {}", self.last_line, self.last_col, msg),
+            arg,
+        )
+    }
+
+    fn string_token(&mut self, _r: char, line: usize, col: usize) -> Token {
         self.buf.clear();
 
         let mut r = self.read();
@@ -247,7 +299,7 @@ impl<'a> Lexer<'a> {
                     }
                 }
                 '"' => {
-                    return make_token(TokenType::String, &self.buf);
+                    return make_token_at(TokenType::String, &self.buf, line, col);
                 }
                 _ => {
                     self.buf.push(r);
@@ -255,13 +307,13 @@ impl<'a> Lexer<'a> {
             }
             r = self.read();
         }
-        lex_error("unexpected end of string for {}", &self.buf);
+        self.error_at("unexpected end of string for", &self.buf);
     }
 
     fn end_token(&mut self) {
         let r = self.peek();
         if is_alpha_number(r) || (!is_space(r) && r != '(' && r != ')' && r != '.' && r != EOFRUNE) {
-            lex_error("invalid token after {}", &self.buf);
+            self.error_at("invalid token after", &self.buf);
         }
     }
 }

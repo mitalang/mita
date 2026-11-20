@@ -32,6 +32,7 @@ struct CallFrame {
     return_pc: usize,
     saved_regs: Vec<Value>,
     result_reg: u8,
+    pc: usize,
 }
 
 impl VM {
@@ -90,17 +91,64 @@ impl VM {
         self.run(closure)
     }
 
+    pub fn run_top(&mut self, closure: Rc<Closure>) -> Value {
+        match catch_unwind(AssertUnwindSafe(|| self.run(closure))) {
+            Ok(value) => value,
+            Err(payload) => {
+                if payload.is::<MitaRaise>() {
+                    std::panic::resume_unwind(payload);
+                }
+                let trace = self.stack_trace();
+                if let Some(error) = payload.downcast_ref::<Error>() {
+                    std::panic::panic_any(Error(format!("{}\n{}", error.0, trace)));
+                } else if let Some(message) = payload.downcast_ref::<&str>() {
+                    std::panic::panic_any(Error(format!("{}\n{}", message, trace)));
+                } else if let Some(message) = payload.downcast_ref::<String>() {
+                    std::panic::panic_any(Error(format!("{}\n{}", message, trace)));
+                } else {
+                    std::panic::resume_unwind(payload);
+                }
+            }
+        }
+    }
+
+    pub fn stack_trace(&self) -> String {
+        let mut trace = String::from("stack:");
+        for frame in self.frames.iter().rev() {
+            let span = frame
+                .closure
+                .func
+                .spans
+                .get(frame.pc)
+                .copied()
+                .unwrap_or((0, 0));
+            if span.0 > 0 {
+                trace.push_str(&format!(
+                    "\n  in {} ({}:{})",
+                    frame.closure.func.name, span.0, span.1
+                ));
+            } else {
+                trace.push_str(&format!("\n  in {}", frame.closure.func.name));
+            }
+        }
+        trace
+    }
+
     pub fn run(&mut self, closure: Rc<Closure>) -> Value {
         self.frames.push(CallFrame {
             closure: closure.clone(),
             return_pc: 0,
             saved_regs: Vec::new(),
             result_reg: X10,
+            pc: 0,
         });
 
         let mut pc: usize = 0;
 
         loop {
+            if let Some(frame) = self.frames.last_mut() {
+                frame.pc = pc;
+            }
             let inst = self.frame().closure.func.bytecode[pc];
             pc += 1;
 
@@ -328,6 +376,7 @@ impl VM {
                             frame.return_pc = return_pc;
                             frame.result_reg = result_reg;
                             frame.saved_regs = saved_regs;
+                            frame.pc = 0;
                             pc = 0;
                         }
                         Value::Builtin(idx) => {
@@ -371,6 +420,7 @@ impl VM {
                                         frame.return_pc = return_pc;
                                         frame.result_reg = result_reg;
                                         frame.saved_regs = saved_regs;
+                                        frame.pc = 0;
                                         pc = 0;
                                     }
                                     Value::Builtin(idx) => {
@@ -658,6 +708,7 @@ impl VM {
             return_pc,
             saved_regs: saved,
             result_reg,
+            pc: 0,
         });
     }
 

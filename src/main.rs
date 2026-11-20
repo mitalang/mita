@@ -104,7 +104,7 @@ fn main() {
                 func: std::rc::Rc::new(func),
                 upvalues: Vec::new(),
             });
-            let result = vm.run(closure);
+            let result = vm.run_top(closure);
             println!("{}", result);
         });
         if let Err(e) = result {
@@ -135,7 +135,7 @@ fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros)
         func: std::rc::Rc::new(func),
         upvalues: Vec::new(),
     });
-    let result = vm.run(closure);
+    let result = vm.run_top(closure);
     println!("{}", result);
 }
 
@@ -160,9 +160,10 @@ fn report_error(payload: Box<dyn std::any::Any + Send>, vm: &mut mita::vm::VM) -
         true
     } else if payload.downcast_ref::<mita::vm::MitaRaise>().is_some() {
         match mita::vm::error::take_raise_value() {
-            Some(value) => eprintln!("{}", value),
+            Some(value) => eprintln!("uncaught raise: {}", value),
             None => eprintln!("uncaught raise"),
         }
+        eprintln!("{}", vm.stack_trace());
         vm.reset_after_error();
         true
     } else if let Some(message) = payload.downcast_ref::<&str>() {

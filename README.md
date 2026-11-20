@@ -213,6 +213,8 @@ returns the syntax tree to compile.
 - Conditions are a VM feature. The tree interpreter and native backend do not
   support them yet, and there are no source spans/stack traces yet.
 - The CLI prints runtime errors and continues the REPL instead of aborting.
+- Uncaught runtime errors and raises include a `stack:` section with MITA
+  function names and `line:col` call sites.
 - The signal helper is named `raise_signal` (not `raise`) to avoid colliding
   with the condition form.
 

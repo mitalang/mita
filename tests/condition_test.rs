@@ -258,6 +258,7 @@ fn cli_reports_uncaught_raise_and_continues() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "mita exited with {:?}", out.status);
     assert!(stderr.contains("42"), "stderr: {stderr}");
+    assert!(stderr.contains("stack:"), "stderr: {stderr}");
     assert!(!stderr.contains("thread 'main' panicked"), "stderr: {stderr}");
     assert!(stdout.contains("4"), "stdout: {stdout}");
     assert!(!stdout.contains("> "), "unexpected prompt: {stdout}");

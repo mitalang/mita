@@ -43,6 +43,7 @@ pub struct Compiler {
     macros: SharedMacros,
     macro_depth: Rc<Cell<usize>>,
     top_level_origin: bool,
+    current_span: (usize, usize),
     next_reg: u8,
     label_counter: u32,
     pending_jumps: Vec<(usize, String)>,
@@ -70,6 +71,7 @@ impl Compiler {
                 used_regs: 0,
                 variadic: false,
                 upvalues: Vec::new(),
+                spans: Vec::new(),
             },
             locals: HashMap::new(),
             upvalues: Vec::new(),
@@ -78,6 +80,7 @@ impl Compiler {
             macros,
             macro_depth: Rc::new(Cell::new(0)),
             top_level_origin: is_toplevel,
+            current_span: (0, 0),
             next_reg: X10,
             label_counter: 0,
             pending_jumps: Vec::new(),
@@ -254,6 +257,11 @@ impl Compiler {
             expr = self.expand_macro(&name, args);
         }
 
+        let saved_span = self.current_span;
+        if let Some(span) = Self::expr_span(&expr) {
+            self.current_span = span;
+        }
+
         let result = match expr.as_ref() {
             Expr::Nil => {
                 let reg = self.alloc_temp();
@@ -378,8 +386,25 @@ impl Compiler {
                 }
             }
         };
+        self.current_span = saved_span;
         self.macro_depth.set(start_depth);
         result
+    }
+
+    fn expr_span(expr: &Expr) -> Option<(usize, usize)> {
+        let (line, col) = match expr {
+            Expr::Atom(tok) => (tok.line, tok.col),
+            Expr::Cons { lawa, .. } => {
+                let tok = lawa.get_atom()?;
+                (tok.line, tok.col)
+            }
+            Expr::Nil => return None,
+        };
+        if line == 0 {
+            None
+        } else {
+            Some((line, col))
+        }
     }
 
     fn compile_dynamic_call(&mut self, head: Rc<Expr>, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -1059,72 +1084,61 @@ impl Compiler {
         self.labels.insert(label.to_string(), self.func.bytecode.len());
     }
 
+    fn push_inst(&mut self, inst: Inst) {
+        self.func.bytecode.push(inst);
+        self.func.spans.push(self.current_span);
+    }
+
     fn emit_mv(&mut self, rd: u8, rs1: u8) {
-        self.func.bytecode.push(encode_r(OP_MV, rd, rs1, X0, 0));
+        self.push_inst(encode_r(OP_MV, rd, rs1, X0, 0));
     }
 
     fn emit_li(&mut self, rd: u8, idx: u32) {
-        self.func.bytecode.push(encode_u(OP_LI, rd, idx));
+        self.push_inst(encode_u(OP_LI, rd, idx));
     }
 
     fn emit_make_closure(&mut self, rd: u8, idx: u32) {
-        self.func
-            .bytecode
-            .push(encode_u(OP_MAKE_CLOSURE, rd, idx));
+        self.push_inst(encode_u(OP_MAKE_CLOSURE, rd, idx));
     }
 
     fn emit_getupval(&mut self, rd: u8, idx: u32) {
-        self.func
-            .bytecode
-            .push(encode_u(OP_GETUPVAL, rd, idx));
+        self.push_inst(encode_u(OP_GETUPVAL, rd, idx));
     }
 
     fn emit_raise(&mut self, rs1: u8) {
-        self.func
-            .bytecode
-            .push(encode_r(OP_RAISE, X0, rs1, X0, 0));
+        self.push_inst(encode_r(OP_RAISE, X0, rs1, X0, 0));
     }
 
     fn emit_guard(&mut self, rd: u8, handler: u8, body: u8) {
-        self.func
-            .bytecode
-            .push(encode_r(OP_GUARD, rd, handler, body, 0));
+        self.push_inst(encode_r(OP_GUARD, rd, handler, body, 0));
     }
 
     fn emit_unwind_protect(&mut self, rd: u8, body: u8, cleanup: u8) {
-        self.func
-            .bytecode
-            .push(encode_r(OP_UNWIND_PROTECT, rd, body, cleanup, 0));
+        self.push_inst(encode_r(OP_UNWIND_PROTECT, rd, body, cleanup, 0));
     }
 
     fn emit_getglobal(&mut self, rd: u8, name_idx: u32) {
-        self.func
-            .bytecode
-            .push(encode_u(OP_GETGLOBAL, rd, name_idx));
+        self.push_inst(encode_u(OP_GETGLOBAL, rd, name_idx));
     }
 
     fn emit_defglobal(&mut self, rd: u8, name_idx: u32) {
-        self.func
-            .bytecode
-            .push(encode_u(OP_DEFGLOBAL, rd, name_idx));
+        self.push_inst(encode_u(OP_DEFGLOBAL, rd, name_idx));
     }
 
     fn emit_setglobal(&mut self, rd: u8, name_idx: u32) {
-        self.func
-            .bytecode
-            .push(encode_u(OP_SETGLOBAL, rd, name_idx));
+        self.push_inst(encode_u(OP_SETGLOBAL, rd, name_idx));
     }
 
     fn emit_ret(&mut self, rs1: u8) {
-        self.func.bytecode.push(encode_r(OP_RET, X0, rs1, X0, 0));
+        self.push_inst(encode_r(OP_RET, X0, rs1, X0, 0));
     }
 
     fn emit_call(&mut self, rd: u8, rs1: u8, argc: u8) {
-        self.func.bytecode.push(encode_r(OP_CALL, rd, rs1, X0, argc));
+        self.push_inst(encode_r(OP_CALL, rd, rs1, X0, argc));
     }
 
     fn emit_tail(&mut self, rs1: u8, argc: u8) {
-        self.func.bytecode.push(encode_r(OP_TAIL, X0, rs1, X0, argc));
+        self.push_inst(encode_r(OP_TAIL, X0, rs1, X0, argc));
     }
 
     fn emit_branch_if_false(&mut self, reg: u8, label: &str) {
@@ -1137,13 +1151,13 @@ impl Compiler {
 
     fn emit_bne(&mut self, rs1: u8, rs2: u8, label: &str) {
         let pc = self.func.bytecode.len();
-        self.func.bytecode.push(encode_b(OP_BNE, rs1, rs2, 0));
+        self.push_inst(encode_b(OP_BNE, rs1, rs2, 0));
         self.pending_jumps.push((pc, label.to_string()));
     }
 
     fn emit_j(&mut self, label: &str) {
         let pc = self.func.bytecode.len();
-        self.func.bytecode.push(encode_j(OP_J, X0, 0));
+        self.push_inst(encode_j(OP_J, X0, 0));
         self.pending_jumps.push((pc, label.to_string()));
     }
 

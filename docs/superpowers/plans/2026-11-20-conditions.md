@@ -368,3 +368,6 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
   - `reset_after_error` clears the raise slot;
   - `-doprompt 0` is parsed as false, and CLI tests assert no prompt;
   - stale signal-helper docs and special-form docs were corrected.
+- R1a/R1b: tokens carry `line`/`col`, parser errors include positions, VM stack
+  traces include function names and call-site `line:col`.
+

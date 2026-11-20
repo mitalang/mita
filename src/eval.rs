@@ -48,6 +48,8 @@ impl Context {
                 typ: TokenType::Number,
                 num: (i + 1) as i64,
                 text: "".to_string(),
+                line: 0,
+                col: 0,
             };
             vars.insert(text.to_string(), tiga_expr(num_tok));
         }

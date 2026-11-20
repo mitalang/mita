@@ -112,3 +112,54 @@ fn unterminated_block_comment_errors() {
     let err = eval_vm_result("(celi 1 2) #| no end").expect_err("expected comment error");
     assert!(err.contains("block comment"), "unexpected: {err}");
 }
+
+fn panic_text<T>(result: std::thread::Result<T>) -> String {
+    match result {
+        Ok(_) => "no panic".to_string(),
+        Err(payload) => {
+            if let Some(err) = payload.downcast_ref::<mita::Error>() {
+                err.0.clone()
+            } else if let Some(err) = payload.downcast_ref::<&str>() {
+                (*err).to_string()
+            } else if let Some(err) = payload.downcast_ref::<String>() {
+                err.clone()
+            } else {
+                "panic".to_string()
+            }
+        }
+    }
+}
+
+#[test]
+fn lexer_tracks_line_and_column() {
+    use mita::token::Lexer;
+
+    let mut lex = Lexer::new("a\n  b");
+    let a = lex.next_token();
+    assert_eq!((a.line, a.col), (1, 1));
+    let b = lex.next_token();
+    assert_eq!((b.line, b.col), (2, 3));
+}
+
+#[test]
+fn parser_errors_include_line_and_column() {
+    let msg = panic_text(catch_unwind(AssertUnwindSafe(|| {
+        let mut parser = Parser::new("(a . )");
+        let _ = parser.sexpr();
+    })));
+    assert!(msg.contains("1:6"), "unexpected: {msg}");
+
+    let msg = panic_text(catch_unwind(AssertUnwindSafe(|| {
+        let mut parser = Parser::new("(a\n . )");
+        let _ = parser.sexpr();
+    })));
+    assert!(msg.contains("2:4"), "unexpected: {msg}");
+}
+
+#[test]
+fn parser_tokens_keep_positions() {
+    let mut parser = Parser::new("(gusha unu 0)");
+    let expr = parser.list();
+    let head = expr.lawa().get_atom().expect("head atom");
+    assert_eq!((head.line, head.col), (1, 2));
+}

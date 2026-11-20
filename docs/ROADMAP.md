@@ -19,8 +19,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R1. Source spans, stack traces, explicit errors (M4.5)
 
-- [ ] Token line/column spans; parser errors with `file:line:col`
-- [ ] VM frame stack with MITA function names and source locations
+- [x] Token line/column spans; parser errors with `line:col`
+- [x] VM frame stack with MITA function names and `line:col` call sites
 - [ ] Structured error values instead of string payloads for builtins
 - [ ] Narrow `guard` so internal Rust panics are not silently swallowed
 - [ ] Optional `error`/`condition` value type and `handler-case`-style API

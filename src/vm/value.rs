@@ -30,6 +30,7 @@ pub struct FuncObject {
     pub used_regs: u8,
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
+    pub spans: Vec<(usize, usize)>,
 }
 
 #[derive(Clone, Copy, Debug)]

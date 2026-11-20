@@ -211,6 +211,8 @@ impl Context {
             typ: TokenType::Number,
             num: f(a, b),
             text: "".to_string(),
+            line: 0,
+            col: 0,
         };
         Rc::new(Expr::Atom(Rc::new(result)))
     }

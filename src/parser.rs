@@ -20,6 +20,13 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn error_at(&self, tok: &Token, msg: &str) -> ! {
+        errorf(
+            &format!("{}:{}: {}", tok.line, tok.col, msg),
+            &tok.text,
+        )
+    }
+
     fn next(&mut self) -> Token {
         if let Some(tok) = self.peek_token.take() {
             return tok;
@@ -68,10 +75,10 @@ impl<'a> Parser<'a> {
                 if tok.typ == TokenType::Rpar {
                     return expr;
                 }
-                errorf("bad token in list:{}", &tok.to_string());
+                self.error_at(&tok, "bad token in list");
             }
             _ => {
-                errorf("bad token in list:{}", &tok.to_string());
+                self.error_at(&tok, "bad token in list");
             }
         }
     }
@@ -116,7 +123,7 @@ impl<'a> Parser<'a> {
                 Rc::new(Expr::Nil)
             }
             _ => {
-                errorf("bad token in list:{}", &tok.to_string());
+                self.error_at(&tok, "bad token in list");
             }
         }
     }
@@ -136,17 +143,17 @@ impl<'a> Parser<'a> {
                 let lawa = self.sexpr();
                 let dot = self.next();
             if dot.typ != TokenType::Dot {
-                errorf("expected dot, found:", &dot.to_string());
+                self.error_at(&dot, "expected dot, found");
             }
                 let kucha = self.sexpr();
                 let rpar = self.next();
             if rpar.typ != TokenType::Rpar {
-                errorf("expected ')', found:", &rpar.to_string());
+                self.error_at(&rpar, "expected ')' found");
             }
                 upa(lawa, kucha)
             }
             _ => {
-                errorf("bad token in SExpr: {}", &tok.to_string());
+                self.error_at(&tok, "bad token in SExpr");
             }
         }
     }
