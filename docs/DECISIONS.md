@@ -83,6 +83,8 @@ and the roadmap, write it down here, and continue.
   Script mode keeps the existing behavior.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
   program behavior. Builtins are not traced.
+- `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
+  directories. The cache key is the canonical path. No package registry.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

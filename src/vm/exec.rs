@@ -25,6 +25,7 @@ pub struct VM {
     pub sockets: HashMap<i64, Socket>,
     next_fd: i64,
     pub script_args: Vec<String>,
+    pub trace_calls: bool,
 }
 
 struct CallFrame {
@@ -48,6 +49,7 @@ impl VM {
             sockets: HashMap::new(),
             next_fd: 3,
             script_args: Vec::new(),
+            trace_calls: false,
         }
     }
 
@@ -363,6 +365,7 @@ impl VM {
                     match func_val {
                         Value::Closure(closure) => {
                             check_arity(&closure, argc);
+                            self.trace_enter(&closure, argc);
                             if closure.func.variadic {
                                 let fixed = closure.func.num_fixed as usize;
                                 let mut list = Value::Nil;
@@ -386,6 +389,7 @@ impl VM {
                                 args.push(self.regs[X10 as usize + i].clone());
                             }
                             let result = (self.builtins[idx as usize])(self, &args);
+                            self.trace_ret_current(&result);
 
                             // Pop current frame before restoring to caller's frame
                             self.frames.pop();
@@ -409,6 +413,7 @@ impl VM {
                                 match global {
                                     Value::Closure(closure) => {
                                         check_arity(&closure, argc);
+                                        self.trace_enter(&closure, argc);
                                         if closure.func.variadic {
                                             let fixed = closure.func.num_fixed as usize;
                                             let mut list = Value::Nil;
@@ -432,6 +437,7 @@ impl VM {
                                             args.push(self.regs[X10 as usize + i].clone());
                                         }
                                         let result = (self.builtins[idx as usize])(self, &args);
+                                        self.trace_ret_current(&result);
 
                                         for (idx, saved) in saved_regs.iter().enumerate() {
                                             self.regs[8 + idx] = saved.clone();
@@ -452,6 +458,7 @@ impl VM {
                             } else if let Some(result) =
                                 crate::vm::builtins::lakucha_access(&name, &self.regs[X10 as usize])
                             {
+                                self.trace_ret_current(&result);
                                 for (idx, saved) in saved_regs.iter().enumerate() {
                                     self.regs[8 + idx] = saved.clone();
                                 }
@@ -477,6 +484,10 @@ impl VM {
                     if self.frames.len() == 1 {
                         self.frames.pop();
                         return val;
+                    }
+                    if self.trace_calls {
+                        let name = self.frame().closure.func.name.clone();
+                        self.trace_ret(&name, &val);
                     }
                     let frame = self.frames.pop().unwrap();
                     pc = frame.return_pc;
@@ -713,8 +724,38 @@ impl VM {
         }
     }
 
+    fn trace_enter(&self, closure: &Closure, argc: usize) {
+        if self.trace_calls {
+            eprintln!(
+                "{}-> {} ({})",
+                "  ".repeat(self.frames.len()),
+                closure.func.name,
+                argc
+            );
+        }
+    }
+
+    fn trace_ret_current(&self, value: &Value) {
+        if self.trace_calls && self.frames.len() > 1 {
+            let name = self.frame().closure.func.name.clone();
+            self.trace_ret(&name, value);
+        }
+    }
+
+    fn trace_ret(&self, name: &str, value: &Value) {
+        if self.trace_calls {
+            eprintln!(
+                "{}<- {} => {}",
+                "  ".repeat(self.frames.len().saturating_sub(1)),
+                name,
+                value
+            );
+        }
+    }
+
     fn enter_closure(&mut self, closure: Rc<Closure>, return_pc: usize, result_reg: u8, argc: usize) {
         check_arity(&closure, argc);
+        self.trace_enter(&closure, argc);
         if closure.func.variadic {
             let fixed = closure.func.num_fixed as usize;
             let mut list = Value::Nil;

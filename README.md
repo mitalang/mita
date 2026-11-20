@@ -56,6 +56,8 @@ mita program.mita -- arg1 arg2 # script args via sys_args
   order given; `-e` mode exits after the actions instead of entering the REPL.
 - `--help`/`-h` and `--version`/`-V` exit 0.
 - `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
+- `--trace` prints closure calls and returns to stderr (stdout and results are
+  unchanged). Tail calls print the new entry and reuse the frame.
 
 ### Native builds
 

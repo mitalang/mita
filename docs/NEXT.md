@@ -227,25 +227,34 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/cli_test.rs`
 - [x] full `cargo test` green, commit with R10.1
 
-## Next: R10.2 — call tracer
+## R10.2 — call tracer (complete)
 
-Add a lightweight runtime call tracer for debugging.
+- [x] `VM.trace_calls` and `--trace`/`-trace`
+- [x] indented closure entry/return lines on stderr
+- [x] tail calls print the new entry; tail builtins print the caller return
+- [x] stdout and program results unchanged
+- [x] permanent tests in `tests/trace_test.rs`
+- [x] full `cargo test` green, commit with R10.2
+- [x] R10 tooling remainder (LSP/formatter/docstrings) deferred
 
-- Add `VM.trace_calls: bool` (default false).
-- `--trace` (and `-trace`) enables it for VM execution.
-- When enabled, closure entry prints to stderr:
-  `-> <name> (<argc>)`, indented by frame depth.
-- Closure returns print `<- <name> => <value>`.
-- Tail calls print entry and reuse the frame.
-- Builtin calls are not traced.
-- Trace output must not change stdout or program results.
-- Native backend tracing is deferred.
+## Next: R11.1 — import load paths
+
+Make `(import "path")` usable for small local packages without absolute paths.
+
+- Resolution order: as written (absolute or relative to the process CWD), then
+  each directory in `MITA_PATH` (colon-separated), in order.
+- The cache key becomes the canonical resolved path, so importing the same
+  file through different spellings compiles it once.
+- Missing imports report the searched paths in a clean `import` error.
+- `MITA_PATH` is read at compile time for each import.
+- Keep `(import ...)` top-level-only and VM-only.
+- No registry, download, or version resolution yet.
 
 Acceptance:
-- [ ] `mita --trace -e "((muhe (x) (celi x 1)) 2)"` prints `3` on stdout
-- [ ] stderr contains `-> lambda (1)` and `<- lambda => 3`
-- [ ] without `--trace`, stderr is empty for the same program
-- [ ] tracing a named `sada` function shows its name
-- [ ] trace output is indented for nested calls
-- [ ] permanent tests in `tests/trace_test.rs`
-- [ ] full `cargo test` green, commit with R10.2
+- [ ] `(import "lib.mita")` finds `lib.mita` in a `MITA_PATH` directory
+- [ ] a relative import still resolves from the CWD first
+- [ ] importing the same file via relative and `MITA_PATH` forms compiles once
+- [ ] missing imports mention the search paths
+- [ ] CLI tests set `MITA_PATH` for an isolated subprocess
+- [ ] permanent tests in `tests/module_test.rs`
+- [ ] full `cargo test` green, commit with R11.1
