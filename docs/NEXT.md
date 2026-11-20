@@ -246,28 +246,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] CLI search-path/CWD-priority/cache tests
 - [x] full `cargo test` green, commit with R11.1
 
-## Next: R11.2 — sandbox mode
+## R11.2 — sandbox mode (complete)
 
-Add a coarse runtime sandbox for untrusted scripts.
+- [x] `--sandbox` blocks FFI, shell, filesystem, env writes, sockets, signals
+- [x] blocked calls raise a clean `sandbox` error naming the builtin
+- [x] pure language/arithmetic/container features keep working
+- [x] non-sandbox behavior is unchanged
+- [x] permanent tests in `tests/sandbox_test.rs`
+- [x] full `cargo test` green, commit with R11.2
 
-- `--sandbox` enables it for VM execution.
-- Dangerous builtins raise a clean `sandbox` runtime error instead of running:
-  FFI (`mite`, `mite_str`), process/shell (`sys_system`), filesystem access
-  (`sys_read_file`, `sys_write_file`, `sys_append_file`, `sys_delete_file`,
-  `sys_rename_file`, `sys_mkdir`, `sys_is_dir`, `sys_file_size`,
-  `sys_list_dir`, `sys_file_exists`), environment writes (`sys_setenv`,
-  `sys_unsetenv`), and socket creation (`sys_listen`, `sys_accept`,
-  `sys_connect`).
-- Pure language features and arithmetic/strings/containers keep working.
-- The error message names the blocked builtin.
-- Sandbox is VM-only; native has no sandbox flag in this slice.
-- This is a coarse capability switch, not a path/network policy engine.
+## Next: R11.3 — minimal package runner
+
+Add a small project manifest so multi-file programs do not need long CLI
+argument lists.
+
+- Manifest file: `mita.pkg` in the project root.
+- Line-oriented syntax, `#` comments:
+  `path <dir>` adds an import search path, `main <file>` selects the entry
+  file. Unknown directives are clean errors.
+- CLI: `mita pkg run [dir]` reads `<dir>/mita.pkg` (default `.`), prepends its
+  `path` entries to `MITA_PATH`, and runs the `main` file. If `main` is
+  missing, use `main.mita`.
+- CLI: `mita pkg init [dir]` creates `mita.pkg` and `main.mita` skeletons and
+  refuses to overwrite existing files.
+- `mita pkg run` exits after the program (does not enter the REPL).
+- No registry, download, version resolution, or lockfile yet.
 
 Acceptance:
-- [ ] `--sandbox -e "(celi 1 2)"` still prints `3`
-- [ ] `--sandbox -e "(sys_system \"true\")"` is a clean `sandbox` error
-- [ ] `--sandbox` blocks `mite`, `sys_read_file`, `sys_connect`
-- [ ] without `--sandbox` the same calls behave normally
-- [ ] stderr names the blocked builtin
-- [ ] permanent tests in `tests/sandbox_test.rs`
-- [ ] full `cargo test` green, commit with R11.2
+- [ ] `mita pkg init` creates both files
+- [ ] `mita pkg run` runs the manifest main with `path` imports available
+- [ ] default `main.mita` works when `main` is omitted
+- [ ] missing manifest/main and bad directives are clean errors
+- [ ] `pkg init` refuses to overwrite
+- [ ] permanent tests in `tests/pkg_test.rs`
+- [ ] full `cargo test` green, commit with R11.3

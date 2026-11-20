@@ -122,11 +122,12 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R11. Ecosystem and platform
 
-- [ ] Package manager and registry
+- [ ] Package manager and registry (deferred)
 - [x] R11.1: `MITA_PATH` import search paths and canonical import cache
+- [x] R11.2: `--sandbox` capability switch for FFI/shell/fs/env/sockets
 - [ ] Concurrency/async; non-blocking HTTP server (deferred)
 - [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
-- [ ] R11.2: sandbox mode and FFI safety policy
+- [ ] R11.3: minimal package runner
 
 ## Execution rule
 

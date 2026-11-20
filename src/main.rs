@@ -20,6 +20,7 @@ fn main() {
 
     let mut print_sexpr = false;
     let mut trace_calls = false;
+    let mut sandboxed = false;
     let mut do_prompt = true;
     let mut prompt_str = "> ".to_string();
     let mut actions = Vec::new();
@@ -35,6 +36,7 @@ fn main() {
             match args[i].as_str() {
                 "-sexpr" => print_sexpr = true,
                 "-trace" | "--trace" => trace_calls = true,
+                "-sandbox" | "--sandbox" => sandboxed = true,
                 "-doprompt" => {
                     i += 1;
                     if i < args.len() {
@@ -86,6 +88,7 @@ fn main() {
     let mut vm = mita::vm::VM::new();
     mita::vm::builtins::register_all(&mut vm);
     vm.trace_calls = trace_calls;
+    vm.sandboxed = sandboxed;
     vm.script_args = script_args;
     let macros = std::rc::Rc::new(std::cell::RefCell::new(
         mita::compiler::MacroEnv::new(),
@@ -156,6 +159,7 @@ fn print_usage() {
          \x20 -e <expr>        evaluate an expression, print it, and exit\n\
          \x20 -sexpr           print s-expressions\n\
          \x20 --trace           trace closure calls and returns on stderr\n\
+         \x20 --sandbox         disable FFI, shell, filesystem, and sockets\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
          \x20 -prompt <text>   set the REPL prompt\n\
          \x20 -h, --help       show this help\n\

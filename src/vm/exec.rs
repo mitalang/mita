@@ -26,6 +26,8 @@ pub struct VM {
     next_fd: i64,
     pub script_args: Vec<String>,
     pub trace_calls: bool,
+    pub sandboxed: bool,
+    builtin_names: Vec<String>,
 }
 
 struct CallFrame {
@@ -50,6 +52,8 @@ impl VM {
             next_fd: 3,
             script_args: Vec::new(),
             trace_calls: false,
+            sandboxed: false,
+            builtin_names: Vec::new(),
         }
     }
 
@@ -76,6 +80,7 @@ impl VM {
     pub fn register_builtin(&mut self, name: &str, f: fn(&mut VM, &[Value]) -> Value) {
         let idx = self.builtins.len() as u16;
         self.builtins.push(f);
+        self.builtin_names.push(name.to_string());
         self.globals.insert(name.to_string(), Value::Builtin(idx));
     }
 
@@ -322,7 +327,7 @@ impl VM {
                             for i in 0..argc {
                                 args.push(self.regs[X10 as usize + i].clone());
                             }
-                            let result = (self.builtins[idx as usize])(self, &args);
+                            let result = self.invoke_builtin(idx as usize, &args);
                             self.set_reg(rd, result);
                         }
                         Value::Symbol(name) => {
@@ -337,7 +342,7 @@ impl VM {
                                         for i in 0..argc {
                                             args.push(self.regs[X10 as usize + i].clone());
                                         }
-                                        let result = (self.builtins[idx as usize])(self, &args);
+                                        let result = self.invoke_builtin(idx as usize, &args);
                                         self.set_reg(rd, result);
                                     }
                                     _ => runtime_error("type", format!("call: global is not a function: {:?}", global)),
@@ -388,7 +393,7 @@ impl VM {
                             for i in 0..argc {
                                 args.push(self.regs[X10 as usize + i].clone());
                             }
-                            let result = (self.builtins[idx as usize])(self, &args);
+                            let result = self.invoke_builtin(idx as usize, &args);
                             self.trace_ret_current(&result);
 
                             // Pop current frame before restoring to caller's frame
@@ -436,7 +441,7 @@ impl VM {
                                         for i in 0..argc {
                                             args.push(self.regs[X10 as usize + i].clone());
                                         }
-                                        let result = (self.builtins[idx as usize])(self, &args);
+                                        let result = self.invoke_builtin(idx as usize, &args);
                                         self.trace_ret_current(&result);
 
                                         for (idx, saved) in saved_regs.iter().enumerate() {
@@ -504,7 +509,7 @@ impl VM {
                     for i in 0..argc {
                         args.push(self.regs[X10 as usize + i].clone());
                     }
-                    let result = (self.builtins[idx])(self, &args);
+                    let result = self.invoke_builtin(idx as usize, &args);
                     self.set_reg(rd, result);
                 }
                 OP_SETGLOBAL => {
@@ -724,6 +729,19 @@ impl VM {
         }
     }
 
+    fn invoke_builtin(&mut self, idx: usize, args: &[Value]) -> Value {
+        if self.sandboxed {
+            let name = self.builtin_names.get(idx).map(String::as_str).unwrap_or("");
+            if is_sandboxed_builtin(name) {
+                runtime_error(
+                    "sandbox",
+                    format!("{} is disabled in sandbox mode", name),
+                );
+            }
+        }
+        (self.builtins[idx])(self, args)
+    }
+
     fn trace_enter(&self, closure: &Closure, argc: usize) {
         if self.trace_calls {
             eprintln!(
@@ -892,4 +910,29 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
+}
+
+fn is_sandboxed_builtin(name: &str) -> bool {
+    matches!(
+        name,
+        "mite"
+            | "mite_str"
+            | "sys_system"
+            | "sys_read_file"
+            | "sys_write_file"
+            | "sys_append_file"
+            | "sys_delete_file"
+            | "sys_rename_file"
+            | "sys_mkdir"
+            | "sys_is_dir"
+            | "sys_file_size"
+            | "sys_list_dir"
+            | "sys_file_exists"
+            | "sys_setenv"
+            | "sys_unsetenv"
+            | "sys_listen"
+            | "sys_accept"
+            | "sys_connect"
+            | "sys_kill"
+    )
 }

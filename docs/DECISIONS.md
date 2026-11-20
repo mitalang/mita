@@ -88,6 +88,8 @@ and the roadmap, write it down here, and continue.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
   writes, and socket creation are blocked with a clean `sandbox` error. It is
   not a per-path or per-host policy engine.
+- `mita.pkg` is a line-oriented manifest with `path` and `main` directives.
+  `mita pkg run` prepends paths to `MITA_PATH`; no registry or lockfile.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
