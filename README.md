@@ -106,6 +106,10 @@ Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 - `mod` on floats uses Rust's truncated `%` remainder:
   `(mod 5.5 2)` → `1.5`, `(mod -5.5 2)` → `-1.5`.
 - `evenp`/`oddp` remain integer-only and raise a type error on floats.
+- Integer `celi`/`lata`/`kuzi`/`gusha`, unary negation, `abs`, `mod`, and
+  integer `expt` use checked i64 arithmetic. Overflow is a clean
+  `(error "overflow" ...)` runtime error, never a silent wrap or Rust panic.
+  Float arithmetic keeps IEEE behavior.
 - Bitwise builtins are integer-only: `logand`, `logior`, `logxor` are variadic
   with identities `-1`, `0`, `0`; `lognot` is unary; `ash` shifts left for a
   positive count and arithmetically right for a negative count. `ash` keeps the

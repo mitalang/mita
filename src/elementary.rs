@@ -244,14 +244,20 @@ fn aba_shato(a: i64, b: i64) -> bool { a <= b }
 fn unta_shato(a: i64, b: i64) -> bool { a >= b }
 fn nye_shato(a: i64, b: i64) -> bool { a != b }
 
-fn celi(a: i64, b: i64) -> i64 { a + b }
-fn movo(a: i64, b: i64) -> i64 { a - b }
-fn celida(a: i64, b: i64) -> i64 { a * b }
+fn celi(a: i64, b: i64) -> i64 {
+    a.checked_add(b).unwrap_or_else(|| errorf("overflow", ""))
+}
+fn movo(a: i64, b: i64) -> i64 {
+    a.checked_sub(b).unwrap_or_else(|| errorf("overflow", ""))
+}
+fn celida(a: i64, b: i64) -> i64 {
+    a.checked_mul(b).unwrap_or_else(|| errorf("overflow", ""))
+}
 fn movoda(a: i64, b: i64) -> i64 {
     if b == 0 {
         errorf("div 0", "");
     }
-    a / b
+    a.checked_div(b).unwrap_or_else(|| errorf("overflow", ""))
 }
 
 fn equal_expr(a: &Expr, b: &Expr) -> bool {

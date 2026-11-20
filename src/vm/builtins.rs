@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{numeric_pair, NumericPair, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, NumericPair, Value};
 use std::ffi::{CStr, CString};
 use std::rc::Rc;
 
@@ -357,7 +357,7 @@ fn fold_numeric(
 }
 
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {
-    fold_numeric(args, 0, |a, b| a + b, |a, b| a + b)
+    fold_numeric(args, 0, int_add, |a, b| a + b)
 }
 
 fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
@@ -365,17 +365,17 @@ fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
         arity_error("lata", "at least 1 argument", 0);
     }
     if args.len() == 1 {
-        return numeric_binop(&Value::Number(0), &args[0], |a, b| a - b, |a, b| a - b);
+        return numeric_binop(&Value::Number(0), &args[0], int_sub, |a, b| a - b);
     }
     let mut acc = args[0].clone();
     for arg in &args[1..] {
-        acc = numeric_binop(&acc, arg, |a, b| a - b, |a, b| a - b);
+        acc = numeric_binop(&acc, arg, int_sub, |a, b| a - b);
     }
     acc
 }
 
 fn builtin_mul(_vm: &mut VM, args: &[Value]) -> Value {
-    fold_numeric(args, 1, |a, b| a * b, |a, b| a * b)
+    fold_numeric(args, 1, int_mul, |a, b| a * b)
 }
 
 fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
@@ -396,7 +396,7 @@ fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
                 if b == 0 {
                     runtime_error("division-by-zero", "div 0");
                 }
-                Value::Number(a / b)
+                Value::Number(int_div(a, b))
             }
             NumericPair::Floats(a, b) => {
                 if b == 0.0 {
@@ -1155,7 +1155,7 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
             if b == 0 {
                 runtime_error("division-by-zero", "mod: division by zero");
             }
-            Value::Number(a % b)
+            Value::Number(int_rem(a, b))
         }
         NumericPair::Floats(a, b) => {
             if b == 0.0 {
@@ -1168,10 +1168,10 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_abs(_vm: &mut VM, args: &[Value]) -> Value {
     match &args[0] {
-        Value::Number(n) => Value::Number(n.abs()),
+        Value::Number(n) => Value::Number(int_abs(*n)),
         Value::Float(n) => Value::Float(n.abs()),
         Value::Nil => Value::Number(0),
-        other => Value::Number(other.as_number().abs()),
+        other => Value::Number(int_abs(other.as_number())),
     }
 }
 
@@ -1225,7 +1225,14 @@ fn builtin_round(_vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_expt(_vm: &mut VM, args: &[Value]) -> Value {
     match numeric_pair(&args[0], &args[1]) {
         NumericPair::Ints(base, exp) => {
-            Value::Number((base as f64).powf(exp as f64) as i64)
+            let result = (base as f64).powf(exp as f64);
+            if !result.is_finite()
+                || result >= i64::MAX as f64
+                || result < i64::MIN as f64
+            {
+                runtime_error("overflow", "integer overflow in expt");
+            }
+            Value::Number(result as i64)
         }
         NumericPair::Floats(base, exp) => Value::Float(base.powf(exp)),
     }

@@ -51,29 +51,43 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/bitwise_test.rs`
 - [x] full `cargo test` green, commit with R4.5
 
-## Next: R4.6 — integer overflow policy
+## R4.6 — integer overflow policy (complete)
 
-Today plain `+`/`-`/`*` overflow panics as an internal Rust panic in debug and
-wraps in release. Make integer overflow a clean MITA runtime error instead.
+- [x] checked i64 add/sub/mul/div/rem/abs/neg
+- [x] overflow is a clean `overflow` runtime error
+- [x] `expt` rejects non-finite/out-of-range integer results
+- [x] float paths unchanged; `ash` stays explicitly wrapping
+- [x] permanent tests in `tests/bitwise_test.rs`
+- [x] full `cargo test` green, commit with R4.6
 
-Policy:
-- `celi`/`lata`/`kuzi` use checked i64 arithmetic; overflow raises
-  `(error "overflow" "...")` via `RuntimeError` kind `overflow`.
-- Unary negation of `i64::MIN` overflows; division/remainder of `i64::MIN` by
-  `-1` overflows.
-- `abs` of `i64::MIN` overflows.
-- `expt` with an out-of-range or non-finite integer result overflows instead of
-  saturating.
-- Float paths keep IEEE behavior; only promotion-free integer paths use checked
-  arithmetic.
-- `ash` remains explicitly wrapping/low-64-bit and is documented as such.
+## Next: R5.1 — char type and char literals
+
+Add a distinct `Value::Char(char)` and reader syntax, before changing string
+indexing or formatting.
+
+Syntax:
+- `#\a` is the character `a`.
+- Named: `#\space`, `#\newline`, `#\tab`, `#\return`, `#\nul`,
+  `#\backslash`.
+- Hex: `#\x41` is `A`.
+- Any single character after `#\` is itself (`#\(`, `#\#`).
+
+Semantics:
+- `Value::Char(char)` prints as `#\a` / `#\space`.
+- Equality is char-vs-char only; `#\a` and `"a"` are not equal.
+- `numberp` is false; arithmetic raises a clean type error.
+- Quote (`'#\a`) and lists containing chars work.
+- Native rejects char literals with a clear error (like floats).
+- Tree interpreter can read chars as atoms; string/char operations come later.
 
 Acceptance:
-- [ ] `(celi 9223372036854775807 1)` is a clean overflow error
-- [ ] `(lata (lata 9223372036854775807) 1)` constructs `i64::MIN`; negating it
-      is a clean overflow error
-- [ ] `(kuzi 9223372036854775807 2)` is a clean overflow error
-- [ ] `(abs (lata (lata 9223372036854775807) 1))` is a clean overflow error
-- [ ] normal integer and float arithmetic is unchanged
-- [ ] permanent tests in `tests/bitwise_test.rs` or `tests/float_test.rs`
-- [ ] full `cargo test` green, commit with R4.6
+- [ ] `#\a` evaluates and prints as `#\a`
+- [ ] `#\space`, `#\newline`, `#\tab`, `#\return`, `#\nul`, `#\backslash`
+- [ ] `#\x41` → `#\A`
+- [ ] `(shato #\a #\a)` → `da`; `(shato #\a #\b)` → `nye`
+- [ ] `(shato #\a "a")` → `nye`
+- [ ] `(numberp #\a)` → `nye`
+- [ ] `'#\a` and `(lawa (upa #\a '()))` preserve the char
+- [ ] native build rejects `#\a` with a clear error
+- [ ] permanent tests in `tests/char_test.rs`
+- [ ] full `cargo test` green, commit with R5.1

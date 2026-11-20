@@ -7,7 +7,7 @@ use crate::vm::error::{
     clear_raise_value, raise_value, runtime_error, set_raise_value, take_raise_value,
     MitaRaise, RuntimeError,
 };
-use crate::vm::value::{numeric_pair, Closure, NumericPair, UpvalueDesc, Value};
+use crate::vm::value::{int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, Closure, NumericPair, UpvalueDesc, Value};
 use crate::vm::isa::*;
 
 pub enum Socket {
@@ -169,19 +169,19 @@ impl VM {
                 OP_ADD => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, |a, b| a + b, |a, b| a + b);
+                    let value = numeric_op(&a, &b, int_add, |a, b| a + b);
                     self.set_reg(decode_rd(inst), value);
                 }
                 OP_SUB => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, |a, b| a - b, |a, b| a - b);
+                    let value = numeric_op(&a, &b, int_sub, |a, b| a - b);
                     self.set_reg(decode_rd(inst), value);
                 }
                 OP_MUL => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, |a, b| a * b, |a, b| a * b);
+                    let value = numeric_op(&a, &b, int_mul, |a, b| a * b);
                     self.set_reg(decode_rd(inst), value);
                 }
                 OP_DIV => {
@@ -195,12 +195,12 @@ impl VM {
                     if b == 0 {
                         runtime_error("division-by-zero", "div 0");
                     }
-                    self.set_reg(decode_rd(inst), Value::Number(a % b));
+                    self.set_reg(decode_rd(inst), Value::Number(int_rem(a, b)));
                 }
                 OP_ADDI => {
                     let a = self.reg(decode_rs1(inst)).as_number();
                     let b = decode_imm12(inst) as i64;
-                    self.set_reg(decode_rd(inst), Value::Number(a + b));
+                    self.set_reg(decode_rd(inst), Value::Number(int_add(a, b)));
                 }
                 OP_SEQ => {
                     let a = self.reg(decode_rs1(inst));
@@ -789,7 +789,7 @@ fn numeric_div(a: &Value, b: &Value) -> Value {
             if b == 0 {
                 runtime_error("division-by-zero", "div 0");
             }
-            Value::Number(a / b)
+            Value::Number(int_div(a, b))
         }
         NumericPair::Floats(a, b) => {
             if b == 0.0 {

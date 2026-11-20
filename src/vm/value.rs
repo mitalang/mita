@@ -147,3 +147,31 @@ pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
         NumericPair::Ints(a.as_number(), b.as_number())
     }
 }
+
+fn overflow(op: &str) -> ! {
+    crate::vm::error::runtime_error("overflow", format!("integer overflow in {}", op))
+}
+
+pub fn int_add(a: i64, b: i64) -> i64 {
+    a.checked_add(b).unwrap_or_else(|| overflow("celi"))
+}
+
+pub fn int_sub(a: i64, b: i64) -> i64 {
+    a.checked_sub(b).unwrap_or_else(|| overflow("lata"))
+}
+
+pub fn int_mul(a: i64, b: i64) -> i64 {
+    a.checked_mul(b).unwrap_or_else(|| overflow("kuzi"))
+}
+
+pub fn int_div(a: i64, b: i64) -> i64 {
+    a.checked_div(b).unwrap_or_else(|| overflow("gusha"))
+}
+
+pub fn int_rem(a: i64, b: i64) -> i64 {
+    a.checked_rem(b).unwrap_or_else(|| overflow("mod"))
+}
+
+pub fn int_abs(a: i64) -> i64 {
+    a.checked_abs().unwrap_or_else(|| overflow("abs"))
+}

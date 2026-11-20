@@ -97,3 +97,33 @@ fn bitwise_arity_errors_are_clean() {
     let err = eval_vm_result("(ash 1)").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }
+
+const MAX: &str = "9223372036854775807";
+const MIN: &str = "(lata (lata 9223372036854775807) 1)";
+
+#[test]
+fn integer_overflow_is_a_clean_runtime_error() {
+    for source in [
+        format!("(celi {} 1)", MAX),
+        format!("(kuzi {} 2)", MAX),
+        format!("(lata (lata {}))", MIN),
+        format!("(abs {})", MIN),
+        format!("(gusha {} (lata 1))", MIN),
+        format!("(mod {} (lata 1))", MIN),
+        "(expt 2 63)".to_string(),
+    ] {
+        let err = eval_vm_result(&source).expect_err("expected overflow error");
+        assert!(
+            err.contains("overflow"),
+            "source: {source}, unexpected: {err}"
+        );
+    }
+}
+
+#[test]
+fn normal_integer_arithmetic_still_works_after_checked_ops() {
+    assert_eq!(eval_vm("(celi 1 2)"), "3");
+    assert_eq!(eval_vm("(kuzi 6 7)"), "42");
+    assert_eq!(eval_vm("(expt 2 62)"), "4611686018427387904");
+    assert_eq!(eval_vm("(celi 1.5 2)"), "3.5");
+}
