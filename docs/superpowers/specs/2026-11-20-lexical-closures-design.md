@@ -157,6 +157,11 @@ VM 测试（`tests/closure_test.rs`）：
   - `movo` 捕获变量 → `cannot assign captured variable`
 - native 非捕获测试不回归；tree 现有测试不回归。
 
+## R2 后续更新（2026-11-20）
+
+`movo` 不再对捕获变量报错：新增 `SETUPVAL`，闭包内修改捕获 cell。当前仍是部分语义：
+定义帧寄存器不会同步更新，兄弟闭包各自捕获不同 cell；完整 cell 局部变量是 R2b。
+
 ## 实施记录（2026-11-20）
 
 已完成。`cargo test` 156 passed / 0 failed；`tests/closure_test.rs` 有 23 个永久测试；

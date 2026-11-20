@@ -39,6 +39,7 @@ pub const OP_GETUPVAL: u8 = 0x22;
 pub const OP_RAISE: u8 = 0x23;
 pub const OP_GUARD: u8 = 0x24;
 pub const OP_UNWIND_PROTECT: u8 = 0x25;
+pub const OP_SETUPVAL: u8 = 0x26;
 
 // Register indices (RISC-V style)
 pub const X0: u8 = 0;   // zero
@@ -217,6 +218,9 @@ pub fn disasm(inst: Inst, _pc: usize, const_pool: &[crate::vm::value::Value]) ->
         }
         OP_GETUPVAL => {
             format!("GETUPVAL x{}, {}", decode_rd(inst), decode_imm18(inst))
+        }
+        OP_SETUPVAL => {
+            format!("SETUPVAL x{}, {}", decode_rd(inst), decode_imm18(inst))
         }
         OP_RAISE => format!("RAISE x{}", decode_rs1(inst)),
         OP_GUARD => format!(

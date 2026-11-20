@@ -557,6 +557,12 @@ impl VM {
                     let val = self.frame().closure.upvalues[idx].borrow().clone();
                     self.set_reg(decode_rd(inst), val);
                 }
+                OP_SETUPVAL => {
+                    let idx = decode_imm18(inst) as usize;
+                    let val = self.reg(decode_rd(inst)).clone();
+                    let cell = self.frame().closure.upvalues[idx].clone();
+                    *cell.borrow_mut() = val;
+                }
                 OP_RAISE => {
                     let val = self.reg(decode_rs1(inst)).clone();
                     raise_value(val);

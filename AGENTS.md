@@ -175,10 +175,10 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 ## VM ARCHITECTURE
 - **Register file**: 64 registers (X0=zero, X3=temp, X10-X17=arg regs, X18+=saved/local regs)
 - **Instruction set**: RISC-V style encoding (op[31:24], rd[23:18], rs1[17:12], rs2[11:6], funct3[5:0])
-- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL, GETGLOBAL, DEFGLOBAL, MAKE_CLOSURE, GETUPVAL, RAISE, GUARD, UNWIND_PROTECT
+- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL, GETGLOBAL, DEFGLOBAL, MAKE_CLOSURE, GETUPVAL, SETUPVAL, RAISE, GUARD, UNWIND_PROTECT
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
-- **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Capture is by value; `movo` on a captured variable is a compile error. Tree and native do not support capturing closures yet.
+- **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Captured locals are shared cells; `movo` inside the closure chain uses `SETUPVAL`. The defining frame register is still a snapshot; full cell-based locals remain R2b. Tree and native do not support capturing closures yet.
 - **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; core VM/builtin errors panic with `RuntimeError { kind, message }`. `guard` catches only `RuntimeError`/`mita::Error`/`MitaRaise` and builds an `(error kind "message")` list for the handler; internal Rust panics are rethrown. `guard`/`unwind-protect` (and the `unwind_protect` alias) swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
 - **Source spans / stack traces**: `FuncObject.spans` is parallel to bytecode; `CallFrame.pc` tracks the current instruction. `run_top` catches an uncaught error, appends `stack_trace()` (function names + `line:col`), and re-panics. Token positions come from the lexer (`line`/`col` on `Token`).
 

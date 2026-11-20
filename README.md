@@ -144,19 +144,28 @@ Type tags:
 
 ### Closures (VM)
 
-`muhe` captures the local bindings visible where it is created. Capturing is
-currently by value for captured locals: a closure sees the value at creation
-time, not later `movo` changes to that local. Free globals are not captured;
-they remain live and see later `movo` changes. Capturing closures are a VM
-feature; the tree interpreter and native backend do not support them yet.
+`muhe` captures the local bindings visible where it is created. Captured
+locals become shared cells: `movo` inside the closure chain mutates the cell, so
+stateful counters work. The defining frame's register is still a snapshot, so a
+later `movo` in the defining frame does not update existing closures. Free
+globals are not captured; they remain live and see later `movo` changes.
+Capturing closures are a VM feature; the tree interpreter and native backend do
+not support them yet.
 
 ```lisp
 (sada ((make_adder (muhe (n) (muhe (x) (celi x n))))))
 ((make_adder 2) 3)   ; => 5
 ```
 
-`movo` on a captured variable is rejected:
-`movo: cannot assign captured variable n`.
+```lisp
+(sada ((make_counter
+         (muhe () (zido ((n 0))
+           (muhe () (in (movo n (celi n unu)) n)))))))
+(zido ((c (make_counter))) (celi (c) (c)))   ; => 3
+```
+
+Full cell-based locals (defining frame and sibling closures sharing the same
+cell) are the next R2 step.
 
 ### Macros (VM)
 
@@ -211,8 +220,8 @@ returns the syntax tree to compile.
   syscall/FFI error paths still panic with plain strings and are not catchable.
 - Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
-  one-argument closure. M2 capture rules apply (`movo` on a captured local is
-  rejected).
+  one-argument closure. Captured locals follow M2 closure rules: `movo` inside
+  the closure mutates the captured cell; the defining frame remains a snapshot.
 - At top level, `movo` inside a guard/unwind thunk can define a fresh global;
   inside a function it still only updates an existing global.
 - Conditions are a VM feature. The tree interpreter and native backend do not

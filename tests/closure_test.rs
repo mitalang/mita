@@ -1,4 +1,3 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 
 use mita::compiler::Compiler;
@@ -42,25 +41,6 @@ fn run_exprs(vm: &mut VM, exprs: &[Rc<Expr>]) -> String {
 fn eval_vm(source: &str) -> String {
     let mut vm = new_vm();
     run_exprs(&mut vm, &parse_all(source))
-}
-
-fn eval_vm_result(source: &str) -> Result<String, String> {
-    match catch_unwind(AssertUnwindSafe(|| eval_vm(source))) {
-        Ok(value) => Ok(value),
-        Err(payload) => {
-            if let Some(err) = payload.downcast_ref::<mita::Error>() {
-                Err(err.0.clone())
-            } else if let Some(err) = payload.downcast_ref::<mita::vm::error::RuntimeError>() {
-                Err(err.to_string())
-            } else if let Some(err) = payload.downcast_ref::<&str>() {
-                Err((*err).to_string())
-            } else if let Some(err) = payload.downcast_ref::<String>() {
-                Err(err.clone())
-            } else {
-                Err("panic".to_string())
-            }
-        }
-    }
 }
 
 fn eval_vm_lines(lines: &[&str]) -> Vec<String> {
@@ -149,13 +129,11 @@ fn snapshot_capture_does_not_observe_later_movo() {
 }
 
 #[test]
-fn movo_on_captured_variable_is_rejected() {
-    let source = "(sada ((f (muhe (n) (muhe () (movo n 2)))))) ((f 1))";
-    let err = eval_vm_result(source).expect_err("expected captured-variable error");
-    assert!(
-        err.contains("cannot assign captured variable"),
-        "unexpected error: {err}"
-    );
+fn closure_can_mutate_its_captured_cell() {
+    let source = "(sada ((make_counter (muhe () (zido ((n 0)) \
+                    (muhe () (in (movo n (celi n unu)) n))))))) \
+                  (zido ((c (make_counter))) (celi (c) (c)))";
+    assert_eq!(eval_vm(source), "3");
 }
 
 #[test]
@@ -181,14 +159,11 @@ fn closure_survives_across_repl_lines() {
 }
 
 #[test]
-fn movo_on_grandparent_captured_variable_is_rejected() {
-    let source = "(sada ((f (muhe (a) (muhe () (muhe () (movo a 1))))))) \
-                  (((f 0)))";
-    let err = eval_vm_result(source).expect_err("expected captured-variable error");
-    assert!(
-        err.contains("cannot assign captured variable"),
-        "unexpected error: {err}"
-    );
+fn grandchild_can_mutate_a_grandparent_capture() {
+    let source = "(sada ((outer (muhe () (zido ((n 0)) \
+                    (muhe () (muhe () (in (movo n (celi n unu)) n)))))))) \
+                  (zido ((mid (outer)) (f (mid))) (celi (f) (f)))";
+    assert_eq!(eval_vm(source), "3");
 }
 
 #[test]

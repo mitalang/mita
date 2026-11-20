@@ -410,3 +410,5 @@ pre-existing edits, so only commit with the owner's confirmation.
   resolves upvalues and the parent capture environment before builtins/globals.
 - Added `native_rejects_capturing_lambda` and fixed native test tool discovery to look
   under `/usr/lib/llvm-*/bin` in addition to `PATH`.
+
+- R2 update: `SETUPVAL` and `movo` on captured cells implemented; defining frame snapshot and sibling-cell sharing remain R2b.

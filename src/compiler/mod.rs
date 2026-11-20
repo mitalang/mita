@@ -704,11 +704,12 @@ impl Compiler {
             if let Some(&reg) = self.locals.get(&var_tok.text) {
                 self.emit_mv(reg, val);
                 result = reg;
-            } else if self.is_captured(&var_tok.text) {
-                panic!(
-                    "movo: cannot assign captured variable {}",
-                    var_tok.text
-                );
+            } else if let Some(&idx) = self.upvalue_names.get(&var_tok.text) {
+                self.emit_setupval(val, idx as u32);
+                result = val;
+            } else if let Some(idx) = self.resolve_upvalue(&var_tok.text) {
+                self.emit_setupval(val, idx as u32);
+                result = val;
             } else {
                 let name_idx = self.add_const(Value::Symbol(var_tok.text.clone().into()));
                 if self.top_level_origin {
@@ -1007,13 +1008,6 @@ impl Compiler {
         Some(self.ensure_upvalue(name, source))
     }
 
-    fn is_captured(&self, name: &str) -> bool {
-        self.upvalue_names.contains_key(name)
-            || self
-                .capture_env
-                .as_ref()
-                .map_or(false, |env| env.bindings.contains_key(name))
-    }
 
     fn predefined_value(name: &str) -> Option<Value> {
         match name {
@@ -1103,6 +1097,10 @@ impl Compiler {
 
     fn emit_getupval(&mut self, rd: u8, idx: u32) {
         self.push_inst(encode_u(OP_GETUPVAL, rd, idx));
+    }
+
+    fn emit_setupval(&mut self, value: u8, idx: u32) {
+        self.push_inst(encode_u(OP_SETUPVAL, value, idx));
     }
 
     fn emit_raise(&mut self, rs1: u8) {

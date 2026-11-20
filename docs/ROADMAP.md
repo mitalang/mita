@@ -28,9 +28,10 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R2. Mutable capture and cells (M2.5)
 
-- [ ] Box captured locals into cells; allow `movo` / `SETUPVAL` on them
-- [ ] Stateful closures, counters, objects, memoization
-- [ ] Update M2 snapshot tests to cell semantics
+- [x] `SETUPVAL` and `movo` on captured cells (partial)
+- [x] Stateful closures, counters, grandchild mutation
+- [ ] Full cell-based locals: defining frame and sibling closures share cells
+- [ ] Objects/memoization idioms and full snapshot-test migration
 
 ### R3. Modules and namespaces (M5)
 
