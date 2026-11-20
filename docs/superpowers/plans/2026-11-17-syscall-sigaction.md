@@ -45,7 +45,7 @@
 
 **Interfaces:**
 - Produces VM builtins: `syscall`, `sys_getpid`, `sys_getppid`, `sys_getuid`, `sys_geteuid`, `sys_getgid`, `sys_getegid`, `sys_kill`, `sys_raise`, `sys_exit`.
-- `sys.mita` wrappers: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise`.
+- `sys.mita` wrappers: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`.
 - `sys_exit`/`syscall` are direct builtins, not wrapped.
 
 - [x] **Step 1: 写失败测试**

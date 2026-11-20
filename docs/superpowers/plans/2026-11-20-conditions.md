@@ -351,8 +351,8 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
 
 ## Execution record (2026-11-20)
 
-- Completed all tasks; `cargo test` 236 passed / 0 failed.
-- `tests/condition_test.rs` has 28 permanent tests, including CLI subprocess
+- Completed all tasks; `cargo test` 251 passed / 0 failed.
+- `tests/condition_test.rs` has 36 permanent tests, including CLI subprocess
   recovery checks.
 - `unwind-protect` and `unwind_protect` are both accepted; the hyphenated form
   became available after reader hardening.
@@ -360,3 +360,11 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
   colliding with the new condition form `raise`; VM and native syscall tests and
   docs were updated.
 - Follow-up: preserve the original raise value across `unwind_protect` cleanup, even when cleanup runs a guard.
+
+- Review fixes:
+  - `compile_thunk` carries `top_level_origin` separately from `is_toplevel`;
+  - panic suppression is scoped to the catch boundary, so panics outside it are
+    still visible;
+  - `reset_after_error` clears the raise slot;
+  - `-doprompt 0` is parsed as false, and CLI tests assert no prompt;
+  - stale signal-helper docs and special-form docs were corrected.

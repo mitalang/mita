@@ -618,6 +618,7 @@ impl VM {
         self.frames.clear();
         self.stack.clear();
         self.regs = std::array::from_fn(|_| Value::Nil);
+        clear_raise_value();
     }
 
     fn frame(&self) -> &CallFrame {

@@ -194,7 +194,7 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
 
 ## 实施记录（2026-11-20）
 
-已完成。`cargo test` 236 passed / 0 failed；`tests/condition_test.rs` 有 28 个永久测试。
+已完成。`cargo test` 251 passed / 0 failed；`tests/condition_test.rs` 有 36 个永久测试。
 
 - 新增 `src/vm/error.rs`（线程本地 raise 槽 + `MitaRaise`）。
 - 新增 `OP_RAISE` / `OP_GUARD` / `OP_UNWIND_PROTECT`。
@@ -207,11 +207,15 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
 - 原 `sys.mita` 的 `raise` 信号 helper 改名为 `raise_signal`，避免与条件形式
   `raise` 冲突；相关测试/文档同步。
 - 表面形式初始用 `unwind_protect`（下划线）；reader hardening 后同时支持 `unwind-protect`（连字符）。
-- 自定义 panic hook 抑制预期错误的 Rust panic 噪音，保留内部 panic 可见性。
+- 自定义 panic hook 只在 `catch_suppressed` 保护区内抑制 panic；保护区外的内部 panic 仍会打印并退出。
+- guard/unwind thunk 携带独立的 `top_level_origin`：顶层来源的 thunk 中 `movo` 可定义新全局，函数内的 thunk 仍只能更新已有全局。
+- `reset_after_error` 同时清理 raise 槽。
+- `-doprompt 0` 修正为真正的布尔解析；CLI 测试不再输出 prompt。
 
 已知限制：
 - 仍是 panic 边界，不是完整 condition/restart；会捕获内部 Rust panic 为字符串。
 - 无 source span / MITA stack trace。
 - tree/native 不支持条件系统。
 - globals/文件/socket 副作用不回滚。
-- body/handler/cleanup 是闭包，受 M2 捕获规则限制：对捕获局部变量的 `movo` 会报错。
+- body/cleanup 是 thunk，handler 必须求值为一参闭包；受 M2 捕获规则限制：对捕获局部变量的 `movo` 会报错。
+- 顶层来源的 guard/unwind thunk 中，`movo` 可定义新全局；函数内的 thunk 仍只能更新已有全局。

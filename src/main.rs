@@ -30,7 +30,11 @@ fn main() {
                 "-doprompt" => {
                     i += 1;
                     if i < args.len() {
-                        do_prompt = args[i].parse().unwrap_or(true);
+                        do_prompt = match args[i].as_str() {
+                            "0" | "false" => false,
+                            "1" | "true" => true,
+                            _ => true,
+                        };
                     }
                 }
                 "-prompt" => {
@@ -48,13 +52,7 @@ fn main() {
 
     mita::config(print_sexpr);
     std::panic::set_hook(Box::new(|info| {
-        let payload = info.payload();
-        if payload.is::<mita::Error>()
-            || payload.is::<mita::EOF>()
-            || payload.is::<mita::vm::MitaRaise>()
-            || payload.is::<&str>()
-            || payload.is::<String>()
-        {
+        if SUPPRESS_EXPECTED_PANIC.with(|flag| flag.get()) {
             return;
         }
         eprintln!("internal panic: {}", info);
@@ -68,9 +66,7 @@ fn main() {
     ));
 
     for file in &files {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            load(&mut vm, file, macros.clone())
-        }));
+        let result = catch_suppressed(|| load(&mut vm, file, macros.clone()));
         if let Err(payload) = result {
             report_error(payload, &mut vm);
             std::process::exit(1);
@@ -89,7 +85,7 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = catch_suppressed(|| {
             let mut parser = mita::Parser::new(&line);
             let mut exprs = Vec::new();
             loop {
@@ -110,7 +106,7 @@ fn main() {
             });
             let result = vm.run(closure);
             println!("{}", result);
-        }));
+        });
         if let Err(e) = result {
             if !report_error(e, &mut vm) {
                 break;
@@ -141,6 +137,20 @@ fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros)
     });
     let result = vm.run(closure);
     println!("{}", result);
+}
+
+thread_local! {
+    static SUPPRESS_EXPECTED_PANIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn catch_suppressed<F, R>(f: F) -> std::thread::Result<R>
+where
+    F: FnOnce() -> R,
+{
+    SUPPRESS_EXPECTED_PANIC.with(|flag| flag.set(true));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    SUPPRESS_EXPECTED_PANIC.with(|flag| flag.set(false));
+    result
 }
 
 fn report_error(payload: Box<dyn std::any::Any + Send>, vm: &mut mita::vm::VM) -> bool {

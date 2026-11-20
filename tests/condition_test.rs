@@ -232,6 +232,7 @@ fn cli_reports_runtime_error_and_continues() {
     assert!(!stderr.contains("Box<dyn Any>"), "stderr: {stderr}");
     assert!(!stderr.contains("thread 'main' panicked"), "stderr: {stderr}");
     assert!(stdout.contains("3"), "stdout: {stdout}");
+    assert!(!stdout.contains("> "), "unexpected prompt: {stdout}");
 }
 
 #[test]
@@ -259,6 +260,7 @@ fn cli_reports_uncaught_raise_and_continues() {
     assert!(stderr.contains("42"), "stderr: {stderr}");
     assert!(!stderr.contains("thread 'main' panicked"), "stderr: {stderr}");
     assert!(stdout.contains("4"), "stdout: {stdout}");
+    assert!(!stdout.contains("> "), "unexpected prompt: {stdout}");
 }
 
 #[test]
@@ -322,5 +324,105 @@ fn cleanup_guard_can_catch_its_own_error_without_losing_the_body_error() {
                (unwind_protect (raise 5) (guard (muhe (e) 1) (raise 9))))"
         ),
         "5"
+    );
+}
+
+#[test]
+fn top_level_unwind_cleanup_can_define_a_fresh_global() {
+    assert_eq!(
+        eval_vm("(in (unwind_protect 42 (movo fresh 1)) fresh)"),
+        "1"
+    );
+}
+
+#[test]
+fn top_level_guard_body_can_define_a_fresh_global() {
+    assert_eq!(
+        eval_vm("(in (guard (muhe (e) e) (movo guarded 1)) guarded)"),
+        "1"
+    );
+}
+
+#[test]
+fn function_level_guard_thunk_still_cannot_create_a_global() {
+    let source = "(sada ((f (muhe () (guard (muhe (e) 1) (movo not_global 1)))))) \
+                  (f) not_global";
+    let err = eval_vm_result(source).expect_err("expected undefined variable");
+    assert!(err.contains("undefined variable"), "unexpected: {err}");
+}
+
+#[test]
+fn guard_catches_builtin_error_and_vm_continues() {
+    assert_eq!(
+        eval_vm("(in (guard (muhe (e) 1) (gusha unu 0)) (celi 1 2))"),
+        "3"
+    );
+}
+
+#[test]
+fn cleanup_builtin_error_overrides_successful_body() {
+    assert_eq!(
+        eval_vm("(guard (muhe (e) e) (unwind_protect 42 (gusha unu 0)))"),
+        "\"div 0\""
+    );
+}
+
+#[test]
+fn cli_globals_survive_error_reset() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(["-doprompt", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn mita");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"(movo n 7)\n(gusha unu 0)\nn\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "mita exited with {:?}", out.status);
+    assert!(stderr.contains("div 0"), "stderr: {stderr}");
+    assert!(stdout.contains('7'), "stdout: {stdout}");
+    assert!(!stdout.contains("> "), "unexpected prompt: {stdout}");
+}
+
+#[test]
+fn cli_invalid_utf8_is_not_silent() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(["-doprompt", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn mita");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(&[0xff, b'\n'])
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(101));
+    assert!(!stderr.is_empty(), "stderr was empty");
+    assert!(stderr.contains("internal panic"), "stderr: {stderr}");
+}
+
+#[test]
+fn cleanup_raise_overrides_successful_body() {
+    assert_eq!(
+        eval_vm("(guard (muhe (e) e) (unwind_protect 42 (raise 9)))"),
+        "9"
     );
 }

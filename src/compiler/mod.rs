@@ -42,6 +42,7 @@ pub struct Compiler {
     capture_env: Option<CaptureEnv>,
     macros: SharedMacros,
     macro_depth: Rc<Cell<usize>>,
+    top_level_origin: bool,
     next_reg: u8,
     label_counter: u32,
     pending_jumps: Vec<(usize, String)>,
@@ -76,6 +77,7 @@ impl Compiler {
             capture_env: None,
             macros,
             macro_depth: Rc::new(Cell::new(0)),
+            top_level_origin: is_toplevel,
             next_reg: X10,
             label_counter: 0,
             pending_jumps: Vec::new(),
@@ -150,7 +152,7 @@ impl Compiler {
             let name = name_tok.text.clone();
             let lambda = def.kucha().lawa();
 
-            let func_compiler = compiler.compile_lambda(&name, lambda);
+            let func_compiler = compiler.compile_lambda(&name, lambda, false);
             let idx = compiler.func.const_pool.len();
             compiler.func.const_pool.push(Value::Closure(Rc::new(Closure {
                 func: Rc::new(func_compiler),
@@ -169,10 +171,16 @@ impl Compiler {
         }
     }
 
-    fn compile_lambda(&mut self, name: &str, lambda: Rc<Expr>) -> FuncObject {
+    fn compile_lambda(
+        &mut self,
+        name: &str,
+        lambda: Rc<Expr>,
+        top_level_origin: bool,
+    ) -> FuncObject {
         let mut compiler =
             Compiler::new_with_macros(name, false, self.macros.clone());
         compiler.macro_depth = self.macro_depth.clone();
+        compiler.top_level_origin = top_level_origin;
 
         let mut bindings = HashMap::new();
         for (name, &reg) in &self.locals {
@@ -350,7 +358,7 @@ impl Compiler {
                         "muhe" => {
                             let reg = self.alloc_temp();
                             let idx = self.func.const_pool.len();
-                            let func = self.compile_lambda("lambda", expr);
+                            let func = self.compile_lambda("lambda", expr, false);
                             self.func.const_pool.push(Value::Closure(Rc::new(Closure {
                                 func: Rc::new(func),
                                 upvalues: Vec::new(),
@@ -418,7 +426,7 @@ impl Compiler {
 
     fn compile_thunk(&mut self, name: &str, body: Rc<Expr>) -> u8 {
         let lambda = Self::make_thunk(body);
-        let func = self.compile_lambda(name, lambda);
+        let func = self.compile_lambda(name, lambda, self.top_level_origin);
         let idx = self.func.const_pool.len();
         self.func.const_pool.push(Value::Closure(Rc::new(Closure {
             func: Rc::new(func),
@@ -678,7 +686,7 @@ impl Compiler {
                 );
             } else {
                 let name_idx = self.add_const(Value::Symbol(var_tok.text.clone().into()));
-                if self.is_toplevel {
+                if self.top_level_origin {
                     self.emit_defglobal(val, name_idx as u32);
                 } else {
                     self.emit_setglobal(val, name_idx as u32);

@@ -74,7 +74,7 @@ mita build sys.mita signal.mita app.mita -o app
 | `getgid` | `sys_getgid` | `mita_getgid` | 0 |
 | `getegid` | `sys_getegid` | `mita_getegid` | 0 |
 | `kill` | `sys_kill` | `mita_kill` | 2 |
-| `raise` | `sys_raise` | `mita_raise` | 1 |
+| `raise_signal` | `sys_raise` | `mita_raise` | 1 |
 | `sigaction` | `sys_sigaction` | `mita_sigaction` | 3 |
 | `sys_exit` | `sys_exit` | `mita_sys_exit` | 1 |
 

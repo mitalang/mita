@@ -205,8 +205,11 @@ returns the syntax tree to compile.
 - Builtin/runtime errors are delivered to `guard` as strings; explicit `raise`
   values keep their original type. Globals, files, and sockets are not rolled
   back.
-- `body`, `handler`, and `cleanup` are compiled as closures, so M2 capture rules
-  apply (`movo` on a captured local is rejected).
+- `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
+  one-argument closure. M2 capture rules apply (`movo` on a captured local is
+  rejected).
+- At top level, `movo` inside a guard/unwind thunk can define a fresh global;
+  inside a function it still only updates an existing global.
 - Conditions are a VM feature. The tree interpreter and native backend do not
   support them yet, and there are no source spans/stack traces yet.
 - The CLI prints runtime errors and continues the REPL instead of aborting.
