@@ -178,29 +178,39 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/case_test.rs`
 - [x] full `cargo test` green, commit with R7.4
 
-## Next: R7.5 — filesystem write/delete/dir helpers
+## R7.5 — filesystem helpers (complete)
 
-Extend the syscall library with practical filesystem operations. All paths and
-contents are strings; failures are clean `io` errors.
+- [x] `sys_write_file`, `sys_append_file`, `sys_delete_file`,
+      `sys_rename_file`
+- [x] `sys_mkdir`, `sys_is_dir`, `sys_file_size`, `sys_list_dir`
+- [x] sorted directory listings and clean `io`/type/arity errors
+- [x] permanent tests in `tests/file_test.rs`
+- [x] full `cargo test` green, commit with R7.5
 
-- `(sys_write_file path content)` → number of bytes written (truncates).
-- `(sys_append_file path content)` → number of bytes appended.
-- `(sys_delete_file path)` → `da`/`nye`.
-- `(sys_rename_file from to)` → `da`/`nye`.
-- `(sys_mkdir path)` → `da`/`nye` (recursive create).
-- `(sys_is_dir path)` → `da`/`nye`.
-- `(sys_file_size path)` → number or a clean `io` error.
-- `(sys_list_dir path)` → list of entry name strings, sorted for determinism.
-- Missing paths and non-string arguments are clean errors.
-- VM-only; native filesystem builtins are deferred.
+## R7.6 — environment, stdin, subprocess (complete)
+
+- [x] `sys_getenv`, `sys_setenv`, `sys_unsetenv`
+- [x] `sys_stdin_read_line` (nil at EOF)
+- [x] `sys_system` returning the shell exit status
+- [x] CLI stdin test and clean type/arity errors
+- [x] permanent tests in `tests/os_test.rs`
+- [x] full `cargo test` green, commit with R7.6
+
+## Next: R7.7 — TCP client
+
+Make the socket layer usable as a client, not just a server.
+
+- `(sys_connect host port)` → stream fd; connection failure is a clean `io`
+  error.
+- Reuse `sys_read` / `sys_write` / `sys_close` on the returned fd.
+- Add `(net_connect host port)` to `net.mita`.
+- The listener/accept/read/write/close server path is unchanged.
+- VM-only; native sockets are deferred.
 
 Acceptance:
-- [ ] write then `sys_read_file` round-trip
-- [ ] append extends the file
-- [ ] `sys_file_size` matches the bytes written
-- [ ] mkdir + is-dir + list-dir show the created entries
-- [ ] delete and rename report `da`/`nye`
-- [ ] listing a missing directory is a clean `io` error
-- [ ] non-string arguments are clean type errors
-- [ ] permanent tests in `tests/file_test.rs`
-- [ ] full `cargo test` green, commit with R7.5
+- [ ] connect to a local Rust echo server, write a request, read the reply
+- [ ] `sys_connect` to a closed port is a clean `io` error
+- [ ] `net_connect` in `net.mita` delegates to `sys_connect`
+- [ ] non-string/non-number host/port arguments are clean type errors
+- [ ] permanent tests in `tests/net_client_test.rs`
+- [ ] full `cargo test` green, commit with R7.7

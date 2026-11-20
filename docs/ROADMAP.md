@@ -79,14 +79,16 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R7.2: rest args combined with fixed params
 - [x] R7.3: `while` loops
 - [x] R7.4: `case` dispatch
-- [ ] R7.5: filesystem write/delete/dir helpers
-- [ ] R7.6: internal defines
+- [x] R7.5: filesystem write/delete/dir helpers
+- [x] R7.6: environment, stdin, subprocess helpers
+- [ ] R7.7: TCP client
+- [ ] R7.8: internal defines
 - [ ] Rest args combined with fixed params; `&optional` / `&key`
 - [ ] Multiple values and destructuring
 - [ ] `do` / `while` / `for` or guaranteed native TCO
 - [ ] `case` / `match`
 - [ ] sort, JSON, regex, date/time
-- [ ] File write/delete/dir, environment, process spawning, stdin
+- [x] File write/delete/dir, environment, process spawning, stdin
 - [ ] TCP client (current net library is server-only)
 
 ### R8. Runtime scalability

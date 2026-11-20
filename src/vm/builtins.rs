@@ -127,6 +127,19 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("struct-length", builtin_struct_length);
     vm.register_builtin("struct-ref", builtin_struct_ref);
     vm.register_builtin("struct-set!", builtin_struct_set);
+    vm.register_builtin("sys_write_file", builtin_write_file);
+    vm.register_builtin("sys_append_file", builtin_append_file);
+    vm.register_builtin("sys_delete_file", builtin_delete_file);
+    vm.register_builtin("sys_rename_file", builtin_rename_file);
+    vm.register_builtin("sys_mkdir", builtin_mkdir);
+    vm.register_builtin("sys_is_dir", builtin_is_dir);
+    vm.register_builtin("sys_file_size", builtin_file_size);
+    vm.register_builtin("sys_list_dir", builtin_list_dir);
+    vm.register_builtin("sys_getenv", builtin_getenv);
+    vm.register_builtin("sys_setenv", builtin_setenv);
+    vm.register_builtin("sys_unsetenv", builtin_unsetenv);
+    vm.register_builtin("sys_stdin_read_line", builtin_stdin_read_line);
+    vm.register_builtin("sys_system", builtin_system);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2088,4 +2101,190 @@ fn builtin_struct_set(_vm: &mut VM, args: &[Value]) -> Value {
         record.fields[index as usize] = value.clone();
     }
     value
+}
+
+fn builtin_write_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_write_file", "exactly 2 arguments", args.len());
+    }
+    let path = expect_string("sys_write_file", &args[0]);
+    let content = expect_string("sys_write_file", &args[1]);
+    match std::fs::write(path, content) {
+        Ok(()) => Value::Number(content.len() as i64),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_write_file: {}: {}", path, err),
+        ),
+    }
+}
+
+fn builtin_append_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_append_file", "exactly 2 arguments", args.len());
+    }
+    let path = expect_string("sys_append_file", &args[0]);
+    let content = expect_string("sys_append_file", &args[1]);
+    use std::io::Write;
+    let result = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut file| file.write_all(content.as_bytes()));
+    match result {
+        Ok(()) => Value::Number(content.len() as i64),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_append_file: {}: {}", path, err),
+        ),
+    }
+}
+
+fn builtin_delete_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_delete_file", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("sys_delete_file", &args[0]);
+    match std::fs::remove_file(path) {
+        Ok(()) => Value::Bool(true),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Value::Bool(false),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_delete_file: {}: {}", path, err),
+        ),
+    }
+}
+
+fn builtin_rename_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_rename_file", "exactly 2 arguments", args.len());
+    }
+    let from = expect_string("sys_rename_file", &args[0]);
+    let to = expect_string("sys_rename_file", &args[1]);
+    match std::fs::rename(from, to) {
+        Ok(()) => Value::Bool(true),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Value::Bool(false),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_rename_file: {} -> {}: {}", from, to, err),
+        ),
+    }
+}
+
+fn builtin_mkdir(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_mkdir", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("sys_mkdir", &args[0]);
+    match std::fs::create_dir_all(path) {
+        Ok(()) => Value::Bool(true),
+        Err(err) => runtime_error("io", format!("sys_mkdir: {}: {}", path, err)),
+    }
+}
+
+fn builtin_is_dir(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_is_dir", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("sys_is_dir", &args[0]);
+    Value::Bool(std::path::Path::new(path).is_dir())
+}
+
+fn builtin_file_size(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_file_size", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("sys_file_size", &args[0]);
+    match std::fs::metadata(path) {
+        Ok(meta) => Value::Number(meta.len() as i64),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_file_size: {}: {}", path, err),
+        ),
+    }
+}
+
+fn builtin_list_dir(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_list_dir", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("sys_list_dir", &args[0]);
+    let entries = match std::fs::read_dir(path) {
+        Ok(entries) => entries,
+        Err(err) => runtime_error("io", format!("sys_list_dir: {}: {}", path, err)),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => names.push(entry.file_name().to_string_lossy().into_owned()),
+            Err(err) => runtime_error("io", format!("sys_list_dir: {}: {}", path, err)),
+        }
+    }
+    names.sort();
+    let mut list = Value::Nil;
+    for name in names.into_iter().rev() {
+        list = Value::Cons(Rc::new((Value::String(name.into()), list)));
+    }
+    list
+}
+
+fn builtin_getenv(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_getenv", "exactly 1 argument", args.len());
+    }
+    let name = expect_string("sys_getenv", &args[0]);
+    match std::env::var_os(name) {
+        Some(value) => Value::String(value.to_string_lossy().into_owned().into()),
+        None => Value::Nil,
+    }
+}
+
+fn builtin_setenv(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_setenv", "exactly 2 arguments", args.len());
+    }
+    let name = expect_string("sys_setenv", &args[0]);
+    let value = expect_string("sys_setenv", &args[1]);
+    std::env::set_var(name, value);
+    Value::Nil
+}
+
+fn builtin_unsetenv(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_unsetenv", "exactly 1 argument", args.len());
+    }
+    let name = expect_string("sys_unsetenv", &args[0]);
+    std::env::remove_var(name);
+    Value::Nil
+}
+
+fn builtin_stdin_read_line(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("sys_stdin_read_line", "no arguments", args.len());
+    }
+    use std::io::BufRead;
+    let mut line = String::new();
+    match std::io::stdin().lock().read_line(&mut line) {
+        Ok(0) => Value::Nil,
+        Ok(_) => {
+            while line.ends_with('\n') || line.ends_with('\r') {
+                line.pop();
+            }
+            Value::String(line.into())
+        }
+        Err(err) => runtime_error("io", format!("sys_stdin_read_line: {}", err)),
+    }
+}
+
+fn builtin_system(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_system", "exactly 1 argument", args.len());
+    }
+    let command = expect_string("sys_system", &args[0]);
+    match std::process::Command::new("sh").arg("-c").arg(command).status() {
+        Ok(status) => Value::Number(status.code().unwrap_or(-1) as i64),
+        Err(err) => runtime_error(
+            "io",
+            format!("sys_system: {}: {}", command, err),
+        ),
+    }
 }

@@ -310,6 +310,28 @@ p                     ; => #<point 1 9>
   `nil`.
 - VM-only; native `case` is deferred.
 
+### OS helpers (VM)
+
+```lisp
+(sys_write_file "out.txt" "hello")   ; => 5
+(sys_append_file "out.txt" " world")
+(sys_file_size "out.txt")            ; => 11
+(sys_mkdir "tmp/dir")
+(sys_list_dir ".")                   ; sorted entry names
+(sys_getenv "HOME")
+(sys_setenv "MITA_MODE" "test")
+(sys_system "exit 7")                ; => 7
+(sys_stdin_read_line)                ; one line or nil at EOF
+```
+
+- Filesystem: `sys_write_file`, `sys_append_file`, `sys_delete_file`,
+  `sys_rename_file`, `sys_mkdir`, `sys_is_dir`, `sys_file_size`,
+  `sys_list_dir`.
+- Environment/process: `sys_getenv`, `sys_setenv`, `sys_unsetenv`,
+  `sys_stdin_read_line`, `sys_system`.
+- Failures are clean `io` errors; wrong argument types are `type` errors.
+- VM-only; native OS builtins are deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

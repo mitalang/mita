@@ -71,6 +71,11 @@ and the roadmap, write it down here, and continue.
 - Filesystem helpers use Rust `std::fs`, return booleans for predictably
   fallible mutations, and raise clean `io` errors for inspection failures.
   `sys_list_dir` sorts entry names.
+- Environment/process helpers use `std::env` and `sh -c`; `sys_system` returns
+  the exit code (`-1` when killed by a signal). `sys_stdin_read_line` returns
+  nil at EOF.
+- `sys_connect` returns a stream fd usable with the existing socket helpers;
+  failures raise `io` errors.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
