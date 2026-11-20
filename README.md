@@ -169,6 +169,10 @@ returns the syntax tree to compile.
   helpers, including `odomu.mita` functions. They cannot call other macros.
 - `kasi` / `nyekasi` are macros in `odomu.mita`, so they short-circuit.
   `kuzitomo` / `todo` are still functions (no short-circuit yet).
+- `defmacro` is top-level only. Macros cannot generate `sada` or `defmacro`.
+- A literal tail such as `(a unquote b)` is indistinguishable from the reader
+  form `(a . ,b)`; avoid literal `unquote` / `unquote-splicing` symbols in a
+  dotted quasiquote tail.
 - Runtime VM `quasiquote` is not implemented; using it outside a macro body is
   a compile error. Macros are a VM feature; the native backend does not support
   them yet.

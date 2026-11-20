@@ -101,6 +101,12 @@ impl Context {
         }
     }
 
+    pub fn reset_transient(&mut self) {
+        self.reset_stack();
+        self.tail_expr = None;
+        self.in_tail_position = false;
+    }
+
     fn find_scope_index(&self, text: &str) -> usize {
         for i in (0..self.scope.len()).rev() {
             if self.scope[i].vars.contains_key(text) {
@@ -339,7 +345,8 @@ impl Context {
             Expr::Atom(_) => template.clone(),
             Expr::Cons { lawa, kucha } => {
                 if let Some(tok) = lawa.get_atom() {
-                    match tok.text.as_str() {
+                    if tok.typ == TokenType::Tiga {
+                        match tok.text.as_str() {
                         "unquote" => {
                             let arg = Self::one_form_arg(kucha.as_ref(), "unquote");
                             if depth == 1 {
@@ -362,6 +369,7 @@ impl Context {
                             return Self::quasiquote_form("quasiquote", inner);
                         }
                         _ => {}
+                        }
                     }
                 }
 
@@ -372,18 +380,30 @@ impl Context {
                     if current.is_nil() {
                         break;
                     }
-                    if depth == 1 && Self::is_form(&current, "unquote") {
-                        let arg = Self::one_form_arg(current.kucha().as_ref(), "unquote");
-                        tail = self.eval(arg);
+                    if Self::is_unary_form(&current, "unquote") {
+                        if depth == 1 {
+                            let arg = Self::one_form_arg(current.kucha().as_ref(), "unquote");
+                            tail = self.eval_non_tail(arg);
+                        } else {
+                            tail = self.eval_quasiquote(&current, depth);
+                        }
                         break;
                     }
-                    if depth == 1 && Self::is_form(&current, "unquote-splicing") {
-                        errorf("unquote-splicing in tail position", "");
+                    if Self::is_unary_form(&current, "unquote-splicing") {
+                        if depth == 1 {
+                            errorf("unquote-splicing in tail position", "");
+                        }
+                        tail = self.eval_quasiquote(&current, depth);
+                        break;
+                    }
+                    if Self::is_unary_form(&current, "quasiquote") {
+                        tail = self.eval_quasiquote(&current, depth);
+                        break;
                     }
                     match current.as_ref() {
                         Expr::Nil => break,
                         Expr::Cons { lawa: elem, kucha: rest } => {
-                            if depth == 1 && Self::is_form(elem, "unquote-splicing") {
+                            if depth == 1 && Self::is_unary_form(elem, "unquote-splicing") {
                                 let arg = Self::one_form_arg(elem.kucha().as_ref(), "unquote-splicing");
                                 let value = self.eval_non_tail(arg);
                                 let elements = type_hint::proper_list(&value).unwrap_or_else(|| {
@@ -422,7 +442,16 @@ impl Context {
     fn is_form(expr: &Expr, name: &str) -> bool {
         expr.lawa()
             .get_atom()
-            .map(|tok| tok.text == name)
+            .map(|tok| tok.typ == TokenType::Tiga && tok.text == name)
+            .unwrap_or(false)
+    }
+
+    fn is_unary_form(expr: &Expr, name: &str) -> bool {
+        if !Self::is_form(expr, name) {
+            return false;
+        }
+        type_hint::proper_list(expr.kucha().as_ref())
+            .map(|args| args.len() == 1)
             .unwrap_or(false)
     }
 

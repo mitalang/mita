@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use crate::eval::Context;
 use crate::expr::{tiga_expr, upa, Expr};
-use crate::token::make_tiga;
+use crate::token::{make_tiga, TokenType};
 use crate::type_hint;
 use crate::vm::value::{Value, Closure, FuncObject, UpvalueDesc};
 use crate::vm::isa::*;
@@ -294,6 +294,7 @@ impl Compiler {
             }
             Expr::Cons { lawa, kucha } => {
                 if let Some(op_tok) = lawa.get_atom() {
+                    if op_tok.typ == TokenType::Tiga {
                     match op_tok.text.as_str() {
                         "plata" => {
                             let quoted = kucha.lawa();
@@ -358,44 +359,51 @@ impl Compiler {
                             self.compile_call(&op_tok.text, kucha.clone(), is_tail)
                         }
                     }
+                    } else {
+                        self.compile_dynamic_call(lawa.clone(), kucha.clone(), is_tail)
+                    }
                 } else {
-                    let mut argc = 0;
-                    let mut current = kucha.clone();
-                    let mut arg_regs = Vec::new();
-                    while !current.is_nil() {
-                        let arg_reg = self.compile_expr(current.lawa(), false);
-                        arg_regs.push(arg_reg);
-                        argc += 1;
-                        current = current.kucha();
-                    }
-
-                    let func_reg = self.compile_expr(lawa.clone(), false);
-
-                    let call_reg = if func_reg >= X10 && func_reg < X10 + argc as u8 {
-                        self.emit_mv(X3, func_reg);
-                        X3
-                    } else {
-                        func_reg
-                    };
-
-                    for (i, arg_reg) in arg_regs.iter().enumerate() {
-                        if *arg_reg != X10 + i as u8 {
-                            self.emit_mv(X10 + i as u8, *arg_reg);
-                        }
-                    }
-
-                    let result_reg = self.alloc_temp();
-                    if is_tail && !self.is_toplevel {
-                        self.emit_tail(call_reg, argc as u8);
-                    } else {
-                        self.emit_call(result_reg, call_reg, argc as u8);
-                    }
-                    result_reg
+                    self.compile_dynamic_call(lawa.clone(), kucha.clone(), is_tail)
                 }
             }
         };
         self.macro_depth.set(start_depth);
         result
+    }
+
+    fn compile_dynamic_call(&mut self, head: Rc<Expr>, args: Rc<Expr>, is_tail: bool) -> u8 {
+        let mut argc = 0;
+        let mut current = args;
+        let mut arg_regs = Vec::new();
+        while !current.is_nil() {
+            let arg_reg = self.compile_expr(current.lawa(), false);
+            arg_regs.push(arg_reg);
+            argc += 1;
+            current = current.kucha();
+        }
+
+        let func_reg = self.compile_expr(head, false);
+
+        let call_reg = if func_reg >= X10 && func_reg < X10 + argc as u8 {
+            self.emit_mv(X3, func_reg);
+            X3
+        } else {
+            func_reg
+        };
+
+        for (i, arg_reg) in arg_regs.iter().enumerate() {
+            if *arg_reg != X10 + i as u8 {
+                self.emit_mv(X10 + i as u8, *arg_reg);
+            }
+        }
+
+        let result_reg = self.alloc_temp();
+        if is_tail && !self.is_toplevel {
+            self.emit_tail(call_reg, argc as u8);
+        } else {
+            self.emit_call(result_reg, call_reg, argc as u8);
+        }
+        result_reg
     }
 
     fn compile_if(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -816,11 +824,13 @@ impl Compiler {
         if parts.len() < 3 {
             panic!("defmacro: expected name, formals, and body");
         }
-        let name = parts[0]
+        let name_tok = parts[0]
             .get_atom()
-            .expect("defmacro: expected macro name")
-            .text
-            .clone();
+            .expect("defmacro: expected macro name");
+        if name_tok.typ != TokenType::Tiga {
+            panic!("defmacro: macro name must be a symbol");
+        }
+        let name = name_tok.text.clone();
         if Self::is_reserved_form(&name) {
             panic!("defmacro: cannot redefine special form {}", name);
         }
@@ -846,6 +856,9 @@ impl Compiler {
             return None;
         };
         let tok = lawa.get_atom()?;
+        if tok.typ != TokenType::Tiga {
+            return None;
+        }
         if Self::is_reserved_form(&tok.text) {
             return None;
         }
@@ -863,7 +876,19 @@ impl Compiler {
         }
         .unwrap_or_else(|| panic!("undefined macro: {}", name));
         let mut env = self.macros.borrow_mut();
-        env.ctx.apply(name, lambda, args)
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            env.ctx.apply(name, lambda, args)
+        }));
+        match result {
+            Ok(value) => {
+                env.ctx.reset_transient();
+                value
+            }
+            Err(payload) => {
+                env.ctx.reset_transient();
+                std::panic::resume_unwind(payload)
+            }
+        }
     }
 
     fn ensure_upvalue(&mut self, name: &str, source: UpvalueSource) -> u16 {

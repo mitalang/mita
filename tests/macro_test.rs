@@ -26,6 +26,32 @@ fn eval_tree(source: &str) -> String {
     result.to_string()
 }
 
+fn eval_tree_sexpr(source: &str) -> String {
+    let mut context = Context::new(0);
+    let mut result = Rc::new(Expr::Nil);
+    for expr in parse_all(source) {
+        result = context.eval_toplevel(expr);
+    }
+    result.sexpr_string()
+}
+
+fn eval_tree_result(source: &str) -> Result<String, String> {
+    match catch_unwind(AssertUnwindSafe(|| eval_tree(source))) {
+        Ok(value) => Ok(value),
+        Err(payload) => {
+            if let Some(err) = payload.downcast_ref::<mita::Error>() {
+                Err(err.0.clone())
+            } else if let Some(err) = payload.downcast_ref::<&str>() {
+                Err((*err).to_string())
+            } else if let Some(err) = payload.downcast_ref::<String>() {
+                Err(err.clone())
+            } else {
+                Err("panic".to_string())
+            }
+        }
+    }
+}
+
 #[test]
 fn tree_quasiquote_evaluates_unquote() {
     assert_eq!(eval_tree("`(a ,(celi 1 2))"), "(a 3)");
@@ -59,8 +85,8 @@ fn tree_gensym_returns_distinct_symbols() {
 
 #[test]
 fn tree_unquote_outside_quasiquote_errors() {
-    let result = catch_unwind(AssertUnwindSafe(|| eval_tree(",a")));
-    assert!(result.is_err(), "expected unquote error");
+    let err = eval_tree_result(",a").expect_err("expected unquote error");
+    assert!(err.contains("unquote outside quasiquote"), "unexpected: {err}");
 }
 
 use std::cell::RefCell;
@@ -174,7 +200,10 @@ fn recursive_macro_hits_depth_limit() {
 #[test]
 fn runtime_quasiquote_is_rejected() {
     let err = eval_vm_result("`(1 ,(celi 1 2))").expect_err("expected quasiquote error");
-    assert!(err.contains("quasiquote"), "unexpected: {err}");
+    assert!(
+        err.contains("quasiquote is only supported in macro definitions"),
+        "unexpected: {err}"
+    );
 }
 
 #[test]
@@ -289,8 +318,11 @@ fn tree_quasiquote_allows_empty_splice() {
 
 #[test]
 fn tree_quasiquote_rejects_non_list_splice() {
-    let result = catch_unwind(AssertUnwindSafe(|| eval_tree("`(a ,@1)")));
-    assert!(result.is_err(), "expected non-list splice error");
+    let err = eval_tree_result("`(a ,@1)").expect_err("expected non-list splice error");
+    assert!(
+        err.contains("unquote-splicing: expected list"),
+        "unexpected: {err}"
+    );
 }
 
 #[test]
@@ -303,4 +335,97 @@ fn macro_cannot_generate_defmacro() {
     let err = eval_vm_result("(defmacro make () '(defmacro x (y) y)) (make)")
         .expect_err("expected top-level defmacro error");
     assert!(err.contains("defmacro must be at top level"), "unexpected: {err}");
+}
+
+#[test]
+fn macro_can_generate_call_head() {
+    let source = "(defmacro call1 (f x) `(,f ,x)) \
+                  (sada ((id (muhe (x) x)))) \
+                  (call1 id 5)";
+    assert_eq!(eval_vm(source), "5");
+}
+
+#[test]
+fn tree_quasiquote_dotted_tail_preserves_nested_quasiquote() {
+    assert_eq!(
+        eval_tree_sexpr("(zido ((c 5)) `(a . `(b ,c)))"),
+        "(a . (quasiquote . ((b . ((unquote . (c . nil)) . nil)) . nil)))"
+    );
+}
+
+#[test]
+fn tree_quasiquote_dotted_tail_preserves_nested_splicing() {
+    assert_eq!(
+        eval_tree_sexpr("(zido ((c (upa 1 (upa 2 '())))) `(a . `(b ,@c)))"),
+        "(a . (quasiquote . ((b . ((unquote-splicing . (c . nil)) . nil)) . nil)))"
+    );
+}
+
+#[test]
+fn tree_quasiquote_dotted_tail_nested_unquote() {
+    assert_eq!(
+        eval_tree_sexpr("(zido ((c 5)) `(a . `(b ,,c)))"),
+        "(a . (quasiquote . ((b . ((unquote . (5 . nil)) . nil)) . nil)))"
+    );
+}
+
+#[test]
+fn tree_quasiquote_ignores_string_heads() {
+    assert_eq!(
+        eval_tree("(zido ((c 5)) (shato (lawa `(\"unquote\" c)) \"unquote\"))"),
+        "da"
+    );
+    assert_eq!(
+        eval_tree("(zido ((c 5)) (shato (lawa `(\"quasiquote\" (b ,c))) \"quasiquote\"))"),
+        "da"
+    );
+}
+
+#[test]
+fn string_head_does_not_invoke_macro() {
+    let err = eval_vm_result("(defmacro m (x) 42) (\"m\" 1)")
+        .expect_err("expected non-function error");
+    assert!(err.contains("expected function"), "unexpected: {err}");
+}
+
+#[test]
+fn string_head_is_not_a_special_form() {
+    let err = eval_vm_result("(\"ka\" da 1 2)").expect_err("expected non-function error");
+    assert!(err.contains("expected function"), "unexpected: {err}");
+}
+
+#[test]
+fn vm_unquote_outside_quasiquote_is_rejected() {
+    let err = eval_vm_result("(unquote 1)").expect_err("expected unquote error");
+    assert!(err.contains("unquote outside quasiquote"), "unexpected: {err}");
+}
+
+#[test]
+fn reserved_names_beyond_ka_are_rejected() {
+    let err = eval_vm_result("(defmacro zido (x) 42)").expect_err("expected reserved error");
+    assert!(
+        err.contains("cannot redefine special form"),
+        "unexpected: {err}"
+    );
+}
+
+#[test]
+fn failed_macro_expansion_does_not_poison_context() {
+    let macros = Rc::new(RefCell::new(MacroEnv::new()));
+    let mut vm = new_vm();
+    let setup = "(sada ((helper (muhe (x) (celi x unu))))) \
+                 (defmacro bad (helper) (gusha helper 0))";
+    run_exprs_shared(&mut vm, &parse_all(setup), macros.clone());
+
+    let failed = catch_unwind(AssertUnwindSafe(|| {
+        run_exprs_shared(&mut vm, &parse_all("(bad 99)"), macros.clone())
+    }));
+    assert!(failed.is_err(), "bad macro should fail");
+
+    let result = run_exprs_shared(
+        &mut vm,
+        &parse_all("(defmacro m (x) `(celi ,(helper x) unu)) (m 1)"),
+        macros.clone(),
+    );
+    assert_eq!(result, "3");
 }
