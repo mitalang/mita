@@ -163,6 +163,18 @@ Conversions are strict: `string->symbol` accepts only strings,
 `symbol->string` accepts only symbols, and `number->string` accepts only
 numbers.
 
+```lisp
+(display "hi")              ; prints: hi        (returns nil)
+(write "hi")                ; prints: "hi"      (returns nil)
+(format "~a / ~s" "x" "x")  ; => "x / \"x\""
+(format "~a~%" 1)           ; => "1\n"
+```
+
+`display` is human-readable (raw strings/chars); `write` and `beru` use the
+machine-readable printer (quoted and escaped strings, `#\a` chars). `format`
+supports `~a`, `~s`, `~~`, and `~%`; width/precision directives are not
+implemented yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

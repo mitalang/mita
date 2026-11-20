@@ -92,6 +92,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("string->symbol", builtin_string_to_symbol);
     vm.register_builtin("symbol->string", builtin_symbol_to_string);
     vm.register_builtin("number->string", builtin_number_to_string);
+    vm.register_builtin("display", builtin_display);
+    vm.register_builtin("write", builtin_write);
+    vm.register_builtin("format", builtin_format);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1496,4 +1499,64 @@ fn builtin_number_to_string(_vm: &mut VM, args: &[Value]) -> Value {
             format!("number->string: expected number, got {}", other.type_name()),
         ),
     }
+}
+
+fn builtin_display(_vm: &mut VM, args: &[Value]) -> Value {
+    for (i, arg) in args.iter().enumerate() {
+        if i > 0 {
+            print!(" ");
+        }
+        print!("{}", arg.display_string());
+    }
+    Value::Nil
+}
+
+fn builtin_write(_vm: &mut VM, args: &[Value]) -> Value {
+    for (i, arg) in args.iter().enumerate() {
+        if i > 0 {
+            print!(" ");
+        }
+        print!("{}", arg);
+    }
+    Value::Nil
+}
+
+fn builtin_format(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() {
+        arity_error("format", "at least 1 argument", args.len());
+    }
+    let control = expect_string("format", &args[0]);
+    let values = &args[1..];
+    let mut next = 0;
+    let mut out = String::new();
+    let mut chars = control.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '~' {
+            out.push(ch);
+            continue;
+        }
+        let directive = match chars.next() {
+            Some(d) => d,
+            None => runtime_error("format", "format: trailing ~ in control string"),
+        };
+        match directive {
+            '~' => out.push('~'),
+            '%' => out.push('\n'),
+            'a' => {
+                let value = values.get(next).unwrap_or(&Value::Nil);
+                next += 1;
+                out.push_str(&value.display_string());
+            }
+            's' => {
+                let value = values.get(next).unwrap_or(&Value::Nil);
+                next += 1;
+                out.push_str(&value.to_string());
+            }
+            other => runtime_error(
+                "format",
+                format!("format: unknown directive ~{}", other),
+            ),
+        }
+    }
+    Value::String(out.into())
 }

@@ -1033,6 +1033,9 @@ impl Compiler {
             "string->symbol" => Some(84),
             "symbol->string" => Some(85),
             "number->string" => Some(86),
+            "display" => Some(87),
+            "write" => Some(88),
+            "format" => Some(89),
             _ => None,
         }
     }

@@ -53,6 +53,16 @@ impl Value {
         matches!(self, Value::Nil)
     }
 
+    /// Human-readable form used by `display`: strings and chars are raw,
+    /// while everything else uses the machine-readable printer.
+    pub fn display_string(&self) -> String {
+        match self {
+            Value::String(s) | Value::Symbol(s) => s.to_string(),
+            Value::Char(c) => c.to_string(),
+            other => other.to_string(),
+        }
+    }
+
     pub fn as_number(&self) -> i64 {
         match self {
             Value::Number(n) => *n,
@@ -104,7 +114,7 @@ impl fmt::Debug for Value {
             Value::Float(n) => write!(f, "{:?}", n),
             Value::Char(c) => write!(f, "{}", crate::token::char_display(*c)),
             Value::Bool(b) => write!(f, "{}", if *b { "da" } else { "nye" }),
-            Value::String(s) => write!(f, "\"{}\"", s),
+            Value::String(s) => write!(f, "\"{}\"", escape_string(s)),
             Value::Symbol(s) => write!(f, "{}", s),
             Value::Cons(pair) => {
                 write!(f, "(")?;
@@ -149,6 +159,22 @@ pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
     } else {
         NumericPair::Ints(a.as_number(), b.as_number())
     }
+}
+
+fn escape_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '\0' => out.push_str("\\0"),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn overflow(op: &str) -> ! {

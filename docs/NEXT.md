@@ -88,30 +88,41 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/char_test.rs`
 - [x] full `cargo test` green, commit with R5.3
 
-## Next: R5.4 — display vs write and format
+## R5.4 — display vs write and format (complete)
 
-Add explicit output builtins so programs can choose machine-readable versus
-human-readable output. `beru` stays the line-oriented debug printer.
+- [x] `display` writes human-readable output without a newline
+- [x] `write` writes machine-readable output without a newline
+- [x] `format` supports `~a`, `~s`, `~~`, `~%`
+- [x] string printing now escapes quotes, backslashes, and control chars
+- [x] CLI stdout tests and clean format errors
+- [x] full `cargo test` green, commit with R5.4
+- [x] R5 core complete; ports deferred
 
-- `(display x ...)` writes args separated by spaces, no trailing newline.
-  Strings print raw (no quotes), chars print as the bare character, symbols
-  print bare, other values use the normal printer.
-- `(write x ...)` writes args separated by spaces, no trailing newline, using
-  the machine-readable printer (strings quoted, chars as `#\a`).
-- `(format control arg ...)` returns a string. Support `~a` (display style),
-  `~s` (write style), `~~`, and `~%` (newline). Extra args are ignored; missing
-  args use `nil` display. No width/precision directives yet.
-- Both return `nil`.
-- Native backend does not need these builtins in this slice; VM only.
+## Next: R6.1 — vectors
+
+Add a mutable vector value and the core vector API. No vector literal syntax in
+this slice.
+
+- `Value::Vector(Rc<RefCell<Vec<Value>>>)`.
+- `(vector a b ...)` builds a vector from its arguments.
+- `(vector? x)` → `da`/`nye`.
+- `(vector-length v)` → number.
+- `(vector-ref v i)` → element; out-of-range is a clean `index` error.
+- `(vector-set! v i x)` mutates and returns `x`; out-of-range is a clean error.
+- `(vector->list v)` / `(list->vector list)`; improper lists are clean errors.
+- Printing uses `#(...)`; nested values use the normal printer.
+- Structural equality for `shato` (element-wise), like lists.
+- Vectors are VM-only; native has no vector support in this slice.
 
 Acceptance:
-- [ ] `(display "hi")` prints `hi` with no quotes/newline
-- [ ] `(write "hi")` prints `"hi"` with quotes
-- [ ] `(display #\a)` prints `a`; `(write #\a)` prints `#\a`
-- [ ] `(display "a" "b")` prints `a b`
-- [ ] `(format "~a/~s" "x" "x")` → `"x/\"x\""`
-- [ ] `(format "~a~%b" 1)` → `"1\nb"`
-- [ ] `(format "~~")` → `"~"`
-- [ ] `(format 1)` is a clean type error
-- [ ] CLI stdout tests in `tests/char_test.rs`
-- [ ] full `cargo test` green, commit with R5.4
+- [ ] `(vector 1 2 3)` prints `#(1 2 3)`
+- [ ] `(vector)` prints `#()`
+- [ ] `(vector-length (vector 1 2 3))` → `3`
+- [ ] `(vector-ref (vector 1 2 3) 1)` → `2`
+- [ ] `(vector-set! v 1 9)` mutates `v` and returns `9`
+- [ ] out-of-range `vector-ref`/`vector-set!` are clean `index` errors
+- [ ] `(vector->list (vector 1 2))` → `(1 2)`
+- [ ] `(list->vector '(1 2))` prints `#(1 2)`
+- [ ] `(shato (vector 1 2) (vector 1 2))` → `da`
+- [ ] permanent tests in `tests/vector_test.rs`
+- [ ] full `cargo test` green, commit with R6.1

@@ -1,5 +1,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::process::Command;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use mita::compiler::Compiler;
 use mita::vm::builtins::register_all;
@@ -197,4 +199,67 @@ fn number_to_string_uses_stable_formatting() {
     assert_eq!(eval_vm("(number->string 3.0)"), "\"3.0\"");
     let err = eval_vm_result("(number->string \"x\")").expect_err("expected type error");
     assert!(err.contains("type"), "unexpected: {err}");
+}
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn run_cli_file(source: &str) -> String {
+    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "mita-char-cli-{}-{}-{}",
+        std::process::id(),
+        n,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("prog.mita");
+    std::fs::write(&path, source).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_mita"))
+        .arg(&path)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "mita failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+#[test]
+fn display_is_human_readable() {
+    assert_eq!(run_cli_file("(display \"hi\")"), "hinil\n");
+    assert_eq!(run_cli_file("(display \"a\" \"b\")"), "a bnil\n");
+    assert_eq!(run_cli_file("(display #\\a)"), "anil\n");
+}
+
+#[test]
+fn write_is_machine_readable() {
+    assert_eq!(run_cli_file("(write \"hi\")"), "\"hi\"nil\n");
+    assert_eq!(run_cli_file("(write #\\a)"), "#\\anil\n");
+}
+
+#[test]
+fn format_supports_display_write_escape_and_newline() {
+    assert_eq!(
+        eval_vm("(format \"~a/~s\" \"x\" \"x\")"),
+        "\"x/\\\"x\\\"\""
+    );
+    assert_eq!(eval_vm("(format \"~~\")"), "\"~\"");
+    assert_eq!(eval_vm("(format \"~a\")"), "\"nil\"");
+    assert_eq!(eval_vm("(format \"~a~%b\" 1)"), "\"1\\nb\"");
+}
+
+#[test]
+fn format_errors_are_clean() {
+    let err = eval_vm_result("(format 1)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(format \"~q\")").expect_err("expected directive error");
+    assert!(err.contains("directive"), "unexpected: {err}");
+    let err = eval_vm_result("(format \"~\")").expect_err("expected trailing error");
+    assert!(err.contains("trailing"), "unexpected: {err}");
 }

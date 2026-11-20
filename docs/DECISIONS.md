@@ -51,6 +51,8 @@ and the roadmap, write it down here, and continue.
 - Output has two modes: `display` (human-readable, raw strings/chars) and
   `write` (machine-readable). `beru` remains the line-oriented debug printer.
 - `format` supports `~a`, `~s`, `~~`, `~%`; no width/precision yet.
+- Vectors are mutable `Rc<RefCell<Vec<Value>>>` with structural equality and
+  `#(...)` printing. No vector literal syntax yet.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.
