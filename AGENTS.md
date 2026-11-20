@@ -187,6 +187,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Cond compilation**: Unified result register, branch to end after each clause
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
+- **Macros**: `MacroEnv` stores `defmacro` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
 
 ## LIBRARY FUNCTIONS (odomu.mita)
 All library functions use Hilichurlian (丘丘语) names aligned with their meanings:

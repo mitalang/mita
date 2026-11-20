@@ -1,0 +1,306 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
+
+use mita::{Context, Expr, Parser};
+
+fn parse_all(source: &str) -> Vec<Rc<Expr>> {
+    let mut parser = Parser::new(source);
+    let mut exprs = Vec::new();
+    loop {
+        match parser.skip_space() {
+            '\n' => continue,
+            '\0' => break,
+            _ => {}
+        }
+        exprs.push(parser.list());
+    }
+    exprs
+}
+
+fn eval_tree(source: &str) -> String {
+    let mut context = Context::new(0);
+    let mut result = Rc::new(Expr::Nil);
+    for expr in parse_all(source) {
+        result = context.eval_toplevel(expr);
+    }
+    result.to_string()
+}
+
+#[test]
+fn tree_quasiquote_evaluates_unquote() {
+    assert_eq!(eval_tree("`(a ,(celi 1 2))"), "(a 3)");
+}
+
+#[test]
+fn tree_quasiquote_splices_lists() {
+    assert_eq!(
+        eval_tree("`(a ,@(upa 1 (upa 2 '())) b)"),
+        "(a 1 2 b)"
+    );
+}
+
+#[test]
+fn tree_quasiquote_preserves_nested_forms() {
+    assert_eq!(
+        eval_tree("`(a `(b ,c))"),
+        "(a (quasiquote (b (unquote c))))"
+    );
+}
+
+#[test]
+fn tree_quasiquote_handles_dotted_tail() {
+    assert_eq!(eval_tree("(zido ((b 2)) `(a . ,b))"), "(a . 2)");
+}
+
+#[test]
+fn tree_gensym_returns_distinct_symbols() {
+    assert_eq!(eval_tree("(shato (gensym) (gensym))"), "nye");
+}
+
+#[test]
+fn tree_unquote_outside_quasiquote_errors() {
+    let result = catch_unwind(AssertUnwindSafe(|| eval_tree(",a")));
+    assert!(result.is_err(), "expected unquote error");
+}
+
+use std::cell::RefCell;
+
+use mita::compiler::{Compiler, MacroEnv, SharedMacros};
+use mita::vm::builtins::register_all;
+use mita::vm::value::Closure;
+use mita::vm::VM;
+
+fn new_vm() -> VM {
+    let mut vm = VM::new();
+    register_all(&mut vm);
+    vm
+}
+
+fn run_exprs_shared(vm: &mut VM, exprs: &[Rc<Expr>], macros: SharedMacros) -> String {
+    let (func, globals) = Compiler::compile_toplevel_shared(exprs, macros);
+    for (name, value) in globals {
+        vm.define_global(&name, value);
+    }
+    let closure = Rc::new(Closure {
+        func: Rc::new(func),
+        upvalues: Vec::new(),
+    });
+    format!("{}", vm.run(closure))
+}
+
+fn eval_vm(source: &str) -> String {
+    let mut vm = new_vm();
+    let macros = Rc::new(RefCell::new(MacroEnv::new()));
+    run_exprs_shared(&mut vm, &parse_all(source), macros)
+}
+
+fn eval_vm_result(source: &str) -> Result<String, String> {
+    match catch_unwind(AssertUnwindSafe(|| eval_vm(source))) {
+        Ok(value) => Ok(value),
+        Err(payload) => {
+            if let Some(err) = payload.downcast_ref::<mita::Error>() {
+                Err(err.0.clone())
+            } else if let Some(err) = payload.downcast_ref::<&str>() {
+                Err((*err).to_string())
+            } else if let Some(err) = payload.downcast_ref::<String>() {
+                Err(err.clone())
+            } else {
+                Err("panic".to_string())
+            }
+        }
+    }
+}
+
+fn eval_vm_lines_shared(lines: &[&str]) -> Vec<String> {
+    let mut vm = new_vm();
+    let macros = Rc::new(RefCell::new(MacroEnv::new()));
+    let mut results = Vec::new();
+    for line in lines {
+        results.push(run_exprs_shared(
+            &mut vm,
+            &parse_all(line),
+            macros.clone(),
+        ));
+    }
+    results
+}
+
+#[test]
+fn macro_does_not_evaluate_ignored_argument() {
+    assert_eq!(
+        eval_vm("(defmacro ignore (x) 42) (ignore (gusha unu 0))"),
+        "42"
+    );
+}
+
+#[test]
+fn macro_quasiquote_generates_code() {
+    let source = "(defmacro unless2 (c body) `(ka ,c nye ,body)) \
+                  (sada ((f (muhe (x) (unless2 (shato x 0) 99))))) (f 1)";
+    assert_eq!(eval_vm(source), "99");
+}
+
+#[test]
+fn variadic_macro_splices_arguments() {
+    let source = "(sada ((tiga (muhe args args)))) \
+                  (defmacro list2 args `(tiga ,@args)) \
+                  (list2 1 2 3)";
+    assert_eq!(eval_vm(source), "(1 2 3)");
+}
+
+#[test]
+fn macro_expands_inside_function_body() {
+    let source = "(defmacro twice (x) `(celi ,x ,x)) \
+                  (sada ((f (muhe (n) (twice n))))) (f 5)";
+    assert_eq!(eval_vm(source), "10");
+}
+
+#[test]
+fn macro_can_call_top_level_sada_helper() {
+    let source = "(sada ((tiga (muhe args args)) \
+                      (wrap (muhe (c body) (tiga 'ka c 'nye body))))) \
+                  (defmacro unless3 (c body) (wrap c body)) \
+                  (sada ((f (muhe (x) (unless3 (shato x 0) 77))))) (f 1)";
+    assert_eq!(eval_vm(source), "77");
+}
+
+#[test]
+fn recursive_macro_hits_depth_limit() {
+    let err = eval_vm_result("(defmacro loop (x) `(loop ,x)) (loop 1)")
+        .expect_err("expected macro depth error");
+    assert!(err.contains("macro expansion too deep"), "unexpected: {err}");
+}
+
+#[test]
+fn runtime_quasiquote_is_rejected() {
+    let err = eval_vm_result("`(1 ,(celi 1 2))").expect_err("expected quasiquote error");
+    assert!(err.contains("quasiquote"), "unexpected: {err}");
+}
+
+#[test]
+fn macros_persist_across_repl_lines() {
+    let results = eval_vm_lines_shared(&["(defmacro answer () 42)", "(answer)"]);
+    assert_eq!(results[1], "42");
+}
+
+#[test]
+fn macro_can_use_gensym() {
+    let source = "(defmacro gen () `(plata ,(gensym))) (shato (gen) (gen))";
+    assert_eq!(eval_vm(source), "nye");
+}
+
+#[test]
+fn macro_cannot_override_special_forms() {
+    let err = eval_vm_result("(defmacro ka (x) 42) (ka da 1 2)")
+        .expect_err("expected reserved-form error");
+    assert!(
+        err.contains("cannot redefine special form"),
+        "unexpected: {err}"
+    );
+}
+
+#[test]
+fn odomu_kasi_short_circuits() {
+    let source = format!("{}\n(kasi nye (gusha unu 0))", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "nye");
+}
+
+#[test]
+fn odomu_nyekasi_short_circuits() {
+    let source = format!("{}\n(nyekasi da (gusha unu 0))", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "nye");
+}
+
+#[test]
+fn odomu_kasi_returns_body_value() {
+    let source = format!("{}\n(kasi da 99)", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "99");
+}
+
+#[test]
+fn odomu_nyekasi_returns_body_value() {
+    let source = format!("{}\n(nyekasi nye 99)", include_str!("../odomu.mita"));
+    assert_eq!(eval_vm(&source), "99");
+}
+
+#[test]
+fn macro_with_multiple_body_forms_returns_last() {
+    assert_eq!(eval_vm("(defmacro m () 1 2) (m)"), "2");
+}
+
+#[test]
+fn macro_arity_is_checked() {
+    let err = eval_vm_result("(defmacro one (x) x) (one 1 2)")
+        .expect_err("expected macro arity error");
+    assert!(err.contains("args mismatch"), "unexpected: {err}");
+}
+
+#[test]
+fn nested_recursive_macro_hits_depth_limit() {
+    let err = eval_vm_result("(defmacro nest () `(celi (nest) 1)) (nest)")
+        .expect_err("expected nested macro depth error");
+    assert!(err.contains("macro expansion too deep"), "unexpected: {err}");
+}
+
+#[test]
+fn macro_unquote_calls_sada_helper() {
+    let source = "(sada ((bump (muhe (x) (celi x unu))))) \
+                  (defmacro add1 (x) `(celi ,(bump x) unu)) \
+                  (add1 3)";
+    assert_eq!(eval_vm(source), "5");
+}
+
+#[test]
+fn macro_recursion_through_lambda_hits_depth_limit() {
+    let err = eval_vm_result("(defmacro nest () `(muhe () (nest))) (nest)")
+        .expect_err("expected macro depth error through lambda");
+    assert!(err.contains("macro expansion too deep"), "unexpected: {err}");
+}
+
+#[test]
+fn macro_can_call_odomu_helpers() {
+    let source = format!(
+        "{}\n(defmacro twice2 (x) (tomo (tiga 'celi) (tiga x x))) \
+         (sada ((f (muhe (n) (twice2 n))))) (f 5)",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "10");
+}
+
+#[test]
+fn macro_cannot_generate_sada() {
+    let err = eval_vm_result("(defmacro make () '(sada ((f (muhe () 1))))) (make)")
+        .expect_err("expected top-level sada error");
+    assert!(err.contains("sada must be at top level"), "unexpected: {err}");
+}
+
+#[test]
+fn tree_quasiquote_preserves_nested_splicing() {
+    assert_eq!(
+        eval_tree("`(a `(b ,@c))"),
+        "(a (quasiquote (b (unquote-splicing c))))"
+    );
+}
+
+#[test]
+fn tree_quasiquote_allows_empty_splice() {
+    assert_eq!(eval_tree("`(a ,@'() b)"), "(a b)");
+}
+
+#[test]
+fn tree_quasiquote_rejects_non_list_splice() {
+    let result = catch_unwind(AssertUnwindSafe(|| eval_tree("`(a ,@1)")));
+    assert!(result.is_err(), "expected non-list splice error");
+}
+
+#[test]
+fn macro_expands_in_zido_binding() {
+    assert_eq!(eval_vm("(defmacro one () 1) (zido ((x (one))) x)"), "1");
+}
+
+#[test]
+fn macro_cannot_generate_defmacro() {
+    let err = eval_vm_result("(defmacro make () '(defmacro x (y) y)) (make)")
+        .expect_err("expected top-level defmacro error");
+    assert!(err.contains("defmacro must be at top level"), "unexpected: {err}");
+}

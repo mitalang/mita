@@ -51,9 +51,12 @@ fn main() {
     let mut vm = mita::vm::VM::new();
     mita::vm::builtins::register_all(&mut vm);
     vm.script_args = script_args;
+    let macros = std::rc::Rc::new(std::cell::RefCell::new(
+        mita::compiler::MacroEnv::new(),
+    ));
 
     for file in &files {
-        load(&mut vm, file);
+        load(&mut vm, file, macros.clone());
     }
 
     let stdin = io::stdin();
@@ -78,7 +81,8 @@ fn main() {
                 }
                 exprs.push(parser.list());
             }
-            let (func, globals) = mita::compiler::Compiler::compile_toplevel(&exprs);
+            let (func, globals) =
+                mita::compiler::Compiler::compile_toplevel_shared(&exprs, macros.clone());
             for (name, val) in globals {
                 vm.define_global(&name, val);
             }
@@ -101,7 +105,7 @@ fn main() {
     }
 }
 
-fn load(vm: &mut mita::vm::VM, file: &str) {
+fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros) {
     let content = std::fs::read_to_string(file).expect("Failed to read file");
     let mut parser = mita::Parser::new(&content);
     let mut exprs = Vec::new();
@@ -113,7 +117,7 @@ fn load(vm: &mut mita::vm::VM, file: &str) {
         }
         exprs.push(parser.list());
     }
-    let (func, globals) = mita::compiler::Compiler::compile_toplevel(&exprs);
+    let (func, globals) = mita::compiler::Compiler::compile_toplevel_shared(&exprs, macros);
     for (name, val) in globals {
         vm.define_global(&name, val);
     }

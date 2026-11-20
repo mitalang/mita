@@ -148,6 +148,31 @@ feature; the tree interpreter and native backend do not support them yet.
 `movo` on a captured variable is rejected:
 `movo: cannot assign captured variable n`.
 
+### Macros (VM)
+
+`defmacro` defines a compile-time macro. Macro arguments are raw syntax trees,
+not evaluated values; the macro body is evaluated in the tree interpreter and
+returns the syntax tree to compile.
+
+```lisp
+(defmacro twice (x) `(celi ,x ,x))
+(sada ((f (muhe (n) (twice n)))))
+(f 5)   ; => 10
+```
+
+- `quasiquote` (`` ` ``), `unquote` (`,`), and `unquote-splicing` (`,@`) are
+  supported in macro bodies.
+- Macros are non-hygienic; `(gensym)` is available in macro bodies for manual
+  hygiene.
+- Macro definitions persist across files and REPL lines in the CLI.
+- Macro bodies run in the tree interpreter and can call top-level `sada`
+  helpers, including `odomu.mita` functions. They cannot call other macros.
+- `kasi` / `nyekasi` are macros in `odomu.mita`, so they short-circuit.
+  `kuzitomo` / `todo` are still functions (no short-circuit yet).
+- Runtime VM `quasiquote` is not implemented; using it outside a macro body is
+  a compile error. Macros are a VM feature; the native backend does not support
+  them yet.
+
 ### Library functions (odomu.mita)
 
 * `lawakucha` cadr (car of cdr)

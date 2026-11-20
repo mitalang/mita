@@ -204,3 +204,8 @@
       (zido ((result y))
         (in z result)))))
 ))
+
+; VM-only macros. The tree interpreter ignores defmacro and keeps using the
+; function definitions above for compatibility.
+(defmacro kasi (cond body) `(ka ,cond ,body nye))
+(defmacro nyekasi (cond body) `(ka ,cond nye ,body))

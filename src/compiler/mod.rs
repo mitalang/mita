@@ -1,6 +1,9 @@
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use crate::expr::Expr;
+use crate::eval::Context;
+use crate::expr::{tiga_expr, upa, Expr};
+use crate::token::make_tiga;
 use crate::type_hint;
 use crate::vm::value::{Value, Closure, FuncObject, UpvalueDesc};
 use crate::vm::isa::*;
@@ -15,12 +18,30 @@ struct CaptureEnv {
     bindings: HashMap<String, UpvalueSource>,
 }
 
+pub struct MacroEnv {
+    defs: HashMap<String, Rc<Expr>>,
+    ctx: Context,
+}
+
+impl MacroEnv {
+    pub fn new() -> Self {
+        MacroEnv {
+            defs: HashMap::new(),
+            ctx: Context::new(1000),
+        }
+    }
+}
+
+pub type SharedMacros = Rc<RefCell<MacroEnv>>;
+
 pub struct Compiler {
     func: FuncObject,
     locals: HashMap<String, u8>,
     upvalues: Vec<UpvalueDesc>,
     upvalue_names: HashMap<String, u16>,
     capture_env: Option<CaptureEnv>,
+    macros: SharedMacros,
+    macro_depth: Rc<Cell<usize>>,
     next_reg: u8,
     label_counter: u32,
     pending_jumps: Vec<(usize, String)>,
@@ -30,6 +51,14 @@ pub struct Compiler {
 
 impl Compiler {
     pub fn new(name: &str, is_toplevel: bool) -> Self {
+        Self::new_with_macros(
+            name,
+            is_toplevel,
+            Rc::new(RefCell::new(MacroEnv::new())),
+        )
+    }
+
+    fn new_with_macros(name: &str, is_toplevel: bool, macros: SharedMacros) -> Self {
         Compiler {
             func: FuncObject {
                 name: name.to_string(),
@@ -45,6 +74,8 @@ impl Compiler {
             upvalues: Vec::new(),
             upvalue_names: HashMap::new(),
             capture_env: None,
+            macros,
+            macro_depth: Rc::new(Cell::new(0)),
             next_reg: X10,
             label_counter: 0,
             pending_jumps: Vec::new(),
@@ -54,8 +85,15 @@ impl Compiler {
     }
 
     pub fn compile_toplevel(exprs: &[Rc<Expr>]) -> (FuncObject, HashMap<String, Value>) {
+        Self::compile_toplevel_shared(exprs, Rc::new(RefCell::new(MacroEnv::new())))
+    }
+
+    pub fn compile_toplevel_shared(
+        exprs: &[Rc<Expr>],
+        macros: SharedMacros,
+    ) -> (FuncObject, HashMap<String, Value>) {
         let mut globals = HashMap::new();
-        let mut compiler = Compiler::new("__toplevel__", true);
+        let mut compiler = Compiler::new_with_macros("__toplevel__", true, macros);
         // X10-X17 are reserved for call arguments; keep temps above them.
         compiler.next_reg = X18;
 
@@ -64,7 +102,17 @@ impl Compiler {
             if let Expr::Cons { lawa, kucha } = expr.as_ref() {
                 if let Some(tok) = lawa.get_atom() {
                     if tok.text == "sada" {
+                        let _ = compiler
+                            .macros
+                            .borrow_mut()
+                            .ctx
+                            .eval_toplevel(expr.clone());
                         Self::compile_muhe_into(&mut compiler, kucha.clone(), &mut globals);
+                        compiler.next_reg = X18;
+                        continue;
+                    }
+                    if tok.text == "defmacro" {
+                        compiler.define_macro(kucha.clone());
                         compiler.next_reg = X18;
                         continue;
                     }
@@ -122,7 +170,9 @@ impl Compiler {
     }
 
     fn compile_lambda(&mut self, name: &str, lambda: Rc<Expr>) -> FuncObject {
-        let mut compiler = Compiler::new(name, false);
+        let mut compiler =
+            Compiler::new_with_macros(name, false, self.macros.clone());
+        compiler.macro_depth = self.macro_depth.clone();
 
         let mut bindings = HashMap::new();
         for (name, &reg) in &self.locals {
@@ -185,8 +235,18 @@ impl Compiler {
         compiler.func
     }
 
-    fn compile_expr(&mut self, expr: Rc<Expr>, is_tail: bool) -> u8 {
-        match expr.as_ref() {
+    fn compile_expr(&mut self, mut expr: Rc<Expr>, is_tail: bool) -> u8 {
+        let start_depth = self.macro_depth.get();
+        while let Some(name) = self.macro_head(&expr) {
+            if self.macro_depth.get() >= 128 {
+                panic!("macro expansion too deep: {}", name);
+            }
+            self.macro_depth.set(self.macro_depth.get() + 1);
+            let args = expr.kucha();
+            expr = self.expand_macro(&name, args);
+        }
+
+        let result = match expr.as_ref() {
             Expr::Nil => {
                 let reg = self.alloc_temp();
                 self.emit_mv(reg, X0);
@@ -243,6 +303,14 @@ impl Compiler {
                             self.emit_li(reg, idx as u32);
                             reg
                         }
+                        "quasiquote" => {
+                            panic!("quasiquote is only supported in macro definitions")
+                        }
+                        "unquote" | "unquote-splicing" => {
+                            panic!("unquote outside quasiquote")
+                        }
+                        "defmacro" => panic!("defmacro must be at top level"),
+                        "sada" => panic!("sada must be at top level"),
                         "ka" => {
                             self.compile_if(kucha.clone(), is_tail)
                         }
@@ -325,7 +393,9 @@ impl Compiler {
                     result_reg
                 }
             }
-        }
+        };
+        self.macro_depth.set(start_depth);
+        result
     }
 
     fn compile_if(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -719,6 +789,81 @@ impl Compiler {
             .get_atom()
             .map(|tok| tok.text == "plata")
             .unwrap_or(false)
+    }
+
+    fn is_reserved_form(name: &str) -> bool {
+        matches!(
+            name,
+            "plata"
+                | "ka"
+                | "dala"
+                | "zido"
+                | "in"
+                | "movo"
+                | "muhe"
+                | "sama"
+                | "sada"
+                | "defmacro"
+                | "quasiquote"
+                | "unquote"
+                | "unquote-splicing"
+        )
+    }
+
+    fn define_macro(&mut self, spec: Rc<Expr>) {
+        let parts = type_hint::proper_list(spec.as_ref())
+            .unwrap_or_else(|| panic!("defmacro: expected (name formals body...)"));
+        if parts.len() < 3 {
+            panic!("defmacro: expected name, formals, and body");
+        }
+        let name = parts[0]
+            .get_atom()
+            .expect("defmacro: expected macro name")
+            .text
+            .clone();
+        if Self::is_reserved_form(&name) {
+            panic!("defmacro: cannot redefine special form {}", name);
+        }
+        let formals = parts[1].clone();
+        let body = if parts.len() == 3 {
+            parts[2].clone()
+        } else {
+            let mut seq = Rc::new(Expr::Nil);
+            for body in parts[2..].iter().rev() {
+                seq = upa(body.clone(), seq);
+            }
+            upa(tiga_expr(make_tiga("in")), seq)
+        };
+        let lambda = upa(
+            tiga_expr(make_tiga("muhe")),
+            upa(formals, upa(body, Rc::new(Expr::Nil))),
+        );
+        self.macros.borrow_mut().defs.insert(name, lambda);
+    }
+
+    fn macro_head(&self, expr: &Rc<Expr>) -> Option<String> {
+        let Expr::Cons { lawa, .. } = expr.as_ref() else {
+            return None;
+        };
+        let tok = lawa.get_atom()?;
+        if Self::is_reserved_form(&tok.text) {
+            return None;
+        }
+        if self.macros.borrow().defs.contains_key(&tok.text) {
+            Some(tok.text.clone())
+        } else {
+            None
+        }
+    }
+
+    fn expand_macro(&mut self, name: &str, args: Rc<Expr>) -> Rc<Expr> {
+        let lambda = {
+            let env = self.macros.borrow();
+            env.defs.get(name).cloned()
+        }
+        .unwrap_or_else(|| panic!("undefined macro: {}", name));
+        let mut env = self.macros.borrow_mut();
+        env.ctx.apply(name, lambda, args)
     }
 
     fn ensure_upvalue(&mut self, name: &str, source: UpvalueSource) -> u16 {

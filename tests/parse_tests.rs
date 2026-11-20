@@ -77,3 +77,20 @@ fn test_parse_quote() {
         assert_eq!(str, nonquoted, "Nonquoted mismatch for {}: {} != {}", l, str, nonquoted);
     }
 }
+
+#[test]
+fn test_parse_quasiquote_forms() {
+    let mut p = Parser::new("`(a ,b ,@c)");
+    assert_eq!(
+        p.list().to_string(),
+        "(quasiquote (a (unquote b) (unquote-splicing c)))"
+    );
+}
+
+#[test]
+fn test_quote_still_parses() {
+    let mut p = Parser::new("'x");
+    assert_eq!(p.list().to_string(), "'x");
+    let mut p = Parser::new("'x");
+    assert_eq!(p.list().string_no_quote(), "(plata x)");
+}

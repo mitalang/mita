@@ -40,10 +40,13 @@ impl<'a> Parser<'a> {
     }
 
     fn quote(&mut self) -> Rc<Expr> {
-        let plata = make_tiga("plata");
-        let list = self.list();
-        let nil = Rc::new(Expr::Nil);
-        upa(tiga_expr(plata), upa(list, nil))
+        self.prefix_form("plata")
+    }
+
+    fn prefix_form(&mut self, name: &str) -> Rc<Expr> {
+        let head = make_tiga(name);
+        let arg = self.list();
+        upa(tiga_expr(head), upa(arg, Rc::new(Expr::Nil)))
     }
 
     pub fn list(&mut self) -> Rc<Expr> {
@@ -53,6 +56,9 @@ impl<'a> Parser<'a> {
                 panic_any(EOF);
             }
             TokenType::Quote => self.quote(),
+            TokenType::Quasiquote => self.prefix_form("quasiquote"),
+            TokenType::Unquote => self.prefix_form("unquote"),
+            TokenType::UnquoteSplicing => self.prefix_form("unquote-splicing"),
             TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::String => {
                 tiga_expr(tok)
             }
@@ -75,6 +81,21 @@ impl<'a> Parser<'a> {
         match tok.typ {
             TokenType::Quote => {
                 let q = self.quote();
+                let rest = self.lpar_list();
+                upa(q, rest)
+            }
+            TokenType::Quasiquote => {
+                let q = self.prefix_form("quasiquote");
+                let rest = self.lpar_list();
+                upa(q, rest)
+            }
+            TokenType::Unquote => {
+                let q = self.prefix_form("unquote");
+                let rest = self.lpar_list();
+                upa(q, rest)
+            }
+            TokenType::UnquoteSplicing => {
+                let q = self.prefix_form("unquote-splicing");
                 let rest = self.lpar_list();
                 upa(q, rest)
             }
@@ -105,6 +126,9 @@ impl<'a> Parser<'a> {
         match tok.typ {
             TokenType::EOF => Rc::new(Expr::Nil),
             TokenType::Quote => self.quote(),
+            TokenType::Quasiquote => self.prefix_form("quasiquote"),
+            TokenType::Unquote => self.prefix_form("unquote"),
+            TokenType::UnquoteSplicing => self.prefix_form("unquote-splicing"),
             TokenType::Tiga | TokenType::Const | TokenType::Number | TokenType::String => {
                 tiga_expr(tok)
             }

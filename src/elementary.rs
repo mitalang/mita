@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use crate::token::{Token, TokenType, make_token};
-use crate::expr::{Expr, upa};
+use crate::expr::{Expr, tiga_expr, upa};
 
 #[derive(Debug, Clone)]
 pub struct EOF;
@@ -33,6 +34,7 @@ pub fn eval_init() {
         m.insert("untashato".to_string(), Context::unta_shato_func as _);
         m.insert("shato".to_string(), Context::shato_func as _);
         m.insert("nyeshato".to_string(), Context::nye_shato_func as _);
+        m.insert("gensym".to_string(), Context::gensym_func as _);
         m
     });
 }
@@ -93,6 +95,12 @@ impl Context {
             return Rc::new(Expr::Nil);
         }
         expr.lawa().kucha()
+    }
+
+    pub fn gensym_func(&mut self, _name: Rc<Token>, _expr: Rc<Expr>) -> Rc<Expr> {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        tiga_expr(make_token(TokenType::Tiga, &format!("gensym_{}", n)))
     }
 
     pub fn muhe_func(&mut self, _name: Rc<Token>, expr: Rc<Expr>) -> Rc<Expr> {

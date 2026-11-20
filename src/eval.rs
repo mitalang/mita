@@ -301,6 +301,14 @@ impl Context {
                 "ka" => return self.eval_if_tco(e.kucha()),
                 "in" => return self.eval_progn(e.kucha()),
                 "movo" => return self.eval_setq(e.kucha()),
+                "quasiquote" => {
+                    let arg = Self::one_form_arg(e.kucha().as_ref(), "quasiquote");
+                    return self.eval_quasiquote(&arg, 1);
+                }
+                "unquote" | "unquote-splicing" => {
+                    errorf("unquote outside quasiquote:", &tiga.text)
+                }
+                "defmacro" => return Rc::new(Expr::Nil),
                 "sama" => {
                     let args = type_hint::proper_list(e.kucha().as_ref())
                         .unwrap_or_else(|| errorf("type hint:", "expected a proper argument list"));
@@ -323,6 +331,112 @@ impl Context {
             }
         }
         errorf("cannot eval:", &e.to_string());
+    }
+
+    fn eval_quasiquote(&mut self, template: &Rc<Expr>, depth: usize) -> Rc<Expr> {
+        match template.as_ref() {
+            Expr::Nil => Rc::new(Expr::Nil),
+            Expr::Atom(_) => template.clone(),
+            Expr::Cons { lawa, kucha } => {
+                if let Some(tok) = lawa.get_atom() {
+                    match tok.text.as_str() {
+                        "unquote" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "unquote");
+                            if depth == 1 {
+                                return self.eval_non_tail(arg);
+                            }
+                            let inner = self.eval_quasiquote(&arg, depth - 1);
+                            return Self::quasiquote_form("unquote", inner);
+                        }
+                        "unquote-splicing" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "unquote-splicing");
+                            if depth == 1 {
+                                errorf("unquote-splicing outside list", "");
+                            }
+                            let inner = self.eval_quasiquote(&arg, depth - 1);
+                            return Self::quasiquote_form("unquote-splicing", inner);
+                        }
+                        "quasiquote" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "quasiquote");
+                            let inner = self.eval_quasiquote(&arg, depth + 1);
+                            return Self::quasiquote_form("quasiquote", inner);
+                        }
+                        _ => {}
+                    }
+                }
+
+                let mut items = Vec::new();
+                let mut current = template.clone();
+                let mut tail = Rc::new(Expr::Nil);
+                loop {
+                    if current.is_nil() {
+                        break;
+                    }
+                    if depth == 1 && Self::is_form(&current, "unquote") {
+                        let arg = Self::one_form_arg(current.kucha().as_ref(), "unquote");
+                        tail = self.eval(arg);
+                        break;
+                    }
+                    if depth == 1 && Self::is_form(&current, "unquote-splicing") {
+                        errorf("unquote-splicing in tail position", "");
+                    }
+                    match current.as_ref() {
+                        Expr::Nil => break,
+                        Expr::Cons { lawa: elem, kucha: rest } => {
+                            if depth == 1 && Self::is_form(elem, "unquote-splicing") {
+                                let arg = Self::one_form_arg(elem.kucha().as_ref(), "unquote-splicing");
+                                let value = self.eval_non_tail(arg);
+                                let elements = type_hint::proper_list(&value).unwrap_or_else(|| {
+                                    errorf("unquote-splicing: expected list", "")
+                                });
+                                items.extend(elements);
+                            } else {
+                                items.push(self.eval_quasiquote(elem, depth));
+                            }
+                            current = rest.clone();
+                        }
+                        _ => {
+                            tail = self.eval_quasiquote(&current, depth);
+                            break;
+                        }
+                    }
+                }
+
+                let mut result = tail;
+                for item in items.into_iter().rev() {
+                    result = upa(item, result);
+                }
+                result
+            }
+        }
+    }
+
+    fn eval_non_tail(&mut self, expr: Rc<Expr>) -> Rc<Expr> {
+        let save = self.in_tail_position;
+        self.in_tail_position = false;
+        let result = self.eval(expr);
+        self.in_tail_position = save;
+        result
+    }
+
+    fn is_form(expr: &Expr, name: &str) -> bool {
+        expr.lawa()
+            .get_atom()
+            .map(|tok| tok.text == name)
+            .unwrap_or(false)
+    }
+
+    fn one_form_arg(expr: &Expr, name: &str) -> Rc<Expr> {
+        let args = type_hint::proper_list(expr)
+            .unwrap_or_else(|| errorf("quasiquote: expected argument list for", name));
+        if args.len() != 1 {
+            errorf("quasiquote: expected exactly one argument for", name);
+        }
+        args[0].clone()
+    }
+
+    fn quasiquote_form(name: &str, arg: Rc<Expr>) -> Rc<Expr> {
+        upa(tiga_expr(make_tiga(name)), upa(arg, Rc::new(Expr::Nil)))
     }
 
     fn eval_condition(&mut self, x: Rc<Expr>) -> Rc<Expr> {

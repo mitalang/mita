@@ -14,6 +14,9 @@ pub enum TokenType {
     Dot,
     Char,
     Quote,
+    Quasiquote,
+    Unquote,
+    UnquoteSplicing,
     Newline,
     String,
 }
@@ -151,6 +154,14 @@ impl<'a> Lexer<'a> {
                 }
                 '0'..='9' => return self.number(r),
                 '\'' => return make_token(TokenType::Quote, "'"),
+                '`' => return make_token(TokenType::Quasiquote, "`"),
+                ',' => {
+                    if self.peek() == '@' {
+                        self.read();
+                        return make_token(TokenType::UnquoteSplicing, ",@");
+                    }
+                    return make_token(TokenType::Unquote, ",");
+                }
                 '_' | 'a'..='z' | 'A'..='Z' => return self.alphanum(TokenType::Tiga, r),
                 '"' => return self.string_token(r),
                 _ => return make_token(TokenType::Char, &r.to_string()),
