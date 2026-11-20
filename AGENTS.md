@@ -86,7 +86,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
-- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `defmacro`, `quasiquote`/`unquote`/`unquote-splicing`, `guard`, `unwind-protect`/`unwind_protect`, `raise`
+- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `defmacro`, `quasiquote`/`unquote`/`unquote-splicing`, `guard`, `unwind-protect`/`unwind_protect`, `raise`, `module`
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **Panics for normal control flow**: Parse errors, undefined symbols, stack overflow all panic rather than return errors
@@ -189,6 +189,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Cond compilation**: Unified result register, branch to end after each clause
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
+- **Modules**: top-level `(module name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.
 - **Macros**: `MacroEnv` stores `defmacro` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
 
 ## LIBRARY FUNCTIONS (odomu.mita)

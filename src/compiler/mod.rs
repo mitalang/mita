@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use crate::eval::Context;
 use crate::expr::{tiga_expr, upa, Expr};
@@ -44,6 +44,8 @@ pub struct Compiler {
     macro_depth: Rc<Cell<usize>>,
     top_level_origin: bool,
     current_span: (usize, usize),
+    current_module: Option<String>,
+    module_defs: HashSet<String>,
     next_reg: u8,
     next_cell: u16,
     label_counter: u32,
@@ -82,6 +84,8 @@ impl Compiler {
             macro_depth: Rc::new(Cell::new(0)),
             top_level_origin: is_toplevel,
             current_span: (0, 0),
+            current_module: None,
+            module_defs: HashSet::new(),
             next_reg: X10,
             next_cell: 0,
             label_counter: 0,
@@ -123,6 +127,11 @@ impl Compiler {
                         compiler.next_reg = X18;
                         continue;
                     }
+                    if tok.text == "module" {
+                        compiler.compile_module(kucha.clone(), &mut globals);
+                        compiler.next_reg = X18;
+                        continue;
+                    }
                 }
             }
             let is_last = i == len - 1;
@@ -150,15 +159,112 @@ impl Compiler {
         (compiler.func, globals)
     }
 
+    fn module_global_name(&self, name: &str) -> String {
+        match &self.current_module {
+            Some(module) if !name.contains('/') => format!("{}/{}", module, name),
+            _ => name.to_string(),
+        }
+    }
+
+    fn module_names(body: &Rc<Expr>) -> HashSet<String> {
+        let mut names = HashSet::new();
+        let forms = match type_hint::proper_list(body.as_ref()) {
+            Some(forms) => forms,
+            None => return names,
+        };
+        for form in forms {
+            let Some(head) = form.lawa().get_atom() else {
+                continue;
+            };
+            match head.text.as_str() {
+                "sada" => {
+                    let mut current = form.kucha().lawa();
+                    while !current.is_nil() {
+                        let def = current.lawa();
+                        if let Some(name) = def.lawa().get_atom() {
+                            names.insert(name.text.clone());
+                        }
+                        current = current.kucha();
+                    }
+                }
+                "movo" => {
+                    let mut current = form.kucha();
+                    while !current.is_nil() {
+                        if let Some(name) = current.lawa().get_atom() {
+                            names.insert(name.text.clone());
+                        }
+                        current = current.kucha();
+                        if !current.is_nil() {
+                            current = current.kucha();
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        names
+    }
+
+    fn compile_module(&mut self, body: Rc<Expr>, globals: &mut HashMap<String, Value>) {
+        let name = body
+            .lawa()
+            .get_atom()
+            .expect("module: expected a module name")
+            .text
+            .clone();
+        if name.contains('/') {
+            panic!("module: name cannot contain '/'");
+        }
+        let module_body = body.kucha();
+        let saved_module = self.current_module.replace(name);
+        let saved_defs = std::mem::replace(
+            &mut self.module_defs,
+            Self::module_names(&module_body),
+        );
+        self.compile_module_forms(module_body, globals);
+        self.current_module = saved_module;
+        self.module_defs = saved_defs;
+    }
+
+    fn compile_module_forms(
+        &mut self,
+        body: Rc<Expr>,
+        globals: &mut HashMap<String, Value>,
+    ) {
+        let forms = type_hint::proper_list(body.as_ref())
+            .unwrap_or_else(|| panic!("module: expected a proper body"));
+        for form in forms {
+            if let Some(head) = form.lawa().get_atom() {
+                match head.text.as_str() {
+                    "sada" => {
+                        Self::compile_muhe_into(self, form.kucha(), globals);
+                        self.next_reg = X18;
+                        continue;
+                    }
+                    "defmacro" => {
+                        self.define_macro(form.kucha());
+                        self.next_reg = X18;
+                        continue;
+                    }
+                    "module" => panic!("module: nested modules are not supported"),
+                    _ => {}
+                }
+            }
+            let _ = self.compile_expr(form, false);
+            self.next_reg = X18;
+        }
+    }
+
     fn compile_muhe_into(compiler: &mut Compiler, body: Rc<Expr>, globals: &mut HashMap<String, Value>) {
         let mut current = body.lawa();
         while !current.is_nil() {
             let def = current.lawa();
             let name_tok = def.lawa().get_atom().expect("sada: expected symbol");
             let name = name_tok.text.clone();
+            let global_name = compiler.module_global_name(&name);
             let lambda = def.kucha().lawa();
 
-            let func_compiler = compiler.compile_lambda(&name, lambda, false);
+            let func_compiler = compiler.compile_lambda(&global_name, lambda, false);
             let idx = compiler.func.const_pool.len();
             compiler.func.const_pool.push(Value::Closure(Rc::new(Closure {
                 func: Rc::new(func_compiler),
@@ -168,10 +274,10 @@ impl Compiler {
             let target_reg = X3;
             compiler.emit_make_closure(target_reg, idx as u32);
 
-            let name_idx = compiler.add_const(Value::Symbol(name.clone().into()));
+            let name_idx = compiler.add_const(Value::Symbol(global_name.clone().into()));
             compiler.emit_defglobal(target_reg, name_idx as u32);
 
-            globals.insert(name, Value::Nil);
+            globals.insert(global_name, Value::Nil);
 
             current = current.kucha();
         }
@@ -187,6 +293,8 @@ impl Compiler {
             Compiler::new_with_macros(name, false, self.macros.clone());
         compiler.macro_depth = self.macro_depth.clone();
         compiler.top_level_origin = top_level_origin;
+        compiler.current_module = self.current_module.clone();
+        compiler.module_defs = self.module_defs.clone();
 
         let mut bindings = HashMap::new();
         for (name, &reg) in &self.locals {
@@ -306,7 +414,12 @@ impl Compiler {
                                 let idx = self.add_const(val);
                                 self.emit_li(reg, idx as u32);
                             } else {
-                                let name_idx = self.add_const(Value::Symbol(text.into()));
+                                let global_name = if self.module_defs.contains(&text) {
+                                    self.module_global_name(&text)
+                                } else {
+                                    text
+                                };
+                                let name_idx = self.add_const(Value::Symbol(global_name.into()));
                                 self.emit_getglobal(reg, name_idx as u32);
                             }
                             reg
@@ -334,6 +447,7 @@ impl Compiler {
                         }
                         "defmacro" => panic!("defmacro must be at top level"),
                         "sada" => panic!("sada must be at top level"),
+                        "module" => panic!("module must be at top level"),
                         "ka" => {
                             self.compile_if(kucha.clone(), is_tail)
                         }
@@ -717,7 +831,14 @@ impl Compiler {
                 self.emit_setupval(val, idx as u32);
                 result = val;
             } else {
-                let name_idx = self.add_const(Value::Symbol(var_tok.text.clone().into()));
+                let global_name = if self.module_defs.contains(&var_tok.text)
+                    || self.top_level_origin
+                {
+                    self.module_global_name(&var_tok.text)
+                } else {
+                    var_tok.text.clone()
+                };
+                let name_idx = self.add_const(Value::Symbol(global_name.into()));
                 if self.top_level_origin {
                     self.emit_defglobal(val, name_idx as u32);
                 } else {
@@ -845,6 +966,12 @@ impl Compiler {
             let reg = self.alloc_temp();
             self.emit_getupval(reg, idx as u32);
             reg
+        } else if self.module_defs.contains(name) {
+            let reg = self.alloc_temp();
+            let global_name = self.module_global_name(name);
+            let idx = self.add_const(Value::Symbol(global_name.into()));
+            self.emit_li(reg, idx as u32);
+            reg
         } else if let Some(builtin_idx) = Self::builtin_index(name) {
             let reg = self.alloc_temp();
             let idx = self.add_const(Value::Builtin(builtin_idx));
@@ -921,6 +1048,7 @@ impl Compiler {
                 | "unwind_protect"
                 | "unwind-protect"
                 | "raise"
+                | "module"
         )
     }
 

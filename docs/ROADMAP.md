@@ -35,9 +35,10 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R3. Modules and namespaces (M5)
 
-- [ ] `module` / `import` / `export`
-- [ ] Per-module global tables and qualified names
-- [ ] Load paths, load cache, duplicate-load handling
+- [x] `module` wrapper and qualified `module/name` globals
+- [x] Module-local name resolution and mutual recursion
+- [ ] `import` / `export` / load paths / cache
+- [ ] Module-scoped macros
 - [ ] Split `odomu.mita` into importable modules
 
 ### R4. Numeric tower

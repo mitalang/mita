@@ -165,6 +165,27 @@ a VM feature; the tree interpreter and native backend do not support them yet.
 Sibling closures share the same captured cell, so counters and shared state
 work across the closure chain.
 
+### Modules (VM)
+
+```lisp
+(module math
+  (sada ((add (muhe (a b) (celi a b)))))
+  (movo pi 3))
+
+(math/add 2 3)   ; => 5
+math/pi          ; => 3
+```
+
+- `module` is a top-level namespace wrapper. Definitions inside become
+  `module/name` globals; unqualified names inside the module resolve to that
+  module first.
+- Mutual recursion inside a module works. Other modules call in with
+  `other/name`.
+- Module names cannot contain `/`; nested modules are not supported.
+- No `import`/`export`/load path/cache yet; files are still loaded by the CLI in
+  order. Macros are currently global, not module-scoped.
+- Modules are VM-only; tree and native do not support them.
+
 ### Macros (VM)
 
 `defmacro` defines a compile-time macro. Macro arguments are raw syntax trees,
