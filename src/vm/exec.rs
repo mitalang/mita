@@ -819,6 +819,14 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         (String(a), String(b)) => a == b,
         (Symbol(a), Symbol(b)) => a == b,
         (Cons(a), Cons(b)) => values_equal(&a.0, &b.0) && values_equal(&a.1, &b.1),
+        (Vector(a), Vector(b)) => {
+            if Rc::ptr_eq(a, b) {
+                return true;
+            }
+            let a = a.borrow();
+            let b = b.borrow();
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_equal(x, y))
+        }
         _ => false,
     }
 }

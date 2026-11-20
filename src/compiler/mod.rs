@@ -1036,6 +1036,14 @@ impl Compiler {
             "display" => Some(87),
             "write" => Some(88),
             "format" => Some(89),
+            "vector" => Some(90),
+            "make-vector" => Some(91),
+            "vector?" => Some(92),
+            "vector-length" => Some(93),
+            "vector-ref" => Some(94),
+            "vector-set!" => Some(95),
+            "vector->list" => Some(96),
+            "list->vector" => Some(97),
             _ => None,
         }
     }

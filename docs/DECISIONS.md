@@ -53,6 +53,8 @@ and the roadmap, write it down here, and continue.
 - `format` supports `~a`, `~s`, `~~`, `~%`; no width/precision yet.
 - Vectors are mutable `Rc<RefCell<Vec<Value>>>` with structural equality and
   `#(...)` printing. No vector literal syntax yet.
+- Hash tables are mutable and keyed by atoms only; float keys use bit-pattern
+  equality. Hash-table equality is identity.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

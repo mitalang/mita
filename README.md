@@ -175,6 +175,23 @@ machine-readable printer (quoted and escaped strings, `#\a` chars). `format`
 supports `~a`, `~s`, `~~`, and `~%`; width/precision directives are not
 implemented yet.
 
+### Vectors (VM)
+
+```lisp
+(vector 1 2 3)                 ; => #(1 2 3)
+(vector-ref (vector 1 2 3) 1)  ; => 2
+(movo v (vector 1 2)) (vector-set! v 0 9) v   ; => #(9 2)
+(vector->list (vector 1 2))    ; => (1 2)
+(list->vector '(1 2))          ; => #(1 2)
+```
+
+- `vector`, `make-vector`, `vector?`, `vector-length`, `vector-ref`,
+  `vector-set!`, `vector->list`, `list->vector`.
+- Vectors are mutable and compare structurally with `shato`.
+- Out-of-range indices, negative lengths, improper lists, and non-vector
+  arguments raise clean runtime errors.
+- Vectors are VM-only; the native backend has no vector support yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

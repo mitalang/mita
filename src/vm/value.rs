@@ -12,6 +12,7 @@ pub enum Value {
     String(Rc<str>),
     Symbol(Rc<str>),
     Cons(Rc<(Value, Value)>),
+    Vector(Rc<RefCell<Vec<Value>>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -100,6 +101,7 @@ impl Value {
             Value::String(_) => "string",
             Value::Symbol(_) => "symbol",
             Value::Cons(_) => "cons",
+            Value::Vector(_) => "vector",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -119,6 +121,16 @@ impl fmt::Debug for Value {
             Value::Cons(pair) => {
                 write!(f, "(")?;
                 fmt_cons(&pair.0, &pair.1, f)?;
+                write!(f, ")")
+            }
+            Value::Vector(items) => {
+                write!(f, "#(")?;
+                for (i, item) in items.borrow().iter().enumerate() {
+                    if i > 0 {
+                        write!(f, " ")?;
+                    }
+                    write!(f, "{:?}", item)?;
+                }
                 write!(f, ")")
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),

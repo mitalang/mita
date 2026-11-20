@@ -98,31 +98,43 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green, commit with R5.4
 - [x] R5 core complete; ports deferred
 
-## Next: R6.1 — vectors
+## R6.1 — vectors (complete)
 
-Add a mutable vector value and the core vector API. No vector literal syntax in
-this slice.
+- [x] `Value::Vector(Rc<RefCell<Vec<Value>>>)` and `#(...)` printing
+- [x] `vector`, `make-vector`, `vector?`, `vector-length`
+- [x] `vector-ref` / `vector-set!` with clean index errors
+- [x] `vector->list` / `list->vector` with proper-list checks
+- [x] structural equality for vectors
+- [x] permanent tests in `tests/vector_test.rs`
+- [x] full `cargo test` green, commit with R6.1
 
-- `Value::Vector(Rc<RefCell<Vec<Value>>>)`.
-- `(vector a b ...)` builds a vector from its arguments.
-- `(vector? x)` → `da`/`nye`.
-- `(vector-length v)` → number.
-- `(vector-ref v i)` → element; out-of-range is a clean `index` error.
-- `(vector-set! v i x)` mutates and returns `x`; out-of-range is a clean error.
-- `(vector->list v)` / `(list->vector list)`; improper lists are clean errors.
-- Printing uses `#(...)`; nested values use the normal printer.
-- Structural equality for `shato` (element-wise), like lists.
-- Vectors are VM-only; native has no vector support in this slice.
+## Next: R6.2 — hash tables
+
+Add a mutable hash table value keyed by atoms.
+
+- `Value::HashTable(Rc<RefCell<HashMap<HashKey, Value>>>)`.
+- `HashKey` covers `nil`, bool, number, char, string, symbol, and float
+  (float keys compare by bit pattern; document `-0.0` vs `0.0`).
+- `(make-hash-table)` → empty table.
+- `(hash? x)` → `da`/`nye`.
+- `(hash-set! table key value)` mutates and returns `value`.
+- `(hash-ref table key [default])` → value or default; a missing key with no
+  default is a clean `key` error.
+- `(hash-has-key? table key)` → `da`/`nye`.
+- `(hash-delete! table key)` → `nil`.
+- `(hash-count table)` → number.
+- `(hash-keys table)` / `(hash-values table)` → lists (order unspecified).
+- Printing uses `#<hash-table N>`. Equality is identity only.
+- Non-atom keys (cons/vector/closure/etc.) are clean type errors.
+- VM-only; native has no hash tables in this slice.
 
 Acceptance:
-- [ ] `(vector 1 2 3)` prints `#(1 2 3)`
-- [ ] `(vector)` prints `#()`
-- [ ] `(vector-length (vector 1 2 3))` → `3`
-- [ ] `(vector-ref (vector 1 2 3) 1)` → `2`
-- [ ] `(vector-set! v 1 9)` mutates `v` and returns `9`
-- [ ] out-of-range `vector-ref`/`vector-set!` are clean `index` errors
-- [ ] `(vector->list (vector 1 2))` → `(1 2)`
-- [ ] `(list->vector '(1 2))` prints `#(1 2)`
-- [ ] `(shato (vector 1 2) (vector 1 2))` → `da`
-- [ ] permanent tests in `tests/vector_test.rs`
-- [ ] full `cargo test` green, commit with R6.1
+- [ ] `(hash-count (make-hash-table))` → `0`
+- [ ] set/ref round-trip; overwriting a key replaces the value
+- [ ] `hash-has-key?` and `hash-delete!` behave correctly
+- [ ] `(hash-ref t 'missing)` is a clean `key` error; with a default returns it
+- [ ] string, symbol, number, char, bool, nil, and float keys work
+- [ ] `(hash-keys t)` / `(hash-values t)` return the expected members
+- [ ] cons/vector keys and non-table arguments are clean type errors
+- [ ] permanent tests in `tests/hash_test.rs`
+- [ ] full `cargo test` green, commit with R6.2

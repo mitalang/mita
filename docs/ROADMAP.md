@@ -64,10 +64,13 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R6. Containers and reflection
 
-- [ ] Vectors, hash tables, bytevectors, structs/records
-- [ ] Mutable pairs (`set-car!` / `set-cdr!`) or a clear immutable policy
-- [ ] `apply` / `funcall` / `eval` / `read`
-- [ ] Sequence and hash-table libraries
+- [x] R6.1: vectors (`vector`, `make-vector`, ref/set, list conversions)
+- [ ] R6.2: hash tables
+- [ ] R6.3: bytevectors
+- [ ] R6.4: structs/records
+- [ ] R6.5: mutable pairs or a clear immutable policy
+- [ ] R6.6: `apply` / `funcall` / `eval` / `read`
+- [ ] R6.7: sequence and hash-table libraries
 
 ### R7. Control flow and standard library
 

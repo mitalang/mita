@@ -1,6 +1,7 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
 use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, NumericPair, Value};
+use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::rc::Rc;
 
@@ -95,6 +96,14 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("display", builtin_display);
     vm.register_builtin("write", builtin_write);
     vm.register_builtin("format", builtin_format);
+    vm.register_builtin("vector", builtin_vector);
+    vm.register_builtin("make-vector", builtin_make_vector);
+    vm.register_builtin("vector?", builtin_vector_p);
+    vm.register_builtin("vector-length", builtin_vector_length);
+    vm.register_builtin("vector-ref", builtin_vector_ref);
+    vm.register_builtin("vector-set!", builtin_vector_set);
+    vm.register_builtin("vector->list", builtin_vector_to_list);
+    vm.register_builtin("list->vector", builtin_list_to_vector);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -467,6 +476,14 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         (String(a), String(b)) => a == b,
         (Symbol(a), Symbol(b)) => a == b,
         (Cons(a), Cons(b)) => values_eq(&a.0, &b.0) && values_eq(&a.1, &b.1),
+        (Vector(a), Vector(b)) => {
+            if Rc::ptr_eq(a, b) {
+                return true;
+            }
+            let a = a.borrow();
+            let b = b.borrow();
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_eq(x, y))
+        }
         _ => false,
     }
 }
@@ -1559,4 +1576,126 @@ fn builtin_format(_vm: &mut VM, args: &[Value]) -> Value {
         }
     }
     Value::String(out.into())
+}
+
+fn expect_vector<'a>(name: &str, value: &'a Value) -> &'a Rc<RefCell<Vec<Value>>> {
+    match value {
+        Value::Vector(items) => items,
+        other => runtime_error(
+            "type",
+            format!("{}: expected vector, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn builtin_vector(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Vector(Rc::new(RefCell::new(args.to_vec())))
+}
+
+fn builtin_make_vector(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() || args.len() > 2 {
+        arity_error("make-vector", "1 or 2 arguments", args.len());
+    }
+    let len = expect_index("make-vector", &args[0]);
+    if len < 0 {
+        runtime_error("index", "make-vector: negative length");
+    }
+    let fill = args.get(1).cloned().unwrap_or(Value::Nil);
+    Value::Vector(Rc::new(RefCell::new(vec![fill; len as usize])))
+}
+
+fn builtin_vector_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("vector?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Vector(_)))
+}
+
+fn builtin_vector_length(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("vector-length", "exactly 1 argument", args.len());
+    }
+    let items = expect_vector("vector-length", &args[0]);
+    Value::Number(items.borrow().len() as i64)
+}
+
+fn builtin_vector_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("vector-ref", "exactly 2 arguments", args.len());
+    }
+    let items = expect_vector("vector-ref", &args[0]);
+    let index = expect_index("vector-ref", &args[1]);
+    let items = items.borrow();
+    if index < 0 || index as usize >= items.len() {
+        runtime_error(
+            "index",
+            format!(
+                "vector-ref: index {} out of range for length {}",
+                index,
+                items.len()
+            ),
+        );
+    }
+    items[index as usize].clone()
+}
+
+fn builtin_vector_set(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        arity_error("vector-set!", "exactly 3 arguments", args.len());
+    }
+    let items = expect_vector("vector-set!", &args[0]);
+    let index = expect_index("vector-set!", &args[1]);
+    let value = args[2].clone();
+    {
+        let mut items = items.borrow_mut();
+        if index < 0 || index as usize >= items.len() {
+            runtime_error(
+                "index",
+                format!(
+                    "vector-set!: index {} out of range for length {}",
+                    index,
+                    items.len()
+                ),
+            );
+        }
+        items[index as usize] = value.clone();
+    }
+    value
+}
+
+fn builtin_vector_to_list(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("vector->list", "exactly 1 argument", args.len());
+    }
+    let items = expect_vector("vector->list", &args[0]);
+    let items = items.borrow();
+    let mut list = Value::Nil;
+    for item in items.iter().rev() {
+        list = Value::Cons(Rc::new((item.clone(), list)));
+    }
+    list
+}
+
+fn builtin_list_to_vector(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("list->vector", "exactly 1 argument", args.len());
+    }
+    let mut current = args[0].clone();
+    let mut items = Vec::new();
+    while !current.is_nil() {
+        match current {
+            Value::Cons(pair) => {
+                items.push(pair.0.clone());
+                current = pair.1.clone();
+            }
+            other => runtime_error(
+                "type",
+                format!(
+                    "list->vector: expected a proper list, got {} tail",
+                    other.type_name()
+                ),
+            ),
+        }
+    }
+    Value::Vector(Rc::new(RefCell::new(items)))
 }
