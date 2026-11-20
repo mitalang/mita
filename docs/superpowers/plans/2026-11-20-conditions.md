@@ -351,8 +351,8 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
 
 ## Execution record (2026-11-20)
 
-- Completed all tasks; `cargo test` 251 passed / 0 failed.
-- `tests/condition_test.rs` has 36 permanent tests, including CLI subprocess
+- Completed all tasks; `cargo test` 259 passed / 0 failed.
+- `tests/condition_test.rs` has 38 permanent tests, including CLI subprocess
   recovery checks.
 - `unwind-protect` and `unwind_protect` are both accepted; the hyphenated form
   became available after reader hardening.
@@ -371,3 +371,4 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
 - R1a/R1b: tokens carry `line`/`col`, parser errors include positions, VM stack
   traces include function names and call-site `line:col`.
 
+- R1d: core runtime errors are `RuntimeError` values delivered as `(error kind "message")`; guard rethrows internal Rust panics.

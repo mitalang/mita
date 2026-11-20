@@ -50,6 +50,8 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
         Err(payload) => {
             if let Some(err) = payload.downcast_ref::<mita::Error>() {
                 Err(err.0.clone())
+            } else if let Some(err) = payload.downcast_ref::<mita::vm::error::RuntimeError>() {
+                Err(err.to_string())
             } else if let Some(err) = payload.downcast_ref::<&str>() {
                 Err((*err).to_string())
             } else if let Some(err) = payload.downcast_ref::<String>() {

@@ -202,9 +202,14 @@ returns the syntax tree to compile.
 - `unwind-protect` runs `cleanup` whether `body` succeeds or fails. Cleanup's
   value is ignored; a cleanup error overrides the body error.
 - `unwind_protect` (underscore) is accepted as an alias.
-- Builtin/runtime errors are delivered to `guard` as strings; explicit `raise`
-  values keep their original type. Globals, files, and sockets are not rolled
-  back.
+- Core VM/builtin errors are delivered to `guard` as tagged lists:
+  `(error <kind> "<message>")`, e.g. `(error division-by-zero "div 0")`.
+  Inspect them with `lawa`/`kucha`. Explicit `raise` values keep their original
+  type.
+- `guard` only catches language-level errors (`RuntimeError`, `mita::Error`,
+  and explicit `raise`); internal Rust panics are rethrown. Some legacy
+  syscall/FFI error paths still panic with plain strings and are not catchable.
+- Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
   one-argument closure. M2 capture rules apply (`movo` on a captured local is
   rejected).

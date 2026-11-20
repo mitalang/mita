@@ -7,4 +7,4 @@ pub mod error;
 
 pub use value::{Value, Closure, FuncObject, UpvalueDesc};
 pub use exec::VM;
-pub use error::MitaRaise;
+pub use error::{MitaRaise, RuntimeError};

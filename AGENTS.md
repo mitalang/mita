@@ -179,7 +179,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
 - **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Capture is by value; `movo` on a captured variable is a compile error. Tree and native do not support capturing closures yet.
-- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; `guard`/`unwind-protect` (and the `unwind_protect` alias) swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
+- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; core VM/builtin errors panic with `RuntimeError { kind, message }`. `guard` catches only `RuntimeError`/`mita::Error`/`MitaRaise` and builds an `(error kind "message")` list for the handler; internal Rust panics are rethrown. `guard`/`unwind-protect` (and the `unwind_protect` alias) swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
 - **Source spans / stack traces**: `FuncObject.spans` is parallel to bytecode; `CallFrame.pc` tracks the current instruction. `run_top` catches an uncaught error, appends `stack_trace()` (function names + `line:col`), and re-panics. Token positions come from the lexer (`line`/`col` on `Token`).
 
 ## COMPILER

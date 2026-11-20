@@ -194,7 +194,7 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
 
 ## 实施记录（2026-11-20）
 
-已完成。`cargo test` 251 passed / 0 failed；`tests/condition_test.rs` 有 36 个永久测试。
+已完成。`cargo test` 259 passed / 0 failed；`tests/condition_test.rs` 有 38 个永久测试。
 
 - 新增 `src/vm/error.rs`（线程本地 raise 槽 + `MitaRaise`）。
 - 新增 `OP_RAISE` / `OP_GUARD` / `OP_UNWIND_PROTECT`。
@@ -209,6 +209,7 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
 - 表面形式初始用 `unwind_protect`（下划线）；reader hardening 后同时支持 `unwind-protect`（连字符）。
 - 自定义 panic hook 只在 `catch_suppressed` 保护区内抑制 panic；保护区外的内部 panic 仍会打印并退出。
 - guard/unwind thunk 携带独立的 `top_level_origin`：顶层来源的 thunk 中 `movo` 可定义新全局，函数内的 thunk 仍只能更新已有全局。
+- 核心 VM/builtin 错误改为 `RuntimeError { kind, message }`，`guard` 交付 `(error kind "message")` 列表；内部 Rust panic 不再被 `guard` 吞掉。
 - `reset_after_error` 同时清理 raise 槽。
 - `-doprompt 0` 修正为真正的布尔解析；CLI 测试不再输出 prompt。
 

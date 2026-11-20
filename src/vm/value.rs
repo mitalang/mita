@@ -55,7 +55,10 @@ impl Value {
         match self {
             Value::Number(n) => *n,
             Value::Nil => 0,
-            _ => panic!("expect number, got {:?}", self),
+            _ => crate::vm::error::runtime_error(
+                "type",
+                format!("expect number, got {:?}", self),
+            ),
         }
     }
 

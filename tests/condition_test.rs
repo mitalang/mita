@@ -57,6 +57,8 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
                 Err(mita::vm::error::take_raise_value()
                     .map(|value| format!("{}", value))
                     .unwrap_or_else(|| "uncaught raise".to_string()))
+            } else if let Some(err) = payload.downcast_ref::<mita::vm::error::RuntimeError>() {
+                Err(err.to_string())
             } else if let Some(err) = payload.downcast_ref::<&str>() {
                 Err((*err).to_string())
             } else if let Some(err) = payload.downcast_ref::<String>() {
@@ -364,7 +366,7 @@ fn guard_catches_builtin_error_and_vm_continues() {
 fn cleanup_builtin_error_overrides_successful_body() {
     assert_eq!(
         eval_vm("(guard (muhe (e) e) (unwind_protect 42 (gusha unu 0)))"),
-        "\"div 0\""
+        "(error division-by-zero \"div 0\")"
     );
 }
 
@@ -426,4 +428,26 @@ fn cleanup_raise_overrides_successful_body() {
         eval_vm("(guard (muhe (e) e) (unwind_protect 42 (raise 9)))"),
         "9"
     );
+}
+
+#[test]
+fn guard_receives_a_structured_runtime_error() {
+    assert_eq!(
+        eval_vm("(guard (muhe (e) (lawa e)) (gusha unu 0))"),
+        "error"
+    );
+    assert_eq!(
+        eval_vm("(guard (muhe (e) (lawa (kucha e))) (gusha unu 0))"),
+        "division-by-zero"
+    );
+    assert_eq!(
+        eval_vm("(guard (muhe (e) (lawa (kucha (kucha e)))) (gusha unu 0))"),
+        "\"div 0\""
+    );
+}
+
+#[test]
+fn guard_does_not_swallow_internal_rust_panics() {
+    let err = eval_vm_result("(guard (muhe (e) 99) (celi))").expect_err("expected internal panic");
+    assert!(err.contains("index out of bounds"), "unexpected: {err}");
 }

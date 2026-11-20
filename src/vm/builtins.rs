@@ -1,3 +1,4 @@
+use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
 use crate::vm::value::Value;
 use std::ffi::{CStr, CString};
@@ -326,7 +327,7 @@ fn builtin_mul(_vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
     let b = args[1].as_number();
     if b == 0 {
-        panic!("div 0");
+        runtime_error("division-by-zero", "div 0");
     }
     Value::Number(args[0].as_number() / b)
 }
@@ -1061,7 +1062,7 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
     let a = args[0].as_number();
     let b = args[1].as_number();
     if b == 0 {
-        panic!("mod: division by zero");
+        runtime_error("division-by-zero", "mod: division by zero");
     }
     Value::Number(a % b)
 }

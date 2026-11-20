@@ -1,11 +1,11 @@
-use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use crate::elementary::Error;
 use crate::vm::error::{
-    clear_raise_value, raise_value, set_raise_value, take_raise_value, MitaRaise,
+    clear_raise_value, raise_value, runtime_error, set_raise_value, take_raise_value,
+    MitaRaise, RuntimeError,
 };
 use crate::vm::value::{Value, Closure, UpvalueDesc};
 use crate::vm::isa::*;
@@ -99,12 +99,13 @@ impl VM {
                     std::panic::resume_unwind(payload);
                 }
                 let trace = self.stack_trace();
-                if let Some(error) = payload.downcast_ref::<Error>() {
+                if let Some(error) = payload.downcast_ref::<RuntimeError>() {
+                    std::panic::panic_any(Error(format!(
+                        "{}: {}\n{}",
+                        error.kind, error.message, trace
+                    )));
+                } else if let Some(error) = payload.downcast_ref::<Error>() {
                     std::panic::panic_any(Error(format!("{}\n{}", error.0, trace)));
-                } else if let Some(message) = payload.downcast_ref::<&str>() {
-                    std::panic::panic_any(Error(format!("{}\n{}", message, trace)));
-                } else if let Some(message) = payload.downcast_ref::<String>() {
-                    std::panic::panic_any(Error(format!("{}\n{}", message, trace)));
                 } else {
                     std::panic::resume_unwind(payload);
                 }
@@ -182,7 +183,7 @@ impl VM {
                     let a = self.reg(decode_rs1(inst)).as_number();
                     let b = self.reg(decode_rs2(inst)).as_number();
                     if b == 0 {
-                        panic!("div 0");
+                        runtime_error("division-by-zero", "div 0");
                     }
                     self.set_reg(decode_rd(inst), Value::Number(a / b));
                 }
@@ -190,7 +191,7 @@ impl VM {
                     let a = self.reg(decode_rs1(inst)).as_number();
                     let b = self.reg(decode_rs2(inst)).as_number();
                     if b == 0 {
-                        panic!("div 0");
+                        runtime_error("division-by-zero", "div 0");
                     }
                     self.set_reg(decode_rd(inst), Value::Number(a % b));
                 }
@@ -239,7 +240,7 @@ impl VM {
                     let car = match val {
                         Value::Cons(pair) => pair.0.clone(),
                         Value::Nil => Value::Nil,
-                        _ => panic!("car: expected cons, got {:?}", val),
+                        _ => runtime_error("type", format!("car: expected cons, got {:?}", val)),
                     };
                     self.set_reg(decode_rd(inst), car);
                 }
@@ -248,7 +249,7 @@ impl VM {
                     let cdr = match val {
                         Value::Cons(pair) => pair.1.clone(),
                         Value::Nil => Value::Nil,
-                        _ => panic!("cdr: expected cons, got {:?}", val),
+                        _ => runtime_error("type", format!("cdr: expected cons, got {:?}", val)),
                     };
                     self.set_reg(decode_rd(inst), cdr);
                 }
@@ -339,17 +340,17 @@ impl VM {
                                         let result = (self.builtins[idx as usize])(self, &args);
                                         self.set_reg(rd, result);
                                     }
-                                    _ => panic!("call: global is not a function: {:?}", global),
+                                    _ => runtime_error("type", format!("call: global is not a function: {:?}", global)),
                                 }
                             } else if let Some(result) =
                                 crate::vm::builtins::lakucha_access(&name, &self.regs[X10 as usize])
                             {
                                 self.set_reg(rd, result);
                             } else {
-                                panic!("call: undefined function: {}", name);
+                                runtime_error("undefined-function", format!("undefined function: {}", name));
                             }
                         }
-                        _ => panic!("call: expected function, got {:?}", func_val),
+                        _ => runtime_error("type", format!("call: expected function, got {:?}", func_val)),
                     }
                 }
                 OP_TAIL => {
@@ -444,7 +445,7 @@ impl VM {
                                         self.frames.pop();
                                         pc = return_pc;
                                     }
-                                    _ => panic!("tail call: global is not a function: {:?}", global),
+                                    _ => runtime_error("type", format!("tail call: global is not a function: {:?}", global)),
                                 }
                             } else if let Some(result) =
                                 crate::vm::builtins::lakucha_access(&name, &self.regs[X10 as usize])
@@ -463,10 +464,10 @@ impl VM {
                                 self.frames.pop();
                                 pc = return_pc;
                             } else {
-                                panic!("tail call: undefined function: {}", name);
+                                runtime_error("undefined-function", format!("undefined function: {}", name));
                             }
                         }
-                        _ => panic!("tail call: expected function, got {:?}", func_val),
+                        _ => runtime_error("type", format!("tail call: expected function, got {:?}", func_val)),
                     }
                 }
                 OP_RET => {
@@ -500,7 +501,7 @@ impl VM {
                         _ => panic!("setglobal: expected symbol"),
                     };
                     if !self.globals.contains_key(&name) {
-                        panic!("undefined variable: {}", name);
+                        runtime_error("undefined-variable", format!("undefined variable: {}", name));
                     }
                     let val = self.reg(decode_rd(inst)).clone();
                     self.globals.insert(name, val);
@@ -515,7 +516,7 @@ impl VM {
                         .globals
                         .get(&name)
                         .cloned()
-                        .unwrap_or_else(|| panic!("undefined variable: {}", name));
+                        .unwrap_or_else(|| runtime_error("undefined-variable", format!("undefined variable: {}", name)));
                     self.set_reg(decode_rd(inst), val);
                 }
                 OP_DEFGLOBAL => {
@@ -580,7 +581,7 @@ impl VM {
     fn expect_closure(value: Value, what: &str) -> Rc<Closure> {
         match value {
             Value::Closure(closure) => closure,
-            other => panic!("{} must be a closure, got {:?}", what, other),
+            other => runtime_error("type", format!("{} must be a closure, got {:?}", what, other)),
         }
     }
 
@@ -588,7 +589,7 @@ impl VM {
         let body = Self::expect_closure(body, "guard body");
         let handler = Self::expect_closure(handler, "guard handler");
         if handler.func.variadic || handler.func.num_params != 1 {
-            panic!("guard handler must take exactly one argument");
+            runtime_error("arity", "guard handler must take exactly one argument");
         }
 
         clear_raise_value();
@@ -604,7 +605,15 @@ impl VM {
         match body_result {
             Ok(value) => value,
             Err(payload) => {
-                let error = take_raise_value().unwrap_or_else(|| payload_to_value(payload));
+                let error = if payload.is::<MitaRaise>() {
+                    take_raise_value().unwrap_or_else(|| error_value("raise", "uncaught raise"))
+                } else if let Some(error) = payload.downcast_ref::<RuntimeError>() {
+                    error_value(error.kind, &error.message)
+                } else if let Some(error) = payload.downcast_ref::<Error>() {
+                    error_value("error", &error.0)
+                } else {
+                    std::panic::resume_unwind(payload);
+                };
                 let caller_frames = std::mem::take(&mut self.frames);
                 let saved_regs = self.regs.clone();
                 let saved_stack = self.stack.clone();
@@ -714,23 +723,26 @@ impl VM {
 
     }
 
-fn payload_to_value(payload: Box<dyn Any + Send>) -> Value {
-    if let Some(error) = payload.downcast_ref::<Error>() {
-        Value::String(error.0.clone().into())
-    } else if let Some(message) = payload.downcast_ref::<&str>() {
-        Value::String((*message).into())
-    } else if let Some(message) = payload.downcast_ref::<String>() {
-        Value::String(message.clone().into())
-    } else {
-        Value::String("panic".into())
-    }
+fn error_value(kind: &str, message: &str) -> Value {
+    let payload = Value::Cons(Rc::new((
+        Value::String(message.into()),
+        Value::Nil,
+    )));
+    let fields = Value::Cons(Rc::new((
+        Value::Symbol(kind.into()),
+        payload,
+    )));
+    Value::Cons(Rc::new((Value::Symbol("error".into()), fields)))
 }
 
 fn check_arity(closure: &Closure, argc: usize) {
     if !closure.func.variadic && argc != closure.func.num_params as usize {
-        panic!(
-            "arity mismatch: {} expected {} args, got {}",
-            closure.func.name, closure.func.num_params, argc
+        runtime_error(
+            "arity",
+            format!(
+                "arity mismatch: {} expected {} args, got {}",
+                closure.func.name, closure.func.num_params, argc
+            ),
         );
     }
 }

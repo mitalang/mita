@@ -158,6 +158,10 @@ fn report_error(payload: Box<dyn std::any::Any + Send>, vm: &mut mita::vm::VM) -
         eprintln!("{}", err.0);
         vm.reset_after_error();
         true
+    } else if let Some(err) = payload.downcast_ref::<mita::vm::RuntimeError>() {
+        eprintln!("{}: {}", err.kind, err.message);
+        vm.reset_after_error();
+        true
     } else if payload.downcast_ref::<mita::vm::MitaRaise>().is_some() {
         match mita::vm::error::take_raise_value() {
             Some(value) => eprintln!("uncaught raise: {}", value),

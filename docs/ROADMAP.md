@@ -21,8 +21,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] Token line/column spans; parser errors with `line:col`
 - [x] VM frame stack with MITA function names and `line:col` call sites
-- [ ] Structured error values instead of string payloads for builtins
-- [ ] Narrow `guard` so internal Rust panics are not silently swallowed
+- [x] Structured error values for core VM/builtin errors (`(error kind "message")`)
+- [x] Narrow `guard` so internal Rust panics are rethrown
+- [ ] Convert remaining syscall/FFI legacy panics to `RuntimeError`
 - [ ] Optional `error`/`condition` value type and `handler-case`-style API
 
 ### R2. Mutable capture and cells (M2.5)
