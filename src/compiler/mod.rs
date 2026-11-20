@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use crate::eval::Context;
+use crate::parser::Parser;
 use crate::expr::{tiga_expr, upa, Expr};
 use crate::token::{make_tiga, TokenType};
 use crate::type_hint;
@@ -46,6 +47,7 @@ pub struct Compiler {
     current_span: (usize, usize),
     current_module: Option<String>,
     module_defs: HashSet<String>,
+    import_cache: HashSet<String>,
     next_reg: u8,
     next_cell: u16,
     label_counter: u32,
@@ -86,6 +88,7 @@ impl Compiler {
             current_span: (0, 0),
             current_module: None,
             module_defs: HashSet::new(),
+            import_cache: HashSet::new(),
             next_reg: X10,
             next_cell: 0,
             label_counter: 0,
@@ -129,6 +132,15 @@ impl Compiler {
                     }
                     if tok.text == "module" {
                         compiler.compile_module(kucha.clone(), &mut globals);
+                        compiler.next_reg = X18;
+                        continue;
+                    }
+                    if tok.text == "import" {
+                        compiler.import_file(kucha.clone(), &mut globals);
+                        compiler.next_reg = X18;
+                        continue;
+                    }
+                    if tok.text == "export" {
                         compiler.next_reg = X18;
                         continue;
                     }
@@ -205,6 +217,41 @@ impl Compiler {
         names
     }
 
+    fn import_file(&mut self, args: Rc<Expr>, globals: &mut HashMap<String, Value>) {
+        let path = args
+            .lawa()
+            .get_atom()
+            .filter(|tok| tok.typ == crate::token::TokenType::String)
+            .unwrap_or_else(|| panic!("import: expected a string path"))
+            .text
+            .clone();
+        if !self.import_cache.insert(path.clone()) {
+            return;
+        }
+        let source = std::fs::read_to_string(&path)
+            .unwrap_or_else(|err| panic!("import: failed to read {}: {}", path, err));
+        let exprs = Self::parse_source(&source);
+        let mut body = Rc::new(Expr::Nil);
+        for expr in exprs.into_iter().rev() {
+            body = upa(expr, body);
+        }
+        self.compile_module_forms(body, globals, true);
+    }
+
+    fn parse_source(source: &str) -> Vec<Rc<Expr>> {
+        let mut parser = Parser::new(source);
+        let mut exprs = Vec::new();
+        loop {
+            match parser.skip_space() {
+                '\n' => continue,
+                '\0' => break,
+                _ => {}
+            }
+            exprs.push(parser.list());
+        }
+        exprs
+    }
+
     fn compile_module(&mut self, body: Rc<Expr>, globals: &mut HashMap<String, Value>) {
         let name = body
             .lawa()
@@ -221,7 +268,7 @@ impl Compiler {
             &mut self.module_defs,
             Self::module_names(&module_body),
         );
-        self.compile_module_forms(module_body, globals);
+        self.compile_module_forms(module_body, globals, false);
         self.current_module = saved_module;
         self.module_defs = saved_defs;
     }
@@ -230,6 +277,7 @@ impl Compiler {
         &mut self,
         body: Rc<Expr>,
         globals: &mut HashMap<String, Value>,
+        allow_module: bool,
     ) {
         let forms = type_hint::proper_list(body.as_ref())
             .unwrap_or_else(|| panic!("module: expected a proper body"));
@@ -246,7 +294,23 @@ impl Compiler {
                         self.next_reg = X18;
                         continue;
                     }
-                    "module" => panic!("module: nested modules are not supported"),
+                    "module" => {
+                        if allow_module {
+                            self.compile_module(form.kucha(), globals);
+                            self.next_reg = X18;
+                            continue;
+                        }
+                        panic!("module: nested modules are not supported");
+                    }
+                    "import" => {
+                        self.import_file(form.kucha(), globals);
+                        self.next_reg = X18;
+                        continue;
+                    }
+                    "export" => {
+                        self.next_reg = X18;
+                        continue;
+                    }
                     _ => {}
                 }
             }
@@ -261,6 +325,7 @@ impl Compiler {
             let def = current.lawa();
             let name_tok = def.lawa().get_atom().expect("sada: expected symbol");
             let name = name_tok.text.clone();
+            compiler.module_defs.insert(name.clone());
             let global_name = compiler.module_global_name(&name);
             let lambda = def.kucha().lawa();
 
@@ -448,6 +513,8 @@ impl Compiler {
                         "defmacro" => panic!("defmacro must be at top level"),
                         "sada" => panic!("sada must be at top level"),
                         "module" => panic!("module must be at top level"),
+                        "import" => panic!("import must be at top level"),
+                        "export" => panic!("export must be at top level"),
                         "ka" => {
                             self.compile_if(kucha.clone(), is_tail)
                         }
@@ -831,6 +898,9 @@ impl Compiler {
                 self.emit_setupval(val, idx as u32);
                 result = val;
             } else {
+                if self.top_level_origin && self.current_module.is_some() {
+                    self.module_defs.insert(var_tok.text.clone());
+                }
                 let global_name = if self.module_defs.contains(&var_tok.text)
                     || self.top_level_origin
                 {
@@ -1049,6 +1119,8 @@ impl Compiler {
                 | "unwind-protect"
                 | "raise"
                 | "module"
+                | "import"
+                | "export"
         )
     }
 

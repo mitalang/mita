@@ -1,5 +1,6 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use mita::compiler::Compiler;
 use mita::vm::builtins::register_all;
@@ -119,4 +120,57 @@ fn nested_modules_are_rejected() {
     let err = eval_vm_result("(module outer (module inner (sada ((f (muhe () 1))))))")
         .expect_err("expected nested module error");
     assert!(err.contains("nested modules"), "unexpected: {err}");
+}
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn temp_file(name: &str, content: &str) -> String {
+    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "mita-module-{}-{}-{}",
+        std::process::id(),
+        n,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, content).unwrap();
+    path.display().to_string()
+}
+
+#[test]
+fn import_loads_a_module_file() {
+    let path = temp_file(
+        "helper.mita",
+        "(module helper (export double) (sada ((double (muhe (x) (celi x x))))))",
+    );
+    let source = format!("(import \"{}\")\n(helper/double 4)", path);
+    assert_eq!(eval_vm(&source), "8");
+}
+
+#[test]
+fn import_is_cached() {
+    let path = temp_file("count.mita", "(movo count (celi count 1))");
+    let source = format!(
+        "(movo count 0)\n(import \"{}\")\n(import \"{}\")\ncount",
+        path, path
+    );
+    assert_eq!(eval_vm(&source), "1");
+}
+
+#[test]
+fn import_inside_a_module_uses_the_module_context() {
+    let path = temp_file("lib.mita", "(sada ((f (muhe () 42))))");
+    let source = format!("(module m (import \"{}\"))\n(m/f)", path);
+    assert_eq!(eval_vm(&source), "42");
+}
+
+#[test]
+fn missing_import_is_a_clean_error() {
+    let err = eval_vm_result("(import \"/definitely/missing/mita-file.mita\")")
+        .expect_err("expected import error");
+    assert!(err.contains("import"), "unexpected: {err}");
 }
