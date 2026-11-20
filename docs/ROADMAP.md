@@ -113,8 +113,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 ### R10. Tooling
 
 - [ ] Multi-line REPL, history, completion, paren matching
-- [ ] `-e`, `--version`, `--help`, script mode that does not enter REPL
-- [ ] Debugger / profiler / tracer
+- [x] `-e`, `--version`, `--help`; `-e` mode exits without the REPL
+- [ ] R10.2: call tracer (`--trace`)
+- [ ] Debugger / profiler / LSP
 - [ ] LSP and formatter
 - [ ] In-language test framework
 - [ ] Docstrings / metadata

@@ -81,6 +81,8 @@ and the roadmap, write it down here, and continue.
   spilling is deferred.
 - CLI `-e` evaluates and prints in argument order; `--help`/`--version` exit 0.
   Script mode keeps the existing behavior.
+- `--trace` writes call/return lines to stderr only and never changes stdout or
+  program behavior. Builtins are not traced.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

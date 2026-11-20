@@ -217,26 +217,35 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green, commit with R8.1
 - [x] R8 spilling/GC/native memory deferred
 
-## Next: R10.1 — CLI flags
+## R10.1 — CLI flags (complete)
 
-Add non-interactive CLI conveniences.
+- [x] `--help`/`-h` usage summary, exit 0
+- [x] `--version`/`-V` prints `mita <version>`
+- [x] repeatable `-e <expr>` interleaved with files
+- [x] `-e` mode exits without entering the REPL
+- [x] clean parse/runtime failures exit non-zero
+- [x] permanent tests in `tests/cli_test.rs`
+- [x] full `cargo test` green, commit with R10.1
 
-- `--help` / `-h`: usage summary, exit 0.
-- `--version` / `-V`: print `mita <version>`, exit 0.
-- `-e <expr>` (repeatable): evaluate an expression, print its value, then exit;
-  combine with file arguments in order.
-- Existing behavior (`mita file.mita`, `--` script args, `-sexpr`,
-  `-doprompt`) must stay compatible.
-- `-e` compile errors and runtime errors exit non-zero with the existing clean
-  report format.
-- Update README usage.
+## Next: R10.2 — call tracer
+
+Add a lightweight runtime call tracer for debugging.
+
+- Add `VM.trace_calls: bool` (default false).
+- `--trace` (and `-trace`) enables it for VM execution.
+- When enabled, closure entry prints to stderr:
+  `-> <name> (<argc>)`, indented by frame depth.
+- Closure returns print `<- <name> => <value>`.
+- Tail calls print entry and reuse the frame.
+- Builtin calls are not traced.
+- Trace output must not change stdout or program results.
+- Native backend tracing is deferred.
 
 Acceptance:
-- [ ] `mita --help` prints usage and exits 0
-- [ ] `mita --version` prints a version line
-- [ ] `mita -e "(celi 1 2)"` prints `3`
-- [ ] multiple `-e` forms run in order
-- [ ] file + `-e` order is respected
-- [ ] bad `-e` exits non-zero with a clean error
-- [ ] permanent tests in `tests/cli_test.rs`
-- [ ] full `cargo test` green, commit with R10.1
+- [ ] `mita --trace -e "((muhe (x) (celi x 1)) 2)"` prints `3` on stdout
+- [ ] stderr contains `-> lambda (1)` and `<- lambda => 3`
+- [ ] without `--trace`, stderr is empty for the same program
+- [ ] tracing a named `sada` function shows its name
+- [ ] trace output is indented for nested calls
+- [ ] permanent tests in `tests/trace_test.rs`
+- [ ] full `cargo test` green, commit with R10.2

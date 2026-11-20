@@ -42,6 +42,21 @@ Network primitives live in `net.mita` and must be loaded after `odomu.mita`:
 mita odomu.mita net.mita app.mita
 ```
 
+### CLI
+
+```bash
+mita --help
+mita --version
+mita -e "(celi 1 2)"          # prints 3 and exits
+mita program.mita              # load then enter the REPL
+mita program.mita -- arg1 arg2 # script args via sys_args
+```
+
+- `-e <expr>` may be repeated and runs interleaved with file arguments in the
+  order given; `-e` mode exits after the actions instead of entering the REPL.
+- `--help`/`-h` and `--version`/`-V` exit 0.
+- `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
+
 ### Native builds
 
 `mita build` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.

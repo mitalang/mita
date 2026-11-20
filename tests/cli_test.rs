@@ -1,0 +1,86 @@
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(args)
+        .output()
+        .expect("spawn mita")
+}
+
+fn stdout(out: &std::process::Output) -> String {
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+fn stderr(out: &std::process::Output) -> String {
+    String::from_utf8_lossy(&out.stderr).to_string()
+}
+
+fn temp_file(name: &str, content: &str) -> PathBuf {
+    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "mita-cli-{}-{}-{}",
+        std::process::id(),
+        n,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, content).unwrap();
+    path
+}
+
+#[test]
+fn help_and_version_exit_zero() {
+    let out = run(&["--help"]);
+    assert!(out.status.success());
+    assert!(stdout(&out).contains("usage: mita"));
+    assert!(stdout(&out).contains("-e <expr>"));
+
+    let out = run(&["--version"]);
+    assert!(out.status.success());
+    assert!(stdout(&out).starts_with("mita "));
+    assert!(stdout(&out).contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn eval_prints_one_or_more_expressions() {
+    let out = run(&["-e", "(celi 1 2)"]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "3");
+
+    let out = run(&["-e", "(celi 1 2)", "-e", "(celi 3 4)"]);
+    assert!(out.status.success());
+    assert_eq!(stdout(&out), "3\n7\n");
+}
+
+#[test]
+fn file_and_eval_actions_run_in_order() {
+    let file = temp_file("order.mita", "(movo x 5)");
+    let path = file.display().to_string();
+    let out = run(&[&path, "-e", "(celi x 2)"]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out), "5\n7\n");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn eval_errors_exit_nonzero() {
+    let out = run(&["-e", "(celi 1"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("bad token"), "stderr: {}", stderr(&out));
+
+    let out = run(&["-e", "(gusha 1 0)"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("div 0"), "stderr: {}", stderr(&out));
+
+    let out = run(&["-e"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("-e requires an expression"));
+}

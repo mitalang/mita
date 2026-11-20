@@ -13,12 +13,18 @@ fn main() {
         }
     }
 
+    enum Action {
+        File(String),
+        Eval(String),
+    }
+
     let mut print_sexpr = false;
     let mut do_prompt = true;
     let mut prompt_str = "> ".to_string();
-    let mut files = Vec::new();
+    let mut actions = Vec::new();
     let mut script_args = Vec::new();
     let mut pass_args = false;
+    let mut has_eval = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -43,8 +49,25 @@ fn main() {
                         prompt_str = args[i].clone();
                     }
                 }
+                "-e" => {
+                    i += 1;
+                    if i >= args.len() {
+                        eprintln!("mita: -e requires an expression");
+                        std::process::exit(2);
+                    }
+                    actions.push(Action::Eval(args[i].clone()));
+                    has_eval = true;
+                }
+                "-h" | "--help" => {
+                    print_usage();
+                    std::process::exit(0);
+                }
+                "-V" | "--version" => {
+                    println!("mita {}", env!("CARGO_PKG_VERSION"));
+                    std::process::exit(0);
+                }
                 "--" => pass_args = true,
-                file => files.push(file.to_string()),
+                file => actions.push(Action::File(file.to_string())),
             }
         }
         i += 1;
@@ -65,12 +88,19 @@ fn main() {
         mita::compiler::MacroEnv::new(),
     ));
 
-    for file in &files {
-        let result = catch_suppressed(|| load(&mut vm, file, macros.clone()));
+    for action in &actions {
+        let result = catch_suppressed(|| match action {
+            Action::File(file) => load(&mut vm, file, macros.clone()),
+            Action::Eval(source) => run_source(&mut vm, source, macros.clone()),
+        });
         if let Err(payload) = result {
             report_error(payload, &mut vm);
             std::process::exit(1);
         }
+    }
+
+    if has_eval {
+        return;
     }
 
     let stdin = io::stdin();
@@ -115,9 +145,27 @@ fn main() {
     }
 }
 
+fn print_usage() {
+    println!(
+        "usage: mita [options] [file ...] [-- script-args ...]\n\
+         \n\
+         options:\n\
+         \x20 -e <expr>        evaluate an expression, print it, and exit\n\
+         \x20 -sexpr           print s-expressions\n\
+         \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
+         \x20 -prompt <text>   set the REPL prompt\n\
+         \x20 -h, --help       show this help\n\
+         \x20 -V, --version    show the version"
+    );
+}
+
 fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros) {
     let content = std::fs::read_to_string(file).expect("Failed to read file");
-    let mut parser = mita::Parser::new(&content);
+    run_source(vm, &content, macros);
+}
+
+fn run_source(vm: &mut mita::vm::VM, content: &str, macros: mita::compiler::SharedMacros) {
+    let mut parser = mita::Parser::new(content);
     let mut exprs = Vec::new();
     loop {
         match parser.skip_space() {
