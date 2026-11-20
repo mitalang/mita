@@ -80,6 +80,11 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_time_clf", builtin_time_clf);
     vm.register_builtin("sys_http_body_length", builtin_http_body_length);
     vm.register_builtin("sys_access_log", builtin_access_log);
+    vm.register_builtin("logand", builtin_logand);
+    vm.register_builtin("logior", builtin_logior);
+    vm.register_builtin("logxor", builtin_logxor);
+    vm.register_builtin("lognot", builtin_lognot);
+    vm.register_builtin("ash", builtin_ash);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -331,33 +336,77 @@ fn compare_numbers(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
     }
 }
 
+fn arity_error(name: &str, expected: &str, got: usize) -> ! {
+    runtime_error(
+        "arity",
+        format!("{}: expected {}, got {}", name, expected, got),
+    )
+}
+
+fn fold_numeric(
+    args: &[Value],
+    identity: i64,
+    int_op: fn(i64, i64) -> i64,
+    float_op: fn(f64, f64) -> f64,
+) -> Value {
+    let mut acc = Value::Number(identity);
+    for arg in args {
+        acc = numeric_binop(&acc, arg, int_op, float_op);
+    }
+    acc
+}
+
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {
-    numeric_binop(&args[0], &args[1], |a, b| a + b, |a, b| a + b)
+    fold_numeric(args, 0, |a, b| a + b, |a, b| a + b)
 }
 
 fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
-    numeric_binop(&args[0], &args[1], |a, b| a - b, |a, b| a - b)
+    if args.is_empty() {
+        arity_error("lata", "at least 1 argument", 0);
+    }
+    if args.len() == 1 {
+        return numeric_binop(&Value::Number(0), &args[0], |a, b| a - b, |a, b| a - b);
+    }
+    let mut acc = args[0].clone();
+    for arg in &args[1..] {
+        acc = numeric_binop(&acc, arg, |a, b| a - b, |a, b| a - b);
+    }
+    acc
 }
 
 fn builtin_mul(_vm: &mut VM, args: &[Value]) -> Value {
-    numeric_binop(&args[0], &args[1], |a, b| a * b, |a, b| a * b)
+    fold_numeric(args, 1, |a, b| a * b, |a, b| a * b)
 }
 
 fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
-    match numeric_pair(&args[0], &args[1]) {
-        NumericPair::Ints(a, b) => {
-            if b == 0 {
-                runtime_error("division-by-zero", "div 0");
-            }
-            Value::Number(a / b)
-        }
-        NumericPair::Floats(a, b) => {
-            if b == 0.0 {
-                runtime_error("division-by-zero", "div 0");
-            }
-            Value::Float(a / b)
-        }
+    if args.is_empty() {
+        arity_error("gusha", "at least 1 argument", 0);
     }
+    if args.len() == 1 {
+        let divisor = args[0].as_f64();
+        if divisor == 0.0 {
+            runtime_error("division-by-zero", "div 0");
+        }
+        return Value::Float(1.0 / divisor);
+    }
+    let mut acc = args[0].clone();
+    for arg in &args[1..] {
+        acc = match numeric_pair(&acc, arg) {
+            NumericPair::Ints(a, b) => {
+                if b == 0 {
+                    runtime_error("division-by-zero", "div 0");
+                }
+                Value::Number(a / b)
+            }
+            NumericPair::Floats(a, b) => {
+                if b == 0.0 {
+                    runtime_error("division-by-zero", "div 0");
+                }
+                Value::Float(a / b)
+            }
+        };
+    }
+    acc
 }
 
 fn builtin_lt(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1264,4 +1313,49 @@ fn builtin_atom(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_null(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Bool(args[0].is_nil())
+}
+
+fn fold_bits(args: &[Value], identity: i64, op: fn(i64, i64) -> i64) -> Value {
+    let mut acc = identity;
+    for arg in args {
+        acc = op(acc, arg.as_number());
+    }
+    Value::Number(acc)
+}
+
+fn builtin_logand(_vm: &mut VM, args: &[Value]) -> Value {
+    fold_bits(args, -1, |a, b| a & b)
+}
+
+fn builtin_logior(_vm: &mut VM, args: &[Value]) -> Value {
+    fold_bits(args, 0, |a, b| a | b)
+}
+
+fn builtin_logxor(_vm: &mut VM, args: &[Value]) -> Value {
+    fold_bits(args, 0, |a, b| a ^ b)
+}
+
+fn builtin_lognot(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("lognot", "exactly 1 argument", args.len());
+    }
+    Value::Number(!args[0].as_number())
+}
+
+fn builtin_ash(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("ash", "exactly 2 arguments", args.len());
+    }
+    let value = args[0].as_number();
+    let count = args[1].as_number();
+    if count >= 0 {
+        if count >= 64 {
+            return Value::Number(0);
+        }
+        Value::Number(value.wrapping_shl(count as u32))
+    } else if count <= -64 {
+        Value::Number(if value < 0 { -1 } else { 0 })
+    } else {
+        Value::Number(value >> (-count as u32))
+    }
 }

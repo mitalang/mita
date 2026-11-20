@@ -448,6 +448,8 @@ fn guard_receives_a_structured_runtime_error() {
 
 #[test]
 fn guard_does_not_swallow_internal_rust_panics() {
-    let err = eval_vm_result("(guard (muhe (e) 99) (celi))").expect_err("expected internal panic");
+    // `celi` now has an identity value, so use a builtin that still has no
+    // zero-argument path to provoke a genuine Rust panic.
+    let err = eval_vm_result("(guard (muhe (e) 99) (lawa))").expect_err("expected internal panic");
     assert!(err.contains("index out of bounds"), "unexpected: {err}");
 }

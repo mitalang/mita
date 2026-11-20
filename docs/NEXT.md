@@ -1,25 +1,6 @@
 # Next Slice
 
-## R3.1 — import / export / load
-
-Status: complete
-
-Goal: add top-level `(import "path")` compile-time loading with a cache, and
-accept `(export name...)` inside modules.
-
-Acceptance:
-- [x] `(import "<abs path>")` loads and compiles a `.mita` file in the current
-      compiler/module context.
-- [x] Importing the same path twice compiles it once (cache).
-- [x] Imported files may declare their own `(module ...)`.
-- [x] Imported files with unqualified `sada` inside a module body are prefixed
-      with the importer's module.
-- [x] `(export name...)` is accepted inside modules.
-- [x] Missing import path is a clean compile-time error.
-- [x] Permanent tests in `tests/module_test.rs`.
-- [x] Full `cargo test` green.
-- [x] Commit with `R3.1` in the message.
-- [x] Update `docs/ROADMAP.md` and this file.
+Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R4.1 — float literal + Value::Float (complete)
 
@@ -31,6 +12,15 @@ Acceptance:
 - [x] full suite green.
 - [x] commit with R4.1.
 
+## R4.2 — mixed arithmetic and numeric comparison (complete)
+
+- [x] `celi`/`lata`/`kuzi`/`gusha` promote to float
+- [x] comparisons compare int/float numerically
+- [x] mixed numeric equality; `numberp` accepts floats
+- [x] VM ALU opcodes use the same promotion rules
+- [x] permanent tests in `tests/float_test.rs`
+- [x] full `cargo test` green, commit with R4.2
+
 ## R4.3 — numeric builtins accept floats (complete)
 
 - [x] `abs`, `max`, `min`, rounding, `expt`, `sqrt` accept floats
@@ -40,32 +30,50 @@ Acceptance:
 - [x] permanent tests in `tests/float_test.rs`
 - [x] full `cargo test` green, commit with R4.3
 
-## Next: R4.4 — variadic arithmetic with identity values
+## R4.4 — variadic arithmetic with identity values (complete)
 
-Make `celi`, `lata`, `kuzi`, and `gusha` variadic with standard identities,
-keeping the R4.2 promotion rules.
+- [x] `celi`/`kuzi` identities and left folds
+- [x] unary `lata` negation and unary `gusha` reciprocal
+- [x] clean arity errors for `(lata)` and `(gusha)`
+- [x] zero divisor anywhere in a fold is a clean error
+- [x] mixed int/float folds use R4.2 promotion
+- [x] calls accept up to 54 arguments (register-file limit); larger calls fail
+      with a clean compiler error
+- [x] permanent tests in `tests/float_test.rs`
+- [x] full `cargo test` green, commit with R4.4
 
-Policy choices:
-- `(celi)` → `0`; `(celi x)` → `x`; `(celi a b ...)` folds left.
-- `(kuzi)` → `1`; `(kuzi x)` → `x`; `(kuzi a b ...)` folds left.
-- `(lata)` is a clean arity error; `(lata x)` → `0 - x`; `(lata a b ...)`
-  folds left.
-- `(gusha)` is a clean arity error; `(gusha x)` → reciprocal as a float
-  (`(gusha 4)` → `0.25`); `(gusha a b ...)` folds left. A zero divisor anywhere
-  is a clean division-by-zero error.
-- Mixed int/float folds use the R4.2 promotion rules.
-- Builtin calls are currently limited to 7 arguments by the 3-bit `funct3`
-  count; document the limit and test up to 7. Widening it is a separate ISA
-  slice.
-- `mod` and comparisons stay binary.
+## R4.5 — bitwise operations (complete)
+
+- [x] `logand`/`logior`/`logxor` variadic with identities `-1`/`0`/`0`
+- [x] unary `lognot`
+- [x] `ash` left/right arithmetic shift with >63 count handling
+- [x] floats and non-numbers raise clean type errors
+- [x] permanent tests in `tests/bitwise_test.rs`
+- [x] full `cargo test` green, commit with R4.5
+
+## Next: R4.6 — integer overflow policy
+
+Today plain `+`/`-`/`*` overflow panics as an internal Rust panic in debug and
+wraps in release. Make integer overflow a clean MITA runtime error instead.
+
+Policy:
+- `celi`/`lata`/`kuzi` use checked i64 arithmetic; overflow raises
+  `(error "overflow" "...")` via `RuntimeError` kind `overflow`.
+- Unary negation of `i64::MIN` overflows; division/remainder of `i64::MIN` by
+  `-1` overflows.
+- `abs` of `i64::MIN` overflows.
+- `expt` with an out-of-range or non-finite integer result overflows instead of
+  saturating.
+- Float paths keep IEEE behavior; only promotion-free integer paths use checked
+  arithmetic.
+- `ash` remains explicitly wrapping/low-64-bit and is documented as such.
 
 Acceptance:
-- [ ] `(celi)` → `0`, `(celi 5)` → `5`, `(celi 1 2 3)` → `6`
-- [ ] `(kuzi)` → `1`, `(kuzi 2 3 4)` → `24`
-- [ ] `(lata)` is a clean arity error, `(lata 5)` → `-5`, `(lata 5 1 2)` → `2`
-- [ ] `(gusha 4)` → `0.25`, `(gusha 8 2 2)` → `2`
-- [ ] `(celi 1 2.5 3)` → `6.5`, `(kuzi 2 1.5 2)` → `6.0`
-- [ ] division by zero in any fold position is a clean error
-- [ ] integer-only folds stay integer
-- [ ] permanent tests in `tests/float_test.rs`
-- [ ] full `cargo test` green, commit with R4.4
+- [ ] `(celi 9223372036854775807 1)` is a clean overflow error
+- [ ] `(lata (lata 9223372036854775807) 1)` constructs `i64::MIN`; negating it
+      is a clean overflow error
+- [ ] `(kuzi 9223372036854775807 2)` is a clean overflow error
+- [ ] `(abs (lata (lata 9223372036854775807) 1))` is a clean overflow error
+- [ ] normal integer and float arithmetic is unchanged
+- [ ] permanent tests in `tests/bitwise_test.rs` or `tests/float_test.rs`
+- [ ] full `cargo test` green, commit with R4.6

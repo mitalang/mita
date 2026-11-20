@@ -48,8 +48,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R4.2: mixed-type arithmetic, comparison, equality, int→float promotion
 - [x] R4.3: numeric builtins accept/promote floats (`mod`, `abs`, rounding, `sqrt`, ...)
 - [ ] R4.4: variadic arithmetic with identity values
-- [ ] R4.5: bitwise operations and overflow policy
-- [ ] R4.6: bignum / rational / complex (later)
+- [x] R4.5: bitwise `logand`/`logior`/`logxor`/`lognot`/`ash`
+- [ ] R4.6: integer overflow policy for arithmetic
+- [ ] R4.7: bignum / rational / complex (later)
 
 ### R5. Strings, chars, Unicode
 

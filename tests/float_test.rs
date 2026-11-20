@@ -199,6 +199,53 @@ fn parity_predicates_stay_integer_only() {
 }
 
 #[test]
+fn variadic_arithmetic_uses_identities() {
+    assert_eq!(eval_vm("(celi)"), "0");
+    assert_eq!(eval_vm("(celi 5)"), "5");
+    assert_eq!(eval_vm("(celi 1 2 3)"), "6");
+    assert_eq!(eval_vm("(celi 1 2.5 3)"), "6.5");
+    assert_eq!(eval_vm("(kuzi)"), "1");
+    assert_eq!(eval_vm("(kuzi 2 3 4)"), "24");
+    assert_eq!(eval_vm("(kuzi 2 1.5 2)"), "6.0");
+}
+
+#[test]
+fn variadic_subtraction_and_division() {
+    assert_eq!(eval_vm("(lata 5)"), "-5");
+    assert_eq!(eval_vm("(lata 5 1 2)"), "2");
+    assert_eq!(eval_vm("(lata 5.0 1 2)"), "2.0");
+    assert_eq!(eval_vm("(gusha 4)"), "0.25");
+    assert_eq!(eval_vm("(gusha 8 2 2)"), "2");
+    assert_eq!(eval_vm("(gusha 8.0 2 2)"), "2.0");
+}
+
+#[test]
+fn variadic_arithmetic_arity_errors_are_clean() {
+    let err = eval_vm_result("(lata)").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+    let err = eval_vm_result("(gusha)").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+}
+
+#[test]
+fn division_by_zero_anywhere_in_a_fold_is_clean() {
+    let err = eval_vm_result("(gusha 8 0 2)").expect_err("expected division error");
+    assert!(err.contains("division-by-zero"), "unexpected: {err}");
+    let err = eval_vm_result("(gusha 8 2 0.0)").expect_err("expected division error");
+    assert!(err.contains("division-by-zero"), "unexpected: {err}");
+}
+
+#[test]
+fn variadic_calls_accept_many_arguments() {
+    let args = std::iter::repeat("1").take(16).collect::<Vec<_>>().join(" ");
+    assert_eq!(eval_vm(&format!("(celi {})", args)), "16");
+
+    let args = std::iter::repeat("1").take(60).collect::<Vec<_>>().join(" ");
+    let err = eval_vm_result(&format!("(celi {})", args)).expect_err("expected argc error");
+    assert!(err.contains("54"), "unexpected: {err}");
+}
+
+#[test]
 fn non_numeric_arithmetic_is_still_a_clean_error() {
     let err = eval_vm_result("(celi 1.5 'x)").expect_err("expected type error");
     assert!(err.contains("number"), "unexpected: {err}");

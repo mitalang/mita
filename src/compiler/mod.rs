@@ -1015,11 +1015,28 @@ impl Compiler {
             "sys_time_clf" => Some(72),
             "sys_http_body_length" => Some(73),
             "sys_access_log" => Some(74),
+            "logand" => Some(75),
+            "logior" => Some(76),
+            "logxor" => Some(77),
+            "lognot" => Some(78),
+            "ash" => Some(79),
             _ => None,
         }
     }
 
     fn compile_call(&mut self, name: &str, args: Rc<Expr>, is_tail: bool) -> u8 {
+        let mut declared_argc = 0;
+        let mut counter = args.clone();
+        while !counter.is_nil() {
+            declared_argc += 1;
+            counter = counter.kucha();
+        }
+        assert!(
+            declared_argc <= 54,
+            "call: at most 54 arguments fit in the register file, got {}",
+            declared_argc
+        );
+
         let mut argc = 0;
         let mut current = args;
         let mut arg_regs = Vec::new();

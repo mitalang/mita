@@ -38,6 +38,10 @@ and the roadmap, write it down here, and continue.
 - `max`/`min` return the winning operand unchanged (no forced promotion).
 - Rounding builtins preserve the input type; float input returns float.
 - `mod` on floats uses truncated `%` remainder, matching Rust semantics.
+- Bitwise builtins are integer-only. `logand`/`logior`/`logxor` fold with
+  identities `-1`/`0`/`0`; `ash` uses low-64-bit wrapping and sign fill.
+- Integer arithmetic overflow is a clean `overflow` runtime error (R4.6), not
+  silent wrapping.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

@@ -106,6 +106,10 @@ Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 - `mod` on floats uses Rust's truncated `%` remainder:
   `(mod 5.5 2)` → `1.5`, `(mod -5.5 2)` → `-1.5`.
 - `evenp`/`oddp` remain integer-only and raise a type error on floats.
+- Bitwise builtins are integer-only: `logand`, `logior`, `logxor` are variadic
+  with identities `-1`, `0`, `0`; `lognot` is unary; `ash` shifts left for a
+  positive count and arithmetically right for a negative count. `ash` keeps the
+  low 64 bits and returns `0` (or sign fill) for counts beyond 63.
 - Truthiness is unchanged: only `da` is true in `ka`/`dala`; float values are
   not booleans.
 - The native backend rejects float literals with a clear error until native
