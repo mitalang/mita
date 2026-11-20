@@ -31,28 +31,41 @@ Acceptance:
 - [x] full suite green.
 - [x] commit with R4.1.
 
-## R4.3 — numeric builtins accept floats
+## R4.3 — numeric builtins accept floats (complete)
 
-Extend the remaining numeric builtins so they accept floats with the same
-promotion rules as R4.2: `mod`, `abs`, `max`, `min`, `floor`, `ceiling`,
-`truncate`, `round`, `expt`, `sqrt`, `zerop`, `plusp`, `minusp`.
+- [x] `abs`, `max`, `min`, rounding, `expt`, `sqrt` accept floats
+- [x] `mod` on floats uses truncated `%`; zero divisor is a clean error
+- [x] sign predicates accept floats; `evenp`/`oddp` stay integer-only
+- [x] fixed the pre-existing `sqrt`/`random` builtin-index mismatch
+- [x] permanent tests in `tests/float_test.rs`
+- [x] full `cargo test` green, commit with R4.3
+
+## Next: R4.4 — variadic arithmetic with identity values
+
+Make `celi`, `lata`, `kuzi`, and `gusha` variadic with standard identities,
+keeping the R4.2 promotion rules.
 
 Policy choices:
-- Integer inputs keep returning `Value::Number` (no accidental float results).
-- Float inputs return `Value::Float` where the result is fractional; `zerop`,
-  `plusp`, `minusp` keep returning `da`/`nye`.
-- `mod` with two integers keeps the current integer remainder; with a float it
-  uses `f64::rem_euclid` semantics or `%` — pick one, document it, and test it.
-- `evenp`/`oddp` remain integer-only and raise a clean type error on floats.
-- Division by zero and NaN behavior stay clean runtime errors where sensible.
+- `(celi)` → `0`; `(celi x)` → `x`; `(celi a b ...)` folds left.
+- `(kuzi)` → `1`; `(kuzi x)` → `x`; `(kuzi a b ...)` folds left.
+- `(lata)` is a clean arity error; `(lata x)` → `0 - x`; `(lata a b ...)`
+  folds left.
+- `(gusha)` is a clean arity error; `(gusha x)` → reciprocal as a float
+  (`(gusha 4)` → `0.25`); `(gusha a b ...)` folds left. A zero divisor anywhere
+  is a clean division-by-zero error.
+- Mixed int/float folds use the R4.2 promotion rules.
+- Builtin calls are currently limited to 7 arguments by the 3-bit `funct3`
+  count; document the limit and test up to 7. Widening it is a separate ISA
+  slice.
+- `mod` and comparisons stay binary.
 
 Acceptance:
-- [ ] `(abs -1.5)` → `1.5` (negative floats are reachable via arithmetic)
-- [ ] `(max 1 2.5)` → `2.5`, `(min 1 2.5)` → `1`
-- [ ] `(floor 2.7)` → `2.0`, `(ceiling 2.1)` → `3.0`
-- [ ] `(sqrt 2.0)` returns a float approximation; `(sqrt 4)` keeps the integer path
-- [ ] `(zerop 0.0)` → `da`, `(plusp 0.5)` → `da`, `(minusp -0.5)` → `da`
-- [ ] `(mod 5.5 2)` documented and tested
-- [ ] `(evenp 1.5)` is a clean type error
+- [ ] `(celi)` → `0`, `(celi 5)` → `5`, `(celi 1 2 3)` → `6`
+- [ ] `(kuzi)` → `1`, `(kuzi 2 3 4)` → `24`
+- [ ] `(lata)` is a clean arity error, `(lata 5)` → `-5`, `(lata 5 1 2)` → `2`
+- [ ] `(gusha 4)` → `0.25`, `(gusha 8 2 2)` → `2`
+- [ ] `(celi 1 2.5 3)` → `6.5`, `(kuzi 2 1.5 2)` → `6.0`
+- [ ] division by zero in any fold position is a clean error
+- [ ] integer-only folds stay integer
 - [ ] permanent tests in `tests/float_test.rs`
-- [ ] full `cargo test` green, commit with R4.3
+- [ ] full `cargo test` green, commit with R4.4

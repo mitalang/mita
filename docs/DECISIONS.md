@@ -34,8 +34,10 @@ and the roadmap, write it down here, and continue.
   core arithmetic and comparison builtins; auxiliary numeric builtins follow
   in R4.3.
 - Float printing uses Rust's shortest round-trip `Debug` form (`3.0`, not `3`).
-- Division by zero and NaN/infinity behavior follows the integer rules first;
-  document any change in R4.2.
+- Division by zero is a runtime error in both integer and float paths.
+- `max`/`min` return the winning operand unchanged (no forced promotion).
+- Rounding builtins preserve the input type; float input returns float.
+- `mod` on floats uses truncated `%` remainder, matching Rust semantics.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

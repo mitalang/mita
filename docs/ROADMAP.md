@@ -46,7 +46,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R4.1: `Value::Float(f64)` and decimal literals (`1.5`)
 - [x] R4.2: mixed-type arithmetic, comparison, equality, int→float promotion
-- [ ] R4.3: numeric builtins accept/promote floats (`mod`, `abs`, rounding, `sqrt`, ...)
+- [x] R4.3: numeric builtins accept/promote floats (`mod`, `abs`, rounding, `sqrt`, ...)
 - [ ] R4.4: variadic arithmetic with identity values
 - [ ] R4.5: bitwise operations and overflow policy
 - [ ] R4.6: bignum / rational / complex (later)

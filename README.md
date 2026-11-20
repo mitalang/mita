@@ -99,8 +99,13 @@ Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
   (`shato`/`nyeshato`) compare integers and floats numerically. Results stay
   `da`/`nye`; `(shato 1 1.0)` is `da`.
 - Division by zero is a runtime error in both the integer and float paths.
-- Other numeric builtins (`mod`, `abs`, rounding, `sqrt`, ...) still take
-  integers only; float support is R4.3.
+- `abs`, `max`/`min`, `floor`/`ceiling`/`truncate`/`round`, `expt`, `sqrt`,
+  `mod`, and the sign predicates accept floats. Rounding preserves the input
+  type: `(floor 2.7)` → `2.0`, `(floor 2)` → `2`. `max`/`min` return the
+  winning operand unchanged, so `(min 1 2.5)` → `1`.
+- `mod` on floats uses Rust's truncated `%` remainder:
+  `(mod 5.5 2)` → `1.5`, `(mod -5.5 2)` → `-1.5`.
+- `evenp`/`oddp` remain integer-only and raise a type error on floats.
 - Truthiness is unchanged: only `da` is true in `ka`/`dala`; float values are
   not booleans.
 - The native backend rejects float literals with a clear error until native

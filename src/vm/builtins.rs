@@ -50,8 +50,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("truncate", builtin_truncate);
     vm.register_builtin("round", builtin_round);
     vm.register_builtin("expt", builtin_expt);
-    vm.register_builtin("random", builtin_random);
     vm.register_builtin("sqrt", builtin_sqrt);
+    vm.register_builtin("random", builtin_random);
     vm.register_builtin("zerop", builtin_zerop);
     vm.register_builtin("plusp", builtin_plusp);
     vm.register_builtin("minusp", builtin_minusp);
@@ -1101,53 +1101,110 @@ fn builtin_sys_read_http(vm: &mut VM, args: &[Value]) -> Value {
 }
 
 fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
-    let a = args[0].as_number();
-    let b = args[1].as_number();
-    if b == 0 {
-        runtime_error("division-by-zero", "mod: division by zero");
+    match numeric_pair(&args[0], &args[1]) {
+        NumericPair::Ints(a, b) => {
+            if b == 0 {
+                runtime_error("division-by-zero", "mod: division by zero");
+            }
+            Value::Number(a % b)
+        }
+        NumericPair::Floats(a, b) => {
+            if b == 0.0 {
+                runtime_error("division-by-zero", "mod: division by zero");
+            }
+            Value::Float(a % b)
+        }
     }
-    Value::Number(a % b)
 }
 
 fn builtin_abs(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number().abs())
+    match &args[0] {
+        Value::Number(n) => Value::Number(n.abs()),
+        Value::Float(n) => Value::Float(n.abs()),
+        Value::Nil => Value::Number(0),
+        other => Value::Number(other.as_number().abs()),
+    }
 }
 
 fn builtin_max(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number().max(args[1].as_number()))
+    match compare_numbers(&args[0], &args[1]) {
+        Some(std::cmp::Ordering::Less) => args[1].clone(),
+        Some(_) => args[0].clone(),
+        None => args[1].clone(),
+    }
 }
 
 fn builtin_min(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number().min(args[1].as_number()))
+    match compare_numbers(&args[0], &args[1]) {
+        Some(std::cmp::Ordering::Greater) => args[1].clone(),
+        Some(_) => args[0].clone(),
+        None => args[1].clone(),
+    }
+}
+
+fn round_builtin(value: &Value, int_identity: bool, f: fn(f64) -> f64) -> Value {
+    match value {
+        Value::Number(n) => {
+            if int_identity {
+                Value::Number(*n)
+            } else {
+                Value::Number(f(*n as f64) as i64)
+            }
+        }
+        Value::Float(n) => Value::Float(f(*n)),
+        Value::Nil => Value::Number(0),
+        other => Value::Number(f(other.as_number() as f64) as i64),
+    }
 }
 
 fn builtin_floor(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number())
+    round_builtin(&args[0], true, f64::floor)
 }
 
 fn builtin_ceiling(_vm: &mut VM, args: &[Value]) -> Value {
-    let n = args[0].as_number() as f64;
-    Value::Number(n.ceil() as i64)
+    round_builtin(&args[0], false, f64::ceil)
 }
 
 fn builtin_truncate(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number())
+    round_builtin(&args[0], true, f64::trunc)
 }
 
 fn builtin_round(_vm: &mut VM, args: &[Value]) -> Value {
-    let n = args[0].as_number() as f64;
-    Value::Number(n.round() as i64)
+    round_builtin(&args[0], false, f64::round)
 }
 
 fn builtin_expt(_vm: &mut VM, args: &[Value]) -> Value {
-    let base = args[0].as_number() as f64;
-    let exp = args[1].as_number() as f64;
-    Value::Number(base.powf(exp) as i64)
+    match numeric_pair(&args[0], &args[1]) {
+        NumericPair::Ints(base, exp) => {
+            Value::Number((base as f64).powf(exp as f64) as i64)
+        }
+        NumericPair::Floats(base, exp) => Value::Float(base.powf(exp)),
+    }
 }
 
 fn builtin_sqrt(_vm: &mut VM, args: &[Value]) -> Value {
-    let n = args[0].as_number() as f64;
-    Value::Number(n.sqrt() as i64)
+    match &args[0] {
+        Value::Number(n) => {
+            if *n < 0 {
+                runtime_error("domain", "sqrt: negative number");
+            }
+            Value::Number((*n as f64).sqrt() as i64)
+        }
+        Value::Float(n) => {
+            if *n < 0.0 {
+                runtime_error("domain", "sqrt: negative number");
+            }
+            Value::Float(n.sqrt())
+        }
+        Value::Nil => Value::Number(0),
+        other => {
+            let n = other.as_number();
+            if n < 0 {
+                runtime_error("domain", "sqrt: negative number");
+            }
+            Value::Number((n as f64).sqrt() as i64)
+        }
+    }
 }
 
 fn builtin_random(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1163,16 +1220,26 @@ fn builtin_random(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Number(((seed % limit as u64) as i64).abs())
 }
 
+fn sign_matches(value: &Value, pred: fn(std::cmp::Ordering) -> bool) -> bool {
+    let ordering = match value {
+        Value::Number(n) => Some(n.cmp(&0)),
+        Value::Float(n) => n.partial_cmp(&0.0),
+        Value::Nil => Some(std::cmp::Ordering::Equal),
+        other => Some(other.as_number().cmp(&0)),
+    };
+    matches!(ordering, Some(ordering) if pred(ordering))
+}
+
 fn builtin_zerop(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() == 0)
+    Value::Bool(sign_matches(&args[0], |o| o == std::cmp::Ordering::Equal))
 }
 
 fn builtin_plusp(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() > 0)
+    Value::Bool(sign_matches(&args[0], |o| o == std::cmp::Ordering::Greater))
 }
 
 fn builtin_minusp(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() < 0)
+    Value::Bool(sign_matches(&args[0], |o| o == std::cmp::Ordering::Less))
 }
 
 fn builtin_evenp(_vm: &mut VM, args: &[Value]) -> Value {

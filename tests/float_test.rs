@@ -142,6 +142,63 @@ fn numberp_accepts_floats() {
 }
 
 #[test]
+fn numeric_builtins_promote_floats() {
+    assert_eq!(eval_vm("(abs (lata 0 1.5))"), "1.5");
+    assert_eq!(eval_vm("(abs (lata 0 3))"), "3");
+    assert_eq!(eval_vm("(max 1 2.5)"), "2.5");
+    assert_eq!(eval_vm("(min 1 2.5)"), "1");
+    assert_eq!(eval_vm("(expt 2 3)"), "8");
+    assert_eq!(eval_vm("(expt 2.0 3)"), "8.0");
+    assert_eq!(eval_vm("(expt 4 0.5)"), "2.0");
+}
+
+#[test]
+fn rounding_builtins_accept_floats() {
+    assert_eq!(eval_vm("(floor 2.7)"), "2.0");
+    assert_eq!(eval_vm("(ceiling 2.1)"), "3.0");
+    assert_eq!(eval_vm("(truncate 2.9)"), "2.0");
+    assert_eq!(eval_vm("(round 2.6)"), "3.0");
+    assert_eq!(eval_vm("(round 2.4)"), "2.0");
+    assert_eq!(eval_vm("(floor 2)"), "2");
+}
+
+#[test]
+fn sqrt_handles_floats_and_keeps_the_integer_path() {
+    assert_eq!(eval_vm("(sqrt 4)"), "2");
+    assert_eq!(eval_vm("(sqrt 4.0)"), "2.0");
+    assert_eq!(eval_vm("(aba 1.4 (sqrt 2.0))"), "da");
+    assert_eq!(eval_vm("(aba (sqrt 2.0) 1.5)"), "da");
+    let err = eval_vm_result("(sqrt (lata 0 1.0))").expect_err("expected domain error");
+    assert!(err.contains("negative"), "unexpected: {err}");
+}
+
+#[test]
+fn sign_predicates_accept_floats() {
+    assert_eq!(eval_vm("(zerop 0.0)"), "da");
+    assert_eq!(eval_vm("(zerop 1.5)"), "nye");
+    assert_eq!(eval_vm("(plusp 0.5)"), "da");
+    assert_eq!(eval_vm("(minusp (lata 0 0.5))"), "da");
+    assert_eq!(eval_vm("(minusp 0.0)"), "nye");
+}
+
+#[test]
+fn mod_supports_floats_with_truncated_remainder() {
+    assert_eq!(eval_vm("(mod 5 2)"), "1");
+    assert_eq!(eval_vm("(mod 5.5 2)"), "1.5");
+    assert_eq!(eval_vm("(mod (lata 0 5.5) 2)"), "-1.5");
+    let err = eval_vm_result("(mod 5.5 0.0)").expect_err("expected division error");
+    assert!(err.contains("division-by-zero"), "unexpected: {err}");
+}
+
+#[test]
+fn parity_predicates_stay_integer_only() {
+    assert_eq!(eval_vm("(evenp 4)"), "da");
+    assert_eq!(eval_vm("(oddp 3)"), "da");
+    let err = eval_vm_result("(evenp 1.5)").expect_err("expected type error");
+    assert!(err.contains("number"), "unexpected: {err}");
+}
+
+#[test]
 fn non_numeric_arithmetic_is_still_a_clean_error() {
     let err = eval_vm_result("(celi 1.5 'x)").expect_err("expected type error");
     assert!(err.contains("number"), "unexpected: {err}");
