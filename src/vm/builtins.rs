@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::Value;
+use crate::vm::value::{numeric_pair, NumericPair, Value};
 use std::ffi::{CStr, CString};
 use std::rc::Rc;
 
@@ -312,40 +312,80 @@ fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
     Value::Nil
 }
 
+fn numeric_binop(
+    a: &Value,
+    b: &Value,
+    int_op: fn(i64, i64) -> i64,
+    float_op: fn(f64, f64) -> f64,
+) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Value::Number(int_op(a, b)),
+        NumericPair::Floats(a, b) => Value::Float(float_op(a, b)),
+    }
+}
+
+fn compare_numbers(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Some(a.cmp(&b)),
+        NumericPair::Floats(a, b) => a.partial_cmp(&b),
+    }
+}
+
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number() + args[1].as_number())
+    numeric_binop(&args[0], &args[1], |a, b| a + b, |a, b| a + b)
 }
 
 fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number() - args[1].as_number())
+    numeric_binop(&args[0], &args[1], |a, b| a - b, |a, b| a - b)
 }
 
 fn builtin_mul(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Number(args[0].as_number() * args[1].as_number())
+    numeric_binop(&args[0], &args[1], |a, b| a * b, |a, b| a * b)
 }
 
 fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
-    let b = args[1].as_number();
-    if b == 0 {
-        runtime_error("division-by-zero", "div 0");
+    match numeric_pair(&args[0], &args[1]) {
+        NumericPair::Ints(a, b) => {
+            if b == 0 {
+                runtime_error("division-by-zero", "div 0");
+            }
+            Value::Number(a / b)
+        }
+        NumericPair::Floats(a, b) => {
+            if b == 0.0 {
+                runtime_error("division-by-zero", "div 0");
+            }
+            Value::Float(a / b)
+        }
     }
-    Value::Number(args[0].as_number() / b)
 }
 
 fn builtin_lt(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() < args[1].as_number())
+    Value::Bool(matches!(
+        compare_numbers(&args[0], &args[1]),
+        Some(std::cmp::Ordering::Less)
+    ))
 }
 
 fn builtin_gt(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() > args[1].as_number())
+    Value::Bool(matches!(
+        compare_numbers(&args[0], &args[1]),
+        Some(std::cmp::Ordering::Greater)
+    ))
 }
 
 fn builtin_le(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() <= args[1].as_number())
+    Value::Bool(matches!(
+        compare_numbers(&args[0], &args[1]),
+        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+    ))
 }
 
 fn builtin_ge(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(args[0].as_number() >= args[1].as_number())
+    Value::Bool(matches!(
+        compare_numbers(&args[0], &args[1]),
+        Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+    ))
 }
 
 fn builtin_eq(_vm: &mut VM, args: &[Value]) -> Value {
@@ -362,6 +402,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Float(a), Float(b)) => a == b,
+        (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
         (Bool(a), Bool(b)) => a == b,
         (String(a), String(b)) => a == b,
         (Symbol(a), Symbol(b)) => a == b,
@@ -1143,7 +1184,7 @@ fn builtin_oddp(_vm: &mut VM, args: &[Value]) -> Value {
 }
 
 fn builtin_numberp(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Bool(matches!(args[0], Value::Number(_)))
+    Value::Bool(args[0].is_numeric())
 }
 
 fn builtin_consp(_vm: &mut VM, args: &[Value]) -> Value {

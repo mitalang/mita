@@ -31,21 +31,28 @@ Acceptance:
 - [x] full suite green.
 - [x] commit with R4.1.
 
-## Next: R4.2 — mixed arithmetic and numeric comparison
+## R4.3 — numeric builtins accept floats
 
-Make `celi`/`lata`/`kuzi`/`gusha` and `aba`/`unta`/`abashato`/`untashato`
-accept floats, promoting an integer operand to float when the other side is a
-float. Keep integer-only paths producing `Value::Number`.
+Extend the remaining numeric builtins so they accept floats with the same
+promotion rules as R4.2: `mod`, `abs`, `max`, `min`, `floor`, `ceiling`,
+`truncate`, `round`, `expt`, `sqrt`, `zerop`, `plusp`, `minusp`.
+
+Policy choices:
+- Integer inputs keep returning `Value::Number` (no accidental float results).
+- Float inputs return `Value::Float` where the result is fractional; `zerop`,
+  `plusp`, `minusp` keep returning `da`/`nye`.
+- `mod` with two integers keeps the current integer remainder; with a float it
+  uses `f64::rem_euclid` semantics or `%` — pick one, document it, and test it.
+- `evenp`/`oddp` remain integer-only and raise a clean type error on floats.
+- Division by zero and NaN behavior stay clean runtime errors where sensible.
 
 Acceptance:
-- [ ] `(celi 1.5 2)` → `3.5`, `(celi 2 1.5)` → `3.5`
-- [ ] `(lata 5 1.5)` → `3.5`, `(kuzi 2 1.5)` → `3.0`
-- [ ] `(gusha 3.0 2)` → `1.5`; division by zero is a clean runtime error
-- [ ] `(aba 1 1.5)` → `da`, `(untashato 2.0 2)` → `da`
-- [ ] `(shato 1 1.0)` → `da`; `(shato 1.0 1)` → `da`
-- [ ] mixed comparisons return `da`/`nye`, never floats
-- [ ] integer-only arithmetic still returns `Number`
-- [ ] `Value::as_number` keeps rejecting floats for integer-only call sites;
-      add a separate float-aware helper
+- [ ] `(abs -1.5)` → `1.5` (negative floats are reachable via arithmetic)
+- [ ] `(max 1 2.5)` → `2.5`, `(min 1 2.5)` → `1`
+- [ ] `(floor 2.7)` → `2.0`, `(ceiling 2.1)` → `3.0`
+- [ ] `(sqrt 2.0)` returns a float approximation; `(sqrt 4)` keeps the integer path
+- [ ] `(zerop 0.0)` → `da`, `(plusp 0.5)` → `da`, `(minusp -0.5)` → `da`
+- [ ] `(mod 5.5 2)` documented and tested
+- [ ] `(evenp 1.5)` is a clean type error
 - [ ] permanent tests in `tests/float_test.rs`
-- [ ] full `cargo test` green, commit with R4.2
+- [ ] full `cargo test` green, commit with R4.3

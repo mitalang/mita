@@ -30,7 +30,9 @@ and the roadmap, write it down here, and continue.
 - Add f64 as `Value::Float`; keep integers exact.
 - Mixed arithmetic promotes to float when either operand is a float.
 - Numeric equality/comparison across int/float compares numerically; equality
-  stays `da`/`nye`, unlike `shato`'s structural list equality.
+  stays `da`/`nye`, unlike `shato`'s structural list equality. R4.2 covers the
+  core arithmetic and comparison builtins; auxiliary numeric builtins follow
+  in R4.3.
 - Float printing uses Rust's shortest round-trip `Debug` form (`3.0`, not `3`).
 - Division by zero and NaN/infinity behavior follows the integer rules first;
   document any change in R4.2.

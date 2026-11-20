@@ -42,7 +42,7 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
             if let Some(err) = payload.downcast_ref::<mita::Error>() {
                 Err(err.0.clone())
             } else if let Some(err) = payload.downcast_ref::<mita::vm::error::RuntimeError>() {
-                Err(err.to_string())
+                Err(format!("{}: {}", err.kind, err.message))
             } else if let Some(err) = payload.downcast_ref::<&str>() {
                 Err((*err).to_string())
             } else if let Some(err) = payload.downcast_ref::<String>() {
@@ -68,7 +68,7 @@ fn float_value_display_is_stable() {
 }
 
 #[test]
-fn float_equality_is_float_only() {
+fn float_equality_is_numeric() {
     assert_eq!(eval_vm("(shato 1.5 1.5)"), "da");
     assert_eq!(eval_vm("(shato 1.5 2.5)"), "nye");
     assert_eq!(eval_vm("(shato 1.5 1)"), "nye");
@@ -91,7 +91,58 @@ fn dotted_pair_still_works_next_to_float_token() {
 }
 
 #[test]
-fn float_arithmetic_is_still_a_clean_error() {
-    let err = eval_vm_result("(celi 1.5 1)").expect_err("expected type error");
+fn mixed_arithmetic_promotes_to_float() {
+    assert_eq!(eval_vm("(celi 1.5 2)"), "3.5");
+    assert_eq!(eval_vm("(celi 2 1.5)"), "3.5");
+    assert_eq!(eval_vm("(lata 5 1.5)"), "3.5");
+    assert_eq!(eval_vm("(lata 1.5 5)"), "-3.5");
+    assert_eq!(eval_vm("(kuzi 2 1.5)"), "3.0");
+    assert_eq!(eval_vm("(gusha 3.0 2)"), "1.5");
+    assert_eq!(eval_vm("(gusha 3 2.0)"), "1.5");
+}
+
+#[test]
+fn integer_arithmetic_stays_integer() {
+    assert_eq!(eval_vm("(celi 1 2)"), "3");
+    assert_eq!(eval_vm("(kuzi 2 3)"), "6");
+    assert_eq!(eval_vm("(gusha 4 2)"), "2");
+}
+
+#[test]
+fn float_division_by_zero_is_a_clean_error() {
+    let err = eval_vm_result("(gusha 1.5 0)").expect_err("expected division error");
+    assert!(err.contains("division-by-zero"), "unexpected: {err}");
+    let err = eval_vm_result("(gusha 1.5 0.0)").expect_err("expected division error");
+    assert!(err.contains("division-by-zero"), "unexpected: {err}");
+}
+
+#[test]
+fn mixed_numeric_comparison_promotes() {
+    assert_eq!(eval_vm("(aba 1 1.5)"), "da");
+    assert_eq!(eval_vm("(aba 1.5 1)"), "nye");
+    assert_eq!(eval_vm("(unta 2.0 1)"), "da");
+    assert_eq!(eval_vm("(abashato 2 2.0)"), "da");
+    assert_eq!(eval_vm("(untashato 2 2.0)"), "da");
+    assert_eq!(eval_vm("(abashato 2.5 2)"), "nye");
+}
+
+#[test]
+fn mixed_numeric_equality_promotes() {
+    assert_eq!(eval_vm("(shato 1 1.0)"), "da");
+    assert_eq!(eval_vm("(shato 1.0 1)"), "da");
+    assert_eq!(eval_vm("(shato 1.5 1)"), "nye");
+    assert_eq!(eval_vm("(nyeshato 1 1.5)"), "da");
+}
+
+#[test]
+fn numberp_accepts_floats() {
+    assert_eq!(eval_vm("(numberp 1.5)"), "da");
+    assert_eq!(eval_vm("(numberp 1)"), "da");
+    assert_eq!(eval_vm("(numberp 'x)"), "nye");
+}
+
+#[test]
+fn non_numeric_arithmetic_is_still_a_clean_error() {
+    let err = eval_vm_result("(celi 1.5 'x)").expect_err("expected type error");
     assert!(err.contains("number"), "unexpected: {err}");
 }

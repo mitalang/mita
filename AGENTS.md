@@ -84,7 +84,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Type hints**: `sama` is an erased compiler directive in `src/type_hint.rs`. Type tags are Hilichurlian machine-dialect words (`mani` number, `sadaberu` string, `da` bool, `unusi` symbol, `upa` cons, `nya` nil, `muhe` closure, `beru` builtin, `todo` any). Tree interpreter, VM, and native backend all validate them and ignore the values at runtime; the native backend currently erases them and may use them for optimization later.
 - **External dependencies**: `libloading` for C FFI, `libc` for VM syscalls/signals
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
-- **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`). Mixed arithmetic/promotion is R4.2; native rejects float literals for now
+- **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`). Mixed arithmetic/comparison promotes ints to float; native rejects float literals for now
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
 - **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `defmacro`, `quasiquote`/`unquote`/`unquote-splicing`, `guard`, `unwind-protect`/`unwind_protect`, `raise`, `module`
 

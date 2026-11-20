@@ -92,13 +92,20 @@ Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 
 - Printing uses Rust's shortest round-trip representation (`1.5`, `3.0`,
   `0.25`).
-- Equality (`shato`/`nyeshato`) currently compares floats only with floats;
-  mixed integer/float equality and arithmetic promotion arrive in R4.2.
+- Core arithmetic (`celi`/`lata`/`kuzi`/`gusha`) promotes an integer operand to
+  float when the other side is a float. Integer-only arithmetic still returns
+  an integer (`(gusha 4 2)` → `2`, not `2.0`).
+- Comparisons (`aba`/`unta`/`abashato`/`untashato`) and equality
+  (`shato`/`nyeshato`) compare integers and floats numerically. Results stay
+  `da`/`nye`; `(shato 1 1.0)` is `da`.
+- Division by zero is a runtime error in both the integer and float paths.
+- Other numeric builtins (`mod`, `abs`, rounding, `sqrt`, ...) still take
+  integers only; float support is R4.3.
 - Truthiness is unchanged: only `da` is true in `ka`/`dala`; float values are
   not booleans.
 - The native backend rejects float literals with a clear error until native
-  float parity lands. The tree interpreter and VM can read them; arithmetic on
-  floats is not implemented yet.
+  float parity lands. The tree interpreter can read floats but its arithmetic
+  remains integer-only; the VM is the reference implementation.
 
 ### Built in function
 

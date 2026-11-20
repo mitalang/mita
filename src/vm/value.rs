@@ -63,6 +63,22 @@ impl Value {
         }
     }
 
+    pub fn is_numeric(&self) -> bool {
+        matches!(self, Value::Number(_) | Value::Float(_))
+    }
+
+    pub fn as_f64(&self) -> f64 {
+        match self {
+            Value::Number(n) => *n as f64,
+            Value::Float(n) => *n,
+            Value::Nil => 0.0,
+            _ => crate::vm::error::runtime_error(
+                "type",
+                format!("expect number, got {:?}", self),
+            ),
+        }
+    }
+
     pub fn type_name(&self) -> &'static str {
         match self {
             Value::Nil => "nil",
@@ -114,5 +130,20 @@ fn fmt_cons(car: &Value, cdr: &Value, f: &mut fmt::Formatter<'_>) -> fmt::Result
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:?}", self)
+    }
+}
+
+/// Numeric operands after int/float promotion. Any float operand promotes the
+/// integer side, so `1 + 1.5` is `2.5` rather than a type error.
+pub enum NumericPair {
+    Ints(i64, i64),
+    Floats(f64, f64),
+}
+
+pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
+    if matches!(a, Value::Float(_)) || matches!(b, Value::Float(_)) {
+        NumericPair::Floats(a.as_f64(), b.as_f64())
+    } else {
+        NumericPair::Ints(a.as_number(), b.as_number())
     }
 }
