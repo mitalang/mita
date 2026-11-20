@@ -206,7 +206,7 @@ MITA 目前用 Rust panic 表达所有错误，语言内无法捕获。M4 第一
   `VM::reset_after_error()` 清空瞬态状态，REPL 继续；文件加载错误以退出码 1 结束。
 - 原 `sys.mita` 的 `raise` 信号 helper 改名为 `raise_signal`，避免与条件形式
   `raise` 冲突；相关测试/文档同步。
-- 表面形式用 `unwind_protect`（下划线），因为当前 lexer 不允许标识符包含 `-`。
+- 表面形式初始用 `unwind_protect`（下划线）；reader hardening 后同时支持 `unwind-protect`（连字符）。
 - 自定义 panic hook 抑制预期错误的 Rust panic 噪音，保留内部 panic 可见性。
 
 已知限制：

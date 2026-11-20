@@ -142,15 +142,23 @@ impl<'a> Lexer<'a> {
             match r {
                 ' ' | '\t' | '\r' | '\n' => {}
                 ';' => self.skip_to_newline(),
+                '#' => {
+                    if self.peek() == '|' {
+                        self.read();
+                        self.skip_block_comment();
+                        continue;
+                    }
+                    return make_token(TokenType::Char, "#");
+                }
                 '\0' => return make_token(TokenType::EOF, "EOF"),
                 '(' => return make_token(TokenType::Lpar, "("),
                 ')' => return make_token(TokenType::Rpar, ")"),
                 '.' => return make_token(TokenType::Dot, "."),
                 '-' | '+' => {
-                    if !self.peek().is_ascii_digit() {
-                        return make_token(TokenType::Char, &r.to_string());
+                    if self.peek().is_ascii_digit() {
+                        return self.number(r);
                     }
-                    return self.number(r);
+                    return self.alphanum(TokenType::Tiga, r);
                 }
                 '0'..='9' => return self.number(r),
                 '\'' => return make_token(TokenType::Quote, "'"),
@@ -162,7 +170,9 @@ impl<'a> Lexer<'a> {
                     }
                     return make_token(TokenType::Unquote, ",");
                 }
-                '_' | 'a'..='z' | 'A'..='Z' => return self.alphanum(TokenType::Tiga, r),
+                '_' | 'a'..='z' | 'A'..='Z' | '?' | '!' | '*' | '/' | '<' | '>' | '=' => {
+                    return self.alphanum(TokenType::Tiga, r)
+                }
                 '"' => return self.string_token(r),
                 _ => return make_token(TokenType::Char, &r.to_string()),
             }
@@ -176,9 +186,29 @@ impl<'a> Lexer<'a> {
     }
 
     fn alphanum(&mut self, typ: TokenType, r: char) -> Token {
-        self.accum(r, |c| c == '_' || c.is_ascii_alphanumeric());
+        self.accum(r, is_symbol_char);
         self.end_token();
         make_token(typ, &self.buf)
+    }
+
+    fn skip_block_comment(&mut self) {
+        let mut depth = 1usize;
+        loop {
+            let c = self.read();
+            if c == EOFRUNE {
+                lex_error("unterminated block comment", "");
+            }
+            if c == '#' && self.peek() == '|' {
+                self.read();
+                depth += 1;
+            } else if c == '|' && self.peek() == '#' {
+                self.read();
+                depth -= 1;
+                if depth == 0 {
+                    return;
+                }
+            }
+        }
     }
 
     fn accum(&mut self, r: char, valid: impl Fn(char) -> bool) {
@@ -205,10 +235,16 @@ impl<'a> Lexer<'a> {
             match r {
                 '\\' => {
                     r = self.read();
-                    if r == EOFRUNE {
-                        break;
+                    match r {
+                        EOFRUNE => break,
+                        'n' => self.buf.push('\n'),
+                        't' => self.buf.push('\t'),
+                        'r' => self.buf.push('\r'),
+                        '0' => self.buf.push('\0'),
+                        '\\' => self.buf.push('\\'),
+                        '"' => self.buf.push('"'),
+                        other => self.buf.push(other),
                     }
-                    self.buf.push(r);
                 }
                 '"' => {
                     return make_token(TokenType::String, &self.buf);
@@ -236,6 +272,19 @@ fn is_space(r: char) -> bool {
 
 fn is_alpha_number(r: char) -> bool {
     r == '_' || r.is_ascii_alphanumeric()
+}
+
+fn is_symbol_char(r: char) -> bool {
+    r == '_'
+        || r == '-'
+        || r == '?'
+        || r == '!'
+        || r == '*'
+        || r == '/'
+        || r == '<'
+        || r == '>'
+        || r == '='
+        || r.is_ascii_alphanumeric()
 }
 
 fn lex_error(msg: &str, arg: &str) -> ! {

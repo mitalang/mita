@@ -328,7 +328,7 @@ impl Compiler {
                             self.compile_setq(kucha.clone(), is_tail)
                         }
                         "guard" => self.compile_guard(kucha.clone()),
-                        "unwind_protect" => self.compile_unwind_protect(kucha.clone()),
+                        "unwind_protect" | "unwind-protect" => self.compile_unwind_protect(kucha.clone()),
                         "raise" => self.compile_raise(kucha.clone()),
                         "sama" => {
                             let args = type_hint::proper_list(kucha.as_ref()).unwrap_or_else(|| {
@@ -877,6 +877,7 @@ impl Compiler {
                 | "unquote-splicing"
                 | "guard"
                 | "unwind_protect"
+                | "unwind-protect"
                 | "raise"
         )
     }

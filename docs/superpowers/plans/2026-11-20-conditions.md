@@ -354,8 +354,8 @@ Fresh reviewer or self-review against this plan/spec; fix Critical/Important wit
 - Completed all tasks; `cargo test` 236 passed / 0 failed.
 - `tests/condition_test.rs` has 28 permanent tests, including CLI subprocess
   recovery checks.
-- `unwind-protect` surface name is `unwind_protect` because the current lexer
-  does not allow `-` in identifiers.
+- `unwind-protect` and `unwind_protect` are both accepted; the hyphenated form
+  became available after reader hardening.
 - The signal helper from `sys.mita` was renamed `raise_signal` to avoid
   colliding with the new condition form `raise`; VM and native syscall tests and
   docs were updated.

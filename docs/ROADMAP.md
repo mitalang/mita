@@ -1,0 +1,111 @@
+# MITA Gap Roadmap
+
+This is the persistent list of remaining work relative to mainstream Lisp
+dialects. Each phase should ship with permanent tests and a spec/plan under
+`docs/superpowers/`.
+
+## Done
+
+- [x] Type hints (`sama`) across tree/VM/native, erased at runtime
+- [x] M1: `nil`/`nye` consistency, global bindings, arity checks
+- [x] M2: lexical closures with snapshot upvalues, nested forwarding
+- [x] M3: non-hygienic `defmacro`, quasiquote, macro persistence, `gensym`
+- [x] Short-circuit `kasi` / `nyekasi` / `kuzitomo` / `todo`
+- [x] M4a: `raise` / `guard` / `unwind-protect`, clean CLI recovery
+- [x] Reader hardening: Lisp punctuation in identifiers, string escapes,
+      nested block comments, hyphenated `unwind-protect` alias
+
+## Remaining, in dependency order
+
+### R1. Source spans, stack traces, explicit errors (M4.5)
+
+- [ ] Token line/column spans; parser errors with `file:line:col`
+- [ ] VM frame stack with MITA function names and source locations
+- [ ] Structured error values instead of string payloads for builtins
+- [ ] Narrow `guard` so internal Rust panics are not silently swallowed
+- [ ] Optional `error`/`condition` value type and `handler-case`-style API
+
+### R2. Mutable capture and cells (M2.5)
+
+- [ ] Box captured locals into cells; allow `movo` / `SETUPVAL` on them
+- [ ] Stateful closures, counters, objects, memoization
+- [ ] Update M2 snapshot tests to cell semantics
+
+### R3. Modules and namespaces (M5)
+
+- [ ] `module` / `import` / `export`
+- [ ] Per-module global tables and qualified names
+- [ ] Load paths, load cache, duplicate-load handling
+- [ ] Split `odomu.mita` into importable modules
+
+### R4. Numeric tower
+
+- [ ] f64; later bignum / rational / complex
+- [ ] Variadic arithmetic with identity values
+- [ ] Mixed-type arithmetic and numeric comparison
+- [ ] Bitwise operations and overflow policy
+
+### R5. Strings, chars, Unicode
+
+- [ ] `char` type and char literals
+- [ ] Unicode-safe indexing/slicing
+- [ ] `string=?` / `string->symbol` / `symbol->string` / `number->string`
+- [ ] `format` / `display` vs `write` distinction
+- [ ] Ports and string output streams
+
+### R6. Containers and reflection
+
+- [ ] Vectors, hash tables, bytevectors, structs/records
+- [ ] Mutable pairs (`set-car!` / `set-cdr!`) or a clear immutable policy
+- [ ] `apply` / `funcall` / `eval` / `read`
+- [ ] Sequence and hash-table libraries
+
+### R7. Control flow and standard library
+
+- [ ] `letrec`, named let, internal defines
+- [ ] Rest args combined with fixed params; `&optional` / `&key`
+- [ ] Multiple values and destructuring
+- [ ] `do` / `while` / `for` or guaranteed native TCO
+- [ ] `case` / `match`
+- [ ] sort, JSON, regex, date/time
+- [ ] File write/delete/dir, environment, process spawning, stdin
+- [ ] TCP client (current net library is server-only)
+
+### R8. Runtime scalability
+
+- [ ] Garbage collection / cycle collector
+- [ ] Register allocator with spilling (remove 64-register ceiling)
+- [ ] Memory model for native runtime (currently `xmalloc` without free)
+- [ ] Benchmarks and regression thresholds
+
+### R9. Native backend parity
+
+- [ ] Variadic lambdas (blocker: `odomu.mita` cannot compile natively)
+- [ ] Closure environments / upvalues
+- [ ] TCO
+- [ ] FFI (`mite`), sockets/HTTP, string builtins
+- [ ] Conditions and macros
+- [ ] GC / memory management
+- [ ] Parity test matrix across VM and native
+
+### R10. Tooling
+
+- [ ] Multi-line REPL, history, completion, paren matching
+- [ ] `-e`, `--version`, `--help`, script mode that does not enter REPL
+- [ ] Debugger / profiler / tracer
+- [ ] LSP and formatter
+- [ ] In-language test framework
+- [ ] Docstrings / metadata
+
+### R11. Ecosystem and platform
+
+- [ ] Package manager and registry
+- [ ] Concurrency/async; non-blocking HTTP server
+- [ ] Cross-platform (Windows/macOS; VM currently Unix-centric)
+- [ ] Sandboxing and FFI safety policy
+
+## Execution rule
+
+Do not start R(n+1) before R(n) has permanent tests and a green full suite,
+unless the phase is explicitly split into a reusable slice. Commit each phase
+separately.

@@ -62,12 +62,22 @@ Use `--emit-mlir <path>` to inspect the generated MLIR, and `--keep-temps` to ke
 
 ### Specification
 In the MITA language, all data are in the form of symbolic expressions usually referred to as S-expressions. S-expressions are of indefinite length and have a branching tree type of structure, so that significant subexpressions can be readily isolated. [1](#1)
-The most elementary type of S-expression is the `unusi` (one-thing) atom/symbol. An `unusi` symbol is a string of no more than thirty numerals and letters; the first character must be a letter.
+The most elementary type of S-expression is the `unusi` (one-thing) atom/symbol. An `unusi` symbol may contain letters, digits, `_`, and the Lisp punctuation characters `- ? ! * / < > =`. It may not start with a digit.
 
 ```lisp
 unusi
 (unusi . dada)
+foo-bar
+string?
 ```
+
+### Reader
+
+- `'x` is `(plata x)`; `` `x `` is `(quasiquote x)`; `,x` is
+  `(unquote x)`; `,@x` is `(unquote-splicing x)`.
+- String escapes: `\n`, `\t`, `\r`, `\0`, `\\`, and `\"`.
+- `#| ... |#` block comments, nested.
+- `;` starts a line comment.
 
 ### Built in function
 
@@ -183,14 +193,15 @@ returns the syntax tree to compile.
 ```lisp
 (raise value)
 (guard handler body)
-(unwind_protect body cleanup)
+(unwind-protect body cleanup)
 ```
 
 - `raise` throws any MITA value.
 - `guard` runs `body`; on success it returns the body value, on error it calls
   the one-argument closure `handler` with the error value.
-- `unwind_protect` runs `cleanup` whether `body` succeeds or fails. Cleanup's
+- `unwind-protect` runs `cleanup` whether `body` succeeds or fails. Cleanup's
   value is ignored; a cleanup error overrides the body error.
+- `unwind_protect` (underscore) is accepted as an alias.
 - Builtin/runtime errors are delivered to `guard` as strings; explicit `raise`
   values keep their original type. Globals, files, and sockets are not rolled
   back.

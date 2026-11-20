@@ -179,7 +179,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
 - **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Capture is by value; `movo` on a captured variable is a compile error. Tree and native do not support capturing closures yet.
-- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; `guard`/`unwind_protect` swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
+- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; `guard`/`unwind-protect` (and the `unwind_protect` alias) swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
 
 ## COMPILER
 - **Register allocation**: Linear scan, `next_reg` increments per allocation
