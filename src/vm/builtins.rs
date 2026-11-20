@@ -113,6 +113,14 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("hash-count", builtin_hash_count);
     vm.register_builtin("hash-keys", builtin_hash_keys);
     vm.register_builtin("hash-values", builtin_hash_values);
+    vm.register_builtin("bytes", builtin_bytes);
+    vm.register_builtin("make-bytes", builtin_make_bytes);
+    vm.register_builtin("bytes?", builtin_bytes_p);
+    vm.register_builtin("bytes-length", builtin_bytes_length);
+    vm.register_builtin("bytes-ref", builtin_bytes_ref);
+    vm.register_builtin("bytes-set!", builtin_bytes_set);
+    vm.register_builtin("bytes->list", builtin_bytes_to_list);
+    vm.register_builtin("list->bytes", builtin_list_to_bytes);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -494,6 +502,12 @@ fn values_eq(a: &Value, b: &Value) -> bool {
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_eq(x, y))
         }
         (HashTable(a), HashTable(b)) => Rc::ptr_eq(a, b),
+        (Bytes(a), Bytes(b)) => {
+            if Rc::ptr_eq(a, b) {
+                return true;
+            }
+            *a.borrow() == *b.borrow()
+        }
         _ => false,
     }
 }
@@ -1827,4 +1841,147 @@ fn builtin_hash_values(_vm: &mut VM, args: &[Value]) -> Value {
         list = Value::Cons(Rc::new((value.clone(), list)));
     }
     list
+}
+
+fn expect_byte(name: &str, value: &Value) -> u8 {
+    match value {
+        Value::Number(n) if (0..=255).contains(n) => *n as u8,
+        Value::Number(n) => runtime_error(
+            "range",
+            format!("{}: byte value {} is outside 0..255", name, n),
+        ),
+        other => runtime_error(
+            "type",
+            format!("{}: expected a byte, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn expect_bytes<'a>(name: &str, value: &'a Value) -> &'a Rc<RefCell<Vec<u8>>> {
+    match value {
+        Value::Bytes(items) => items,
+        other => runtime_error(
+            "type",
+            format!("{}: expected bytes, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn builtin_bytes(_vm: &mut VM, args: &[Value]) -> Value {
+    let mut items = Vec::with_capacity(args.len());
+    for arg in args {
+        items.push(expect_byte("bytes", arg));
+    }
+    Value::Bytes(Rc::new(RefCell::new(items)))
+}
+
+fn builtin_make_bytes(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() || args.len() > 2 {
+        arity_error("make-bytes", "1 or 2 arguments", args.len());
+    }
+    let len = expect_index("make-bytes", &args[0]);
+    if len < 0 {
+        runtime_error("index", "make-bytes: negative length");
+    }
+    let fill = match args.get(1) {
+        Some(value) => expect_byte("make-bytes", value),
+        None => 0,
+    };
+    Value::Bytes(Rc::new(RefCell::new(vec![fill; len as usize])))
+}
+
+fn builtin_bytes_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("bytes?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Bytes(_)))
+}
+
+fn builtin_bytes_length(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("bytes-length", "exactly 1 argument", args.len());
+    }
+    let items = expect_bytes("bytes-length", &args[0]);
+    Value::Number(items.borrow().len() as i64)
+}
+
+fn builtin_bytes_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("bytes-ref", "exactly 2 arguments", args.len());
+    }
+    let items = expect_bytes("bytes-ref", &args[0]);
+    let index = expect_index("bytes-ref", &args[1]);
+    let items = items.borrow();
+    if index < 0 || index as usize >= items.len() {
+        runtime_error(
+            "index",
+            format!(
+                "bytes-ref: index {} out of range for length {}",
+                index,
+                items.len()
+            ),
+        );
+    }
+    Value::Number(items[index as usize] as i64)
+}
+
+fn builtin_bytes_set(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        arity_error("bytes-set!", "exactly 3 arguments", args.len());
+    }
+    let items = expect_bytes("bytes-set!", &args[0]);
+    let index = expect_index("bytes-set!", &args[1]);
+    let byte = expect_byte("bytes-set!", &args[2]);
+    {
+        let mut items = items.borrow_mut();
+        if index < 0 || index as usize >= items.len() {
+            runtime_error(
+                "index",
+                format!(
+                    "bytes-set!: index {} out of range for length {}",
+                    index,
+                    items.len()
+                ),
+            );
+        }
+        items[index as usize] = byte;
+    }
+    Value::Number(byte as i64)
+}
+
+fn builtin_bytes_to_list(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("bytes->list", "exactly 1 argument", args.len());
+    }
+    let items = expect_bytes("bytes->list", &args[0]);
+    let items = items.borrow();
+    let mut list = Value::Nil;
+    for byte in items.iter().rev() {
+        list = Value::Cons(Rc::new((Value::Number(*byte as i64), list)));
+    }
+    list
+}
+
+fn builtin_list_to_bytes(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("list->bytes", "exactly 1 argument", args.len());
+    }
+    let mut current = args[0].clone();
+    let mut items = Vec::new();
+    while !current.is_nil() {
+        match current {
+            Value::Cons(pair) => {
+                items.push(expect_byte("list->bytes", &pair.0));
+                current = pair.1.clone();
+            }
+            other => runtime_error(
+                "type",
+                format!(
+                    "list->bytes: expected a proper list, got {} tail",
+                    other.type_name()
+                ),
+            ),
+        }
+    }
+    Value::Bytes(Rc::new(RefCell::new(items)))
 }

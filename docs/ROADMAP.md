@@ -66,7 +66,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R6.1: vectors (`vector`, `make-vector`, ref/set, list conversions)
 - [x] R6.2: hash tables (atom keys, ref/set/delete, keys/values)
-- [ ] R6.3: bytevectors
+- [x] R6.3: bytevectors (`#u8(...)`, ref/set, list conversions)
 - [ ] R6.4: structs/records
 - [ ] R6.5: mutable pairs or a clear immutable policy
 - [ ] R6.6: `apply` / `funcall` / `eval` / `read`

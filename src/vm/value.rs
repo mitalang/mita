@@ -15,6 +15,7 @@ pub enum Value {
     Cons(Rc<(Value, Value)>),
     Vector(Rc<RefCell<Vec<Value>>>),
     HashTable(Rc<RefCell<HashMap<HashKey, Value>>>),
+    Bytes(Rc<RefCell<Vec<u8>>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -143,6 +144,7 @@ impl Value {
             Value::Cons(_) => "cons",
             Value::Vector(_) => "vector",
             Value::HashTable(_) => "hash-table",
+            Value::Bytes(_) => "bytes",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -176,6 +178,16 @@ impl fmt::Debug for Value {
             }
             Value::HashTable(table) => {
                 write!(f, "#<hash-table {}>", table.borrow().len())
+            }
+            Value::Bytes(items) => {
+                write!(f, "#u8(")?;
+                for (i, byte) in items.borrow().iter().enumerate() {
+                    if i > 0 {
+                        write!(f, " ")?;
+                    }
+                    write!(f, "{}", byte)?;
+                }
+                write!(f, ")")
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),
             Value::Builtin(idx) => write!(f, "<builtin {}:u003e", idx),

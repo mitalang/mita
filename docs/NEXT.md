@@ -118,33 +118,42 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/hash_test.rs`
 - [x] full `cargo test` green, commit with R6.2
 
-## Next: R6.3 — bytevectors
+## R6.3 — bytevectors (complete)
 
-Add a mutable byte-vector value for binary data and future FFI/socket work.
+- [x] `Value::Bytes` and `#u8(...)` printing
+- [x] `bytes`, `make-bytes`, `bytes?`, `bytes-length`
+- [x] `bytes-ref` / `bytes-set!` with index and 0..255 validation
+- [x] `bytes->list` / `list->bytes`
+- [x] structural equality
+- [x] permanent tests in `tests/bytes_test.rs`
+- [x] full `cargo test` green, commit with R6.3
 
-- `Value::Bytes(Rc<RefCell<Vec<u8>>>)`.
-- `(bytes b ...)` builds from integer byte arguments; values outside 0..255 are
-  clean `range` errors.
-- `(make-bytes n [fill])`; negative length and non-byte fill are clean errors.
-- `(bytes? x)` → `da`/`nye`.
-- `(bytes-length b)`.
-- `(bytes-ref b i)` → number 0..255; out-of-range is a clean `index` error.
-- `(bytes-set! b i v)` mutates and returns `v`; validates index and 0..255.
-- `(bytes->list b)` / `(list->bytes list)`; non-byte list elements are `range`
-  errors and improper lists are `type` errors.
-- Printing uses `#u8(...)`.
-- Structural equality with `shato`.
-- VM-only; native has no bytevectors in this slice.
+## Next: R6.4 — structs/records
+
+Add a simple named record type with positional fields.
+
+- `Value::Struct(Rc<RefCell<StructValue>>)` where `StructValue { name: Rc<str>,
+  fields: Vec<Value> }`.
+- `(make-struct 'name field ...)` builds a record; the first argument must be a
+  symbol.
+- `(struct? x)` → `da`/`nye`.
+- `(struct-name s)` → symbol.
+- `(struct-length s)` → number.
+- `(struct-ref s i)` → field; out-of-range is a clean `index` error.
+- `(struct-set! s i v)` mutates and returns `v`.
+- Printing uses `#<name field ...>`.
+- Equality is identity only (no structural record equality yet).
+- Non-struct arguments and non-symbol names are clean type errors.
+- VM-only; native has no structs in this slice.
 
 Acceptance:
-- [ ] `(bytes 1 2 255)` prints `#u8(1 2 255)`
-- [ ] `(make-bytes 3 0)` prints `#u8(0 0 0)`
-- [ ] `(bytes-length (bytes 1 2))` → `2`
-- [ ] `(bytes-ref (bytes 1 2) 1)` → `2`
-- [ ] `(bytes-set! b 0 9)` mutates and returns `9`
-- [ ] out-of-range refs/sets and bytes outside 0..255 are clean errors
-- [ ] `(bytes->list (bytes 1 2))` → `(1 2)`
-- [ ] `(list->bytes '(1 2))` prints `#u8(1 2)`
-- [ ] `(shato (bytes 1 2) (bytes 1 2))` → `da`
-- [ ] permanent tests in `tests/bytes_test.rs`
-- [ ] full `cargo test` green, commit with R6.3
+- [ ] `(make-struct 'point 1 2)` prints `#<point 1 2>`
+- [ ] `(struct? (make-struct 'point 1 2))` → `da`; `(struct? '(1 2))` → `nye`
+- [ ] `(struct-name (make-struct 'point 1 2))` → `point`
+- [ ] `(struct-length (make-struct 'point 1 2))` → `2`
+- [ ] `(struct-ref (make-struct 'point 1 2) 1)` → `2`
+- [ ] `(struct-set! s 1 9)` mutates and returns `9`
+- [ ] out-of-range refs/sets are clean `index` errors
+- [ ] non-symbol names and non-struct arguments are clean type errors
+- [ ] permanent tests in `tests/struct_test.rs`
+- [ ] full `cargo test` green, commit with R6.4

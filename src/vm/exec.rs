@@ -828,6 +828,12 @@ fn values_equal(a: &Value, b: &Value) -> bool {
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_equal(x, y))
         }
         (HashTable(a), HashTable(b)) => Rc::ptr_eq(a, b),
+        (Bytes(a), Bytes(b)) => {
+            if Rc::ptr_eq(a, b) {
+                return true;
+            }
+            *a.borrow() == *b.borrow()
+        }
         _ => false,
     }
 }

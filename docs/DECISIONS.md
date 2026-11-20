@@ -57,6 +57,8 @@ and the roadmap, write it down here, and continue.
   equality. Hash-table equality is identity.
 - Bytevectors are mutable `Rc<RefCell<Vec<u8>>>` with `#u8(...)` printing and
   structural equality. Byte values are validated to 0..255.
+- Structs are mutable named records with positional fields, identity equality,
+  and `#<name ...>` printing. No inheritance or named field access yet.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

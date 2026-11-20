@@ -1053,6 +1053,14 @@ impl Compiler {
             "hash-count" => Some(104),
             "hash-keys" => Some(105),
             "hash-values" => Some(106),
+            "bytes" => Some(107),
+            "make-bytes" => Some(108),
+            "bytes?" => Some(109),
+            "bytes-length" => Some(110),
+            "bytes-ref" => Some(111),
+            "bytes-set!" => Some(112),
+            "bytes->list" => Some(113),
+            "list->bytes" => Some(114),
             _ => None,
         }
     }

@@ -211,6 +211,24 @@ implemented yet.
 - Printing uses `#<hash-table N>`; equality is identity only.
 - VM-only; the native backend has no hash tables yet.
 
+### Bytevectors (VM)
+
+```lisp
+(bytes 1 2 255)        ; => #u8(1 2 255)
+(make-bytes 3 0)       ; => #u8(0 0 0)
+(bytes-ref (bytes 1 2) 1)   ; => 2
+(movo b (bytes 1 2)) (bytes-set! b 0 9) b   ; => #u8(9 2)
+(bytes->list (bytes 1 2))   ; => (1 2)
+(list->bytes '(1 2))        ; => #u8(1 2)
+```
+
+- `bytes`, `make-bytes`, `bytes?`, `bytes-length`, `bytes-ref`, `bytes-set!`,
+  `bytes->list`, `list->bytes`.
+- Byte values outside 0..255 raise clean `range` errors; bad indices raise
+  `index` errors; improper lists are `type` errors.
+- Bytevectors compare structurally and print as `#u8(...)`.
+- VM-only; the native backend has no bytevectors yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp
