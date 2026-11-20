@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, StructValue, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::rc::Rc;
@@ -121,6 +121,12 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("bytes-set!", builtin_bytes_set);
     vm.register_builtin("bytes->list", builtin_bytes_to_list);
     vm.register_builtin("list->bytes", builtin_list_to_bytes);
+    vm.register_builtin("make-struct", builtin_make_struct);
+    vm.register_builtin("struct?", builtin_struct_p);
+    vm.register_builtin("struct-name", builtin_struct_name);
+    vm.register_builtin("struct-length", builtin_struct_length);
+    vm.register_builtin("struct-ref", builtin_struct_ref);
+    vm.register_builtin("struct-set!", builtin_struct_set);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -508,6 +514,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
             }
             *a.borrow() == *b.borrow()
         }
+        (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }
@@ -1984,4 +1991,101 @@ fn builtin_list_to_bytes(_vm: &mut VM, args: &[Value]) -> Value {
         }
     }
     Value::Bytes(Rc::new(RefCell::new(items)))
+}
+
+fn expect_struct<'a>(
+    name: &str,
+    value: &'a Value,
+) -> &'a Rc<RefCell<StructValue>> {
+    match value {
+        Value::Struct(record) => record,
+        other => runtime_error(
+            "type",
+            format!("{}: expected struct, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn builtin_make_struct(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() {
+        arity_error("make-struct", "at least 1 argument", args.len());
+    }
+    let name = match &args[0] {
+        Value::Symbol(name) => name.clone(),
+        other => runtime_error(
+            "type",
+            format!("make-struct: expected symbol name, got {}", other.type_name()),
+        ),
+    };
+    Value::Struct(Rc::new(RefCell::new(StructValue {
+        name,
+        fields: args[1..].to_vec(),
+    })))
+}
+
+fn builtin_struct_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("struct?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Struct(_)))
+}
+
+fn builtin_struct_name(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("struct-name", "exactly 1 argument", args.len());
+    }
+    let record = expect_struct("struct-name", &args[0]);
+    Value::Symbol(record.borrow().name.clone())
+}
+
+fn builtin_struct_length(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("struct-length", "exactly 1 argument", args.len());
+    }
+    let record = expect_struct("struct-length", &args[0]);
+    Value::Number(record.borrow().fields.len() as i64)
+}
+
+fn builtin_struct_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("struct-ref", "exactly 2 arguments", args.len());
+    }
+    let record = expect_struct("struct-ref", &args[0]);
+    let index = expect_index("struct-ref", &args[1]);
+    let record = record.borrow();
+    if index < 0 || index as usize >= record.fields.len() {
+        runtime_error(
+            "index",
+            format!(
+                "struct-ref: index {} out of range for length {}",
+                index,
+                record.fields.len()
+            ),
+        );
+    }
+    record.fields[index as usize].clone()
+}
+
+fn builtin_struct_set(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        arity_error("struct-set!", "exactly 3 arguments", args.len());
+    }
+    let record = expect_struct("struct-set!", &args[0]);
+    let index = expect_index("struct-set!", &args[1]);
+    let value = args[2].clone();
+    {
+        let mut record = record.borrow_mut();
+        if index < 0 || index as usize >= record.fields.len() {
+            runtime_error(
+                "index",
+                format!(
+                    "struct-set!: index {} out of range for length {}",
+                    index,
+                    record.fields.len()
+                ),
+            );
+        }
+        record.fields[index as usize] = value.clone();
+    }
+    value
 }

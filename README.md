@@ -229,6 +229,24 @@ implemented yet.
 - Bytevectors compare structurally and print as `#u8(...)`.
 - VM-only; the native backend has no bytevectors yet.
 
+### Structs (VM)
+
+```lisp
+(movo p (make-struct 'point 1 2))
+(struct-ref p 1)      ; => 2
+(struct-set! p 1 9)   ; => 9
+p                     ; => #<point 1 9>
+(struct-name p)       ; => point
+(struct-length p)     ; => 2
+```
+
+- `make-struct`, `struct?`, `struct-name`, `struct-length`, `struct-ref`,
+  `struct-set!`.
+- Records are mutable, named, and positional. Equality is identity only.
+- Out-of-range fields are `index` errors; non-symbol names and non-struct
+  arguments are `type` errors.
+- VM-only; the native backend has no structs yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

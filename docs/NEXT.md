@@ -128,32 +128,52 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/bytes_test.rs`
 - [x] full `cargo test` green, commit with R6.3
 
-## Next: R6.4 — structs/records
+## R6.4 — structs/records (complete)
 
-Add a simple named record type with positional fields.
+- [x] `Value::Struct` named positional fields
+- [x] `make-struct`, `struct?`, `struct-name`, `struct-length`
+- [x] `struct-ref` / `struct-set!` with index checks
+- [x] `#<name ...>` printing and identity equality
+- [x] permanent tests in `tests/struct_test.rs`
+- [x] full `cargo test` green, commit with R6.4
+- [x] R6 core complete; mutable pairs and `apply`/`eval`/`read` deferred
 
-- `Value::Struct(Rc<RefCell<StructValue>>)` where `StructValue { name: Rc<str>,
-  fields: Vec<Value> }`.
-- `(make-struct 'name field ...)` builds a record; the first argument must be a
-  symbol.
-- `(struct? x)` → `da`/`nye`.
-- `(struct-name s)` → symbol.
-- `(struct-length s)` → number.
-- `(struct-ref s i)` → field; out-of-range is a clean `index` error.
-- `(struct-set! s i v)` mutates and returns `v`.
-- Printing uses `#<name field ...>`.
-- Equality is identity only (no structural record equality yet).
-- Non-struct arguments and non-symbol names are clean type errors.
-- VM-only; native has no structs in this slice.
+## Next: R7.1 — letrec and named let
+
+Add recursive local bindings and named `zido`.
+
+### `letrec`
+
+```lisp
+(letrec ((fact (muhe (n) (ka (shato n 0) 1 (kuzi n (fact (lata n 1)))))))
+  (fact 5))   ; => 120
+```
+
+- `(letrec ((name init) ...) body)`.
+- All cells are allocated before any init is compiled, so init expressions and
+  lambdas can refer to every binding, including themselves.
+- Inits are evaluated in order and stored into their cells.
+- Single body form like `zido`; use `in` for sequencing.
+- Duplicate names and undefined names follow normal lexical rules.
+
+### Named `zido`
+
+```lisp
+(zido loop ((i 5) (acc 0))
+  (ka (shato i 0) acc (loop (lata i 1) (celi acc i))))   ; => 15
+```
+
+- `(zido name ((var init) ...) body)` is sugar for
+  `(letrec ((name (muhe (var ...) body))) (name init ...))`.
+- Named `zido` must not be confused with ordinary `(zido ((var init)) body)`.
+- Captures outer locals normally; tail calls to `name` reuse the frame.
 
 Acceptance:
-- [ ] `(make-struct 'point 1 2)` prints `#<point 1 2>`
-- [ ] `(struct? (make-struct 'point 1 2))` → `da`; `(struct? '(1 2))` → `nye`
-- [ ] `(struct-name (make-struct 'point 1 2))` → `point`
-- [ ] `(struct-length (make-struct 'point 1 2))` → `2`
-- [ ] `(struct-ref (make-struct 'point 1 2) 1)` → `2`
-- [ ] `(struct-set! s 1 9)` mutates and returns `9`
-- [ ] out-of-range refs/sets are clean `index` errors
-- [ ] non-symbol names and non-struct arguments are clean type errors
-- [ ] permanent tests in `tests/struct_test.rs`
-- [ ] full `cargo test` green, commit with R6.4
+- [ ] letrec factorial → 120
+- [ ] letrec mutual recursion (even?/odd?) works
+- [ ] letrec init order and forward cell references work
+- [ ] named let sum loop → 15
+- [ ] named let with zero bindings works
+- [ ] named let captures outer locals
+- [ ] permanent tests in `tests/letrec_test.rs`
+- [ ] full `cargo test` green, commit with R7.1

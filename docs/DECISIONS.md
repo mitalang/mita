@@ -59,6 +59,9 @@ and the roadmap, write it down here, and continue.
   structural equality. Byte values are validated to 0..255.
 - Structs are mutable named records with positional fields, identity equality,
   and `#<name ...>` printing. No inheritance or named field access yet.
+- `letrec` follows Scheme semantics: all cells allocated before inits run.
+  Named `zido` desugars to `letrec` plus an immediate call.
+- Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
   stable; it must return a clear error, never silently emit a symbol.

@@ -1061,6 +1061,12 @@ impl Compiler {
             "bytes-set!" => Some(112),
             "bytes->list" => Some(113),
             "list->bytes" => Some(114),
+            "make-struct" => Some(115),
+            "struct?" => Some(116),
+            "struct-name" => Some(117),
+            "struct-length" => Some(118),
+            "struct-ref" => Some(119),
+            "struct-set!" => Some(120),
             _ => None,
         }
     }

@@ -834,6 +834,7 @@ fn values_equal(a: &Value, b: &Value) -> bool {
             }
             *a.borrow() == *b.borrow()
         }
+        (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }

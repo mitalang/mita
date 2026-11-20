@@ -16,6 +16,7 @@ pub enum Value {
     Vector(Rc<RefCell<Vec<Value>>>),
     HashTable(Rc<RefCell<HashMap<HashKey, Value>>>),
     Bytes(Rc<RefCell<Vec<u8>>>),
+    Struct(Rc<RefCell<StructValue>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -37,6 +38,12 @@ pub struct FuncObject {
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
     pub spans: Vec<(usize, usize)>,
+}
+
+#[derive(Clone)]
+pub struct StructValue {
+    pub name: Rc<str>,
+    pub fields: Vec<Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -145,6 +152,7 @@ impl Value {
             Value::Vector(_) => "vector",
             Value::HashTable(_) => "hash-table",
             Value::Bytes(_) => "bytes",
+            Value::Struct(_) => "struct",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -188,6 +196,14 @@ impl fmt::Debug for Value {
                     write!(f, "{}", byte)?;
                 }
                 write!(f, ")")
+            }
+            Value::Struct(record) => {
+                let record = record.borrow();
+                write!(f, "#<{}", record.name)?;
+                for field in &record.fields {
+                    write!(f, " {:?}", field)?;
+                }
+                write!(f, ">")
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),
             Value::Builtin(idx) => write!(f, "<builtin {}:u003e", idx),
