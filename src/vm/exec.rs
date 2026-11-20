@@ -1,6 +1,12 @@
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
+use crate::elementary::Error;
+use crate::vm::error::{
+    clear_raise_value, raise_value, set_raise_value, take_raise_value, MitaRaise,
+};
 use crate::vm::value::{Value, Closure, UpvalueDesc};
 use crate::vm::isa::*;
 
@@ -500,9 +506,118 @@ impl VM {
                     let val = self.frame().closure.upvalues[idx].borrow().clone();
                     self.set_reg(decode_rd(inst), val);
                 }
+                OP_RAISE => {
+                    let val = self.reg(decode_rs1(inst)).clone();
+                    raise_value(val);
+                }
+                OP_GUARD => {
+                    let handler = self.reg(decode_rs1(inst)).clone();
+                    let body = self.reg(decode_rs2(inst)).clone();
+                    let result = self.run_guarded(handler, body);
+                    self.set_reg(decode_rd(inst), result);
+                }
+                OP_UNWIND_PROTECT => {
+                    let body = self.reg(decode_rs1(inst)).clone();
+                    let cleanup = self.reg(decode_rs2(inst)).clone();
+                    let result = self.run_unwind_protect(body, cleanup);
+                    self.set_reg(decode_rd(inst), result);
+                }
                 _ => panic!("unknown opcode: 0x{:02X} at pc={}", decode_op(inst), pc - 1),
             }
         }
+    }
+
+    fn expect_closure(value: Value, what: &str) -> Rc<Closure> {
+        match value {
+            Value::Closure(closure) => closure,
+            other => panic!("{} must be a closure, got {:?}", what, other),
+        }
+    }
+
+    fn run_guarded(&mut self, handler: Value, body: Value) -> Value {
+        let body = Self::expect_closure(body, "guard body");
+        let handler = Self::expect_closure(handler, "guard handler");
+        if handler.func.variadic || handler.func.num_params != 1 {
+            panic!("guard handler must take exactly one argument");
+        }
+
+        clear_raise_value();
+        let caller_frames = std::mem::take(&mut self.frames);
+        let saved_regs = self.regs.clone();
+        let saved_stack = self.stack.clone();
+        let body_result = catch_unwind(AssertUnwindSafe(|| self.run(body)));
+        self.frames.clear();
+        self.frames = caller_frames;
+        self.regs = saved_regs;
+        self.stack = saved_stack;
+
+        match body_result {
+            Ok(value) => value,
+            Err(payload) => {
+                let error = take_raise_value().unwrap_or_else(|| payload_to_value(payload));
+                let caller_frames = std::mem::take(&mut self.frames);
+                let saved_regs = self.regs.clone();
+                let saved_stack = self.stack.clone();
+                let handler_result = catch_unwind(AssertUnwindSafe(|| {
+                    self.run_with_args(handler, &[error])
+                }));
+                self.frames.clear();
+                self.frames = caller_frames;
+                self.regs = saved_regs;
+                self.stack = saved_stack;
+                match handler_result {
+                    Ok(value) => value,
+                    Err(payload) => std::panic::resume_unwind(payload),
+                }
+            }
+        }
+    }
+
+    fn run_unwind_protect(&mut self, body: Value, cleanup: Value) -> Value {
+        let body = Self::expect_closure(body, "unwind_protect body");
+        let cleanup = Self::expect_closure(cleanup, "unwind_protect cleanup");
+
+        let caller_frames = std::mem::take(&mut self.frames);
+        let saved_regs = self.regs.clone();
+        let saved_stack = self.stack.clone();
+        let body_result = catch_unwind(AssertUnwindSafe(|| self.run(body)));
+        self.frames.clear();
+        self.frames = caller_frames;
+        self.regs = saved_regs;
+        self.stack = saved_stack;
+
+        let pending_raise = match &body_result {
+            Err(payload) if payload.is::<MitaRaise>() => take_raise_value(),
+            _ => None,
+        };
+
+        let caller_frames = std::mem::take(&mut self.frames);
+        let cleanup_regs = self.regs.clone();
+        let cleanup_stack = self.stack.clone();
+        let cleanup_result = catch_unwind(AssertUnwindSafe(|| self.run(cleanup)));
+        self.frames.clear();
+        self.frames = caller_frames;
+        self.regs = cleanup_regs;
+        self.stack = cleanup_stack;
+
+        if let Err(payload) = cleanup_result {
+            std::panic::resume_unwind(payload);
+        }
+
+        if let Some(value) = pending_raise {
+            set_raise_value(value);
+        }
+
+        match body_result {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    pub fn reset_after_error(&mut self) {
+        self.frames.clear();
+        self.stack.clear();
+        self.regs = std::array::from_fn(|_| Value::Nil);
     }
 
     fn frame(&self) -> &CallFrame {
@@ -546,6 +661,18 @@ impl VM {
     }
 
     }
+
+fn payload_to_value(payload: Box<dyn Any + Send>) -> Value {
+    if let Some(error) = payload.downcast_ref::<Error>() {
+        Value::String(error.0.clone().into())
+    } else if let Some(message) = payload.downcast_ref::<&str>() {
+        Value::String((*message).into())
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        Value::String(message.clone().into())
+    } else {
+        Value::String("panic".into())
+    }
+}
 
 fn check_arity(closure: &Closure, argc: usize) {
     if !closure.func.variadic && argc != closure.func.num_params as usize {

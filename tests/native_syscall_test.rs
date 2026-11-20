@@ -122,7 +122,7 @@ fn native_signal_handler_runs_closure() {
         return;
     }
     let out = build_and_run_with_signals(
-        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(42));
 }
@@ -133,7 +133,7 @@ fn native_zero_arg_signal_handler() {
         return;
     }
     let out = build_and_run_with_signals(
-        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise 10)",
+        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(43));
 }
@@ -160,7 +160,7 @@ fn native_sigaction_aarch64() {
         return;
     }
     let exe = build_with_libs(
-        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
         &["sys.mita", "signal.mita"],
         "aarch64-unknown-linux-gnu",
     );
@@ -173,7 +173,7 @@ fn native_sigaction_riscv64() {
         return;
     }
     let exe = build_with_libs(
-        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
         &["sys.mita", "signal.mita"],
         "riscv64-unknown-linux-gnu",
     );

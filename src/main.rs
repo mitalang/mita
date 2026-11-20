@@ -47,6 +47,18 @@ fn main() {
     }
 
     mita::config(print_sexpr);
+    std::panic::set_hook(Box::new(|info| {
+        let payload = info.payload();
+        if payload.is::<mita::Error>()
+            || payload.is::<mita::EOF>()
+            || payload.is::<mita::vm::MitaRaise>()
+            || payload.is::<&str>()
+            || payload.is::<String>()
+        {
+            return;
+        }
+        eprintln!("internal panic: {}", info);
+    }));
 
     let mut vm = mita::vm::VM::new();
     mita::vm::builtins::register_all(&mut vm);
@@ -56,7 +68,13 @@ fn main() {
     ));
 
     for file in &files {
-        load(&mut vm, file, macros.clone());
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            load(&mut vm, file, macros.clone())
+        }));
+        if let Err(payload) = result {
+            report_error(payload, &mut vm);
+            std::process::exit(1);
+        }
     }
 
     let stdin = io::stdin();
@@ -94,12 +112,8 @@ fn main() {
             println!("{}", result);
         }));
         if let Err(e) = result {
-            if let Some(err) = e.downcast_ref::<mita::Error>() {
-                eprintln!("{}", err.0);
-            } else if e.downcast_ref::<mita::EOF>().is_some() {
+            if !report_error(e, &mut vm) {
                 break;
-            } else {
-                panic_any(e);
             }
         }
     }
@@ -127,6 +141,33 @@ fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros)
     });
     let result = vm.run(closure);
     println!("{}", result);
+}
+
+fn report_error(payload: Box<dyn std::any::Any + Send>, vm: &mut mita::vm::VM) -> bool {
+    if let Some(err) = payload.downcast_ref::<mita::Error>() {
+        eprintln!("{}", err.0);
+        vm.reset_after_error();
+        true
+    } else if payload.downcast_ref::<mita::vm::MitaRaise>().is_some() {
+        match mita::vm::error::take_raise_value() {
+            Some(value) => eprintln!("{}", value),
+            None => eprintln!("uncaught raise"),
+        }
+        vm.reset_after_error();
+        true
+    } else if let Some(message) = payload.downcast_ref::<&str>() {
+        eprintln!("{}", message);
+        vm.reset_after_error();
+        true
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        eprintln!("{}", message);
+        vm.reset_after_error();
+        true
+    } else if payload.downcast_ref::<mita::EOF>().is_some() {
+        false
+    } else {
+        panic_any(payload);
+    }
 }
 
 fn panic_any<T: std::any::Any + Send>(x: T) -> ! {

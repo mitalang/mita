@@ -16,6 +16,6 @@
   ; kill: send signal to pid
   (kill (muhe (pid sig) (sys_kill pid sig)))
 
-  ; raise: send signal to current process
-  (raise (muhe (sig) (sys_raise sig)))
+  ; raise_signal: send signal to current process
+  (raise_signal (muhe (sig) (sys_raise sig)))
 ))

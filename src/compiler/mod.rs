@@ -327,6 +327,9 @@ impl Compiler {
                         "movo" => {
                             self.compile_setq(kucha.clone(), is_tail)
                         }
+                        "guard" => self.compile_guard(kucha.clone()),
+                        "unwind_protect" => self.compile_unwind_protect(kucha.clone()),
+                        "raise" => self.compile_raise(kucha.clone()),
                         "sama" => {
                             let args = type_hint::proper_list(kucha.as_ref()).unwrap_or_else(|| {
                                 panic!("type hint: expected a proper argument list")
@@ -404,6 +407,63 @@ impl Compiler {
             self.emit_call(result_reg, call_reg, argc as u8);
         }
         result_reg
+    }
+
+    fn make_thunk(body: Rc<Expr>) -> Rc<Expr> {
+        upa(
+            tiga_expr(make_tiga("muhe")),
+            upa(Rc::new(Expr::Nil), upa(body, Rc::new(Expr::Nil))),
+        )
+    }
+
+    fn compile_thunk(&mut self, name: &str, body: Rc<Expr>) -> u8 {
+        let lambda = Self::make_thunk(body);
+        let func = self.compile_lambda(name, lambda);
+        let idx = self.func.const_pool.len();
+        self.func.const_pool.push(Value::Closure(Rc::new(Closure {
+            func: Rc::new(func),
+            upvalues: Vec::new(),
+        })));
+        let reg = self.alloc_temp();
+        self.emit_make_closure(reg, idx as u32);
+        reg
+    }
+
+    fn compile_guard(&mut self, args: Rc<Expr>) -> u8 {
+        let parts = type_hint::proper_list(args.as_ref())
+            .unwrap_or_else(|| panic!("guard: expected (handler body)"));
+        if parts.len() != 2 {
+            panic!("guard: expected handler and body");
+        }
+        let handler = self.compile_expr(parts[0].clone(), false);
+        let body = self.compile_thunk("guard_body", parts[1].clone());
+        let result = self.alloc_temp();
+        self.emit_guard(result, handler, body);
+        result
+    }
+
+    fn compile_unwind_protect(&mut self, args: Rc<Expr>) -> u8 {
+        let parts = type_hint::proper_list(args.as_ref())
+            .unwrap_or_else(|| panic!("unwind_protect: expected (body cleanup)"));
+        if parts.len() != 2 {
+            panic!("unwind_protect: expected body and cleanup");
+        }
+        let body = self.compile_thunk("unwind_body", parts[0].clone());
+        let cleanup = self.compile_thunk("unwind_cleanup", parts[1].clone());
+        let result = self.alloc_temp();
+        self.emit_unwind_protect(result, body, cleanup);
+        result
+    }
+
+    fn compile_raise(&mut self, args: Rc<Expr>) -> u8 {
+        let parts = type_hint::proper_list(args.as_ref())
+            .unwrap_or_else(|| panic!("raise: expected one value"));
+        if parts.len() != 1 {
+            panic!("raise: expected exactly one value");
+        }
+        let value = self.compile_expr(parts[0].clone(), false);
+        self.emit_raise(value);
+        X0
     }
 
     fn compile_if(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -815,6 +875,9 @@ impl Compiler {
                 | "quasiquote"
                 | "unquote"
                 | "unquote-splicing"
+                | "guard"
+                | "unwind_protect"
+                | "raise"
         )
     }
 
@@ -1005,6 +1068,24 @@ impl Compiler {
         self.func
             .bytecode
             .push(encode_u(OP_GETUPVAL, rd, idx));
+    }
+
+    fn emit_raise(&mut self, rs1: u8) {
+        self.func
+            .bytecode
+            .push(encode_r(OP_RAISE, X0, rs1, X0, 0));
+    }
+
+    fn emit_guard(&mut self, rd: u8, handler: u8, body: u8) {
+        self.func
+            .bytecode
+            .push(encode_r(OP_GUARD, rd, handler, body, 0));
+    }
+
+    fn emit_unwind_protect(&mut self, rd: u8, body: u8, cleanup: u8) {
+        self.func
+            .bytecode
+            .push(encode_r(OP_UNWIND_PROTECT, rd, body, cleanup, 0));
     }
 
     fn emit_getglobal(&mut self, rd: u8, name_idx: u32) {

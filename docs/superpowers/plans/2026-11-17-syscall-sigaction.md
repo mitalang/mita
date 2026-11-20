@@ -92,7 +92,7 @@ RED: builtins/sys.mita 不存在，子进程失败。
   (getgid (muhe () (sys_getgid)))
   (getegid (muhe () (sys_getegid)))
   (kill (muhe (pid sig) (sys_kill pid sig)))
-  (raise (muhe (sig) (sys_raise sig)))
+  (raise_signal (muhe (sig) (sys_raise sig)))
 ))
 ```
 
@@ -138,7 +138,7 @@ git commit -m "feat: add VM syscall and process builtins"
 #[test]
 fn signal_handler_runs_mita_closure() {
     let out = run_mita(
-        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(42));
 }
@@ -146,7 +146,7 @@ fn signal_handler_runs_mita_closure() {
 #[test]
 fn zero_arg_signal_handler() {
     let out = run_mita(
-        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise 10)",
+        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(43));
 }
@@ -261,7 +261,7 @@ git commit -m "feat: add native syscall and process runtime"
 - [x] **Step 1: 写失败测试**
 
 `tests/native_syscall_test.rs` 增加（构建输入包含 `sys.mita signal.mita`）：
-- `(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)` -> exit 42。
+- `(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)` -> exit 42。
 - 0 参数 handler -> 43。
 - 分别构建 x86_64；`MITA_TEST_CROSS=1` 时 aarch64/riscv64 qemu。
 

@@ -178,6 +178,30 @@ returns the syntax tree to compile.
   a compile error. Macros are a VM feature; the native backend does not support
   them yet.
 
+### Conditions (VM)
+
+```lisp
+(raise value)
+(guard handler body)
+(unwind_protect body cleanup)
+```
+
+- `raise` throws any MITA value.
+- `guard` runs `body`; on success it returns the body value, on error it calls
+  the one-argument closure `handler` with the error value.
+- `unwind_protect` runs `cleanup` whether `body` succeeds or fails. Cleanup's
+  value is ignored; a cleanup error overrides the body error.
+- Builtin/runtime errors are delivered to `guard` as strings; explicit `raise`
+  values keep their original type. Globals, files, and sockets are not rolled
+  back.
+- `body`, `handler`, and `cleanup` are compiled as closures, so M2 capture rules
+  apply (`movo` on a captured local is rejected).
+- Conditions are a VM feature. The tree interpreter and native backend do not
+  support them yet, and there are no source spans/stack traces yet.
+- The CLI prints runtime errors and continues the REPL instead of aborting.
+- The signal helper is named `raise_signal` (not `raise`) to avoid colliding
+  with the condition form.
+
 ### Library functions (odomu.mita)
 
 * `lawakucha` cadr (car of cdr)
@@ -251,7 +275,7 @@ mita build sys.mita signal.mita app.mita -o app
 (getppid)
 (getuid) (geteuid) (getgid) (getegid)
 (kill pid sig)
-(raise sig)
+(raise_signal sig)
 (syscall nr a1 a2 a3 a4 a5 a6) ; raw Linux syscall, 1-7 args
 (sys_exit code)           ; _exit, no cleanup
 (sigaction sig handler flags)
@@ -261,7 +285,7 @@ mita build sys.mita signal.mita app.mita -o app
 
 ```lisp
 (sigaction 10 (muhe (sig) (sys_exit 42)) 0)
-(raise 10)
+(raise_signal 10)
 ```
 
 The handler runs in signal context. Keep it simple: avoid allocation, `beru`, list/string operations, and other non async-signal-safe work. In the VM, the handler runs in a separate VM built from the globals snapshot taken when `sigaction` was registered, so it does not see later global changes. Native handlers call the compiled closure directly. Use this for flags, `syscall`, `sys_exit`, and similar primitives.

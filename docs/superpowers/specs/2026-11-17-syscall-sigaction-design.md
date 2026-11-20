@@ -43,7 +43,7 @@
   (getgid (muhe () (sys_getgid)))
   (getegid (muhe () (sys_getegid)))
   (kill (muhe (pid sig) (sys_kill pid sig)))
-  (raise (muhe (sig) (sys_raise sig)))
+  (raise_signal (muhe (sig) (sys_raise sig)))
 ))
 ```
 
@@ -151,7 +151,7 @@ mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags);
 - `(syscall SYS_getpid ...)` 与 `(getpid)` 一致（按 host arch 选择 syscall 号）。
 - `(sys_exit 42)` 在子进程中退出码 42。
 - 信号回调：
-  - 子进程程序：`(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)`
+  - 子进程程序：`(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)`
   - 断言 `status.code() == Some(42)`（不能只断言非零；默认信号死亡时 `code()` 是 `None`）。
   - 0 参数 handler 版本断言 `Some(43)`。
 

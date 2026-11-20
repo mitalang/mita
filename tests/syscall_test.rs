@@ -63,7 +63,7 @@ fn sys_exit_uses_process_exit() {
 #[test]
 fn signal_handler_runs_mita_closure() {
     let out = run_mita_with_signals(
-        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise 10)",
+        "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(42));
 }
@@ -71,7 +71,7 @@ fn signal_handler_runs_mita_closure() {
 #[test]
 fn zero_arg_signal_handler() {
     let out = run_mita_with_signals(
-        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise 10)",
+        "(sigaction 10 (muhe () (sys_exit 43)) 0) (raise_signal 10)",
     );
     assert_eq!(out.status.code(), Some(43));
 }

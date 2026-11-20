@@ -146,7 +146,7 @@ mita sys.mita signal.mita app.mita
 mita build sys.mita signal.mita app.mita -o app
 ```
 
-- `sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise`
+- `sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`
 - `signal.mita`: `sigaction`
 - direct builtins: `syscall` (1–7 args), `sys_exit`
 - native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
@@ -175,10 +175,11 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 ## VM ARCHITECTURE
 - **Register file**: 64 registers (X0=zero, X3=temp, X10-X17=arg regs, X18+=saved/local regs)
 - **Instruction set**: RISC-V style encoding (op[31:24], rd[23:18], rs1[17:12], rs2[11:6], funct3[5:0])
-- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL, GETGLOBAL, DEFGLOBAL, MAKE_CLOSURE, GETUPVAL
+- **Opcodes**: MV, LI, ADD, SUB, MUL, DIV, REM, ADDI, SEQ, SNE, SLT, SGT, SLE, SGE, CONS, CAR, CDR, LW, SW, BEQ, BNE, BLT, BGE, JAL, J, CALL, TAIL, RET, BUILTIN, SETGLOBAL, GETGLOBAL, DEFGLOBAL, MAKE_CLOSURE, GETUPVAL, RAISE, GUARD, UNWIND_PROTECT
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
 - **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Capture is by value; `movo` on a captured variable is a compile error. Tree and native do not support capturing closures yet.
+- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; `guard`/`unwind_protect` swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
 
 ## COMPILER
 - **Register allocation**: Linear scan, `next_reg` increments per allocation
