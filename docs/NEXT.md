@@ -168,33 +168,39 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/loop_test.rs`
 - [x] full `cargo test` green, commit with R7.3
 
-## Next: R7.4 — case dispatch
+## R7.4 — case dispatch (complete)
 
-Add `case` for multi-way dispatch on a key evaluated once.
+- [x] key evaluated once with datum lists
+- [x] atom and quoted-literal datums
+- [x] `else`, bare default expression, and no-match `nil`
+- [x] clause bodies can use locals and functions
+- [x] clean key-evaluation errors
+- [x] permanent tests in `tests/case_test.rs`
+- [x] full `cargo test` green, commit with R7.4
 
-```lisp
-(case 2
-  ((1) 'one)
-  ((2 3) 'two-or-three)
-  (else 'other))   ; => two-or-three
-```
+## Next: R7.5 — filesystem write/delete/dir helpers
 
-- `(case key ((datum ...) expr) ... (else expr))`.
-- `key` is evaluated exactly once.
-- Datums are literal atoms (numbers, strings, chars, symbols, booleans, nil) or
-  quoted literals; clauses may list several datums.
-- Comparison uses `shato` semantics.
-- `else` may be a bare atom or `(else expr)`; the last clause can also be a
-  bare expression.
-- No matching clause and no else returns `nil`.
-- Clauses compile non-tail for simplicity; the result is returned normally.
-- VM-only for now; native `case` is deferred.
+Extend the syscall library with practical filesystem operations. All paths and
+contents are strings; failures are clean `io` errors.
+
+- `(sys_write_file path content)` → number of bytes written (truncates).
+- `(sys_append_file path content)` → number of bytes appended.
+- `(sys_delete_file path)` → `da`/`nye`.
+- `(sys_rename_file from to)` → `da`/`nye`.
+- `(sys_mkdir path)` → `da`/`nye` (recursive create).
+- `(sys_is_dir path)` → `da`/`nye`.
+- `(sys_file_size path)` → number or a clean `io` error.
+- `(sys_list_dir path)` → list of entry name strings, sorted for determinism.
+- Missing paths and non-string arguments are clean errors.
+- VM-only; native filesystem builtins are deferred.
 
 Acceptance:
-- [ ] number case selects the right clause
-- [ ] multiple datums in one clause work
-- [ ] string, char, symbol, bool, and nil keys work
-- [ ] `else` and no-match behavior
-- [ ] side-effecting key expression is evaluated once
-- [ ] permanent tests in `tests/case_test.rs`
-- [ ] full `cargo test` green, commit with R7.4
+- [ ] write then `sys_read_file` round-trip
+- [ ] append extends the file
+- [ ] `sys_file_size` matches the bytes written
+- [ ] mkdir + is-dir + list-dir show the created entries
+- [ ] delete and rename report `da`/`nye`
+- [ ] listing a missing directory is a clean `io` error
+- [ ] non-string arguments are clean type errors
+- [ ] permanent tests in `tests/file_test.rs`
+- [ ] full `cargo test` green, commit with R7.5

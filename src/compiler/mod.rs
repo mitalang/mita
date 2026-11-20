@@ -556,6 +556,9 @@ impl Compiler {
                         "while" => {
                             self.compile_while(kucha.clone())
                         }
+                        "case" => {
+                            self.compile_case(kucha.clone(), is_tail)
+                        }
                         "in" => {
                             self.compile_progn(kucha.clone(), is_tail)
                         }
@@ -886,6 +889,77 @@ impl Compiler {
             }
         }
 
+        result
+    }
+
+    fn compile_case(&mut self, args: Rc<Expr>, _is_tail: bool) -> u8 {
+        let key_expr = args.lawa();
+        let clauses = args.kucha();
+        let key_reg = self.compile_expr(key_expr, false);
+        let end = self.new_label();
+        let result = self.alloc_temp();
+        self.emit_mv(result, X0);
+
+        let mut current = clauses;
+        while !current.is_nil() {
+            let clause = current.lawa();
+            let remaining = current.kucha();
+            let head_is_else = clause
+                .lawa()
+                .get_atom()
+                .map(|tok| tok.text == "else")
+                .unwrap_or(false);
+            let is_bare_expr = clause.is_atom()
+                || !matches!(clause.lawa().as_ref(), Expr::Cons { .. });
+            if head_is_else || is_bare_expr {
+                let expr = if head_is_else {
+                    clause.kucha().lawa()
+                } else {
+                    clause.clone()
+                };
+                let reg = self.compile_expr(expr, false);
+                if reg != result {
+                    self.emit_mv(result, reg);
+                }
+                self.emit_j(&end);
+                break;
+            }
+
+            let datums = clause.lawa();
+            let expr = clause.kucha().lawa();
+            let clause_label = self.new_label();
+            let next_label = self.new_label();
+            let mut d = datums;
+            while !d.is_nil() {
+                let datum_expr = d.lawa();
+                let datum_value = if Self::is_quote_form(&datum_expr) {
+                    Self::expr_to_value(&datum_expr.kucha().lawa())
+                } else {
+                    Self::expr_to_value(&datum_expr)
+                };
+                let const_reg = self.alloc_temp();
+                let idx = self.add_const(datum_value);
+                self.emit_li(const_reg, idx as u32);
+                let cmp_reg = self.alloc_temp();
+                self.emit_seq(cmp_reg, key_reg, const_reg);
+                self.emit_branch_if_true(cmp_reg, &clause_label);
+                d = d.kucha();
+            }
+            self.emit_j(&next_label);
+            self.emit_label(&clause_label);
+            let reg = self.compile_expr(expr, false);
+            if reg != result {
+                self.emit_mv(result, reg);
+            }
+            self.emit_j(&end);
+            self.emit_label(&next_label);
+            if remaining.is_nil() {
+                break;
+            }
+            current = remaining;
+        }
+
+        self.emit_label(&end);
         result
     }
 
@@ -1305,6 +1379,7 @@ impl Compiler {
                 | "movo"
                 | "letrec"
                 | "while"
+                | "case"
                 | "muhe"
                 | "sama"
                 | "sada"
@@ -1563,6 +1638,17 @@ impl Compiler {
         let idx = self.add_const(Value::Bool(true));
         self.emit_li(true_reg, idx as u32);
         self.emit_bne(reg, true_reg, label);
+    }
+
+    fn emit_seq(&mut self, rd: u8, rs1: u8, rs2: u8) {
+        self.push_inst(encode_r(OP_SEQ, rd, rs1, rs2, 0));
+    }
+
+    fn emit_branch_if_true(&mut self, reg: u8, label: &str) {
+        let false_reg = self.alloc_temp();
+        let idx = self.add_const(Value::Bool(false));
+        self.emit_li(false_reg, idx as u32);
+        self.emit_bne(reg, false_reg, label);
     }
 
     fn emit_bne(&mut self, rs1: u8, rs2: u8, label: &str) {

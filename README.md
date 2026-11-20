@@ -294,6 +294,22 @@ p                     ; => #<point 1 9>
 - `movo` updates enclosing `zido`/`letrec` cells and globals.
 - Nested loops work. Native `while` is deferred.
 
+### Case dispatch (VM)
+
+```lisp
+(case 2
+  ((1) 'one)
+  ((2 3) 'two-or-three)
+  (else 'other))   ; => two-or-three
+```
+
+- `(case key ((datum ...) expr) ... (else expr))`.
+- The key is evaluated once; datums are literals or quoted literals.
+- Comparison uses `shato` semantics.
+- A bare final expression or `(else expr)` is the default; no match returns
+  `nil`.
+- VM-only; native `case` is deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

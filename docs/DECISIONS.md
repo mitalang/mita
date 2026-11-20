@@ -68,6 +68,9 @@ and the roadmap, write it down here, and continue.
 - `case` evaluates its key once, compares datums with `shato` semantics, and
   returns `nil` when nothing matches and there is no `else`. Native `case` is
   deferred.
+- Filesystem helpers use Rust `std::fs`, return booleans for predictably
+  fallible mutations, and raise clean `io` errors for inspection failures.
+  `sys_list_dir` sorts entry names.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are
