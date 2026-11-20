@@ -218,6 +218,30 @@ impl Compiler {
         names
     }
 
+    fn resolve_import(path: &str) -> std::path::PathBuf {
+        let direct = std::path::PathBuf::from(path);
+        let mut candidates = vec![direct.clone()];
+        if direct.is_relative() {
+            if let Ok(search) = std::env::var("MITA_PATH") {
+                for dir in search.split(':').filter(|dir| !dir.is_empty()) {
+                    candidates.push(std::path::PathBuf::from(dir).join(path));
+                }
+            }
+        }
+        for candidate in &candidates {
+            if candidate.is_file() {
+                return std::fs::canonicalize(candidate)
+                    .unwrap_or_else(|_| candidate.clone());
+            }
+        }
+        let searched = candidates
+            .iter()
+            .map(|candidate| candidate.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        panic!("import: failed to find '{}' (searched: {})", path, searched);
+    }
+
     fn import_file(&mut self, args: Rc<Expr>, globals: &mut HashMap<String, Value>) {
         let path = args
             .lawa()
@@ -226,11 +250,13 @@ impl Compiler {
             .unwrap_or_else(|| panic!("import: expected a string path"))
             .text
             .clone();
-        if !self.import_cache.insert(path.clone()) {
+        let resolved = Self::resolve_import(&path);
+        let key = resolved.display().to_string();
+        if !self.import_cache.insert(key) {
             return;
         }
-        let source = std::fs::read_to_string(&path)
-            .unwrap_or_else(|err| panic!("import: failed to read {}: {}", path, err));
+        let source = std::fs::read_to_string(&resolved)
+            .unwrap_or_else(|err| panic!("import: failed to read {}: {}", resolved.display(), err));
         let exprs = Self::parse_source(&source);
         let mut body = Rc::new(Expr::Nil);
         for expr in exprs.into_iter().rev() {

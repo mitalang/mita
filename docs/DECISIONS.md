@@ -85,6 +85,9 @@ and the roadmap, write it down here, and continue.
   program behavior. Builtins are not traced.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
   directories. The cache key is the canonical path. No package registry.
+- `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
+  writes, and socket creation are blocked with a clean `sandbox` error. It is
+  not a per-path or per-host policy engine.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

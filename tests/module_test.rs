@@ -1,4 +1,6 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -173,4 +175,89 @@ fn missing_import_is_a_clean_error() {
     let err = eval_vm_result("(import \"/definitely/missing/mita-file.mita\")")
         .expect_err("expected import error");
     assert!(err.contains("import"), "unexpected: {err}");
+    assert!(err.contains("searched"), "unexpected: {err}");
+}
+
+fn temp_dir_with(name: &str, content: &str) -> (PathBuf, PathBuf) {
+    let path = PathBuf::from(temp_file(name, content));
+    let dir = path.parent().unwrap().to_path_buf();
+    (dir, path)
+}
+
+fn run_cli(cwd: &Path, search: Option<&Path>, script: &str) -> String {
+    let dir = PathBuf::from(temp_file("main.mita", script))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let script_path = dir.join("main.mita");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mita"));
+    command.current_dir(cwd).arg(&script_path);
+    match search {
+        Some(path) => {
+            command.env("MITA_PATH", path);
+        }
+        None => {
+            command.env_remove("MITA_PATH");
+        }
+    }
+    let out = command.output().unwrap();
+    assert!(
+        out.status.success(),
+        "mita failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+#[test]
+fn import_searches_mita_path() {
+    let (lib_dir, _) = temp_dir_with(
+        "lib.mita",
+        "(module lib (sada ((f (muhe () 9)))))",
+    );
+    let cwd = std::env::temp_dir();
+    let out = run_cli(
+        &cwd,
+        Some(&lib_dir),
+        "(import \"lib.mita\")
+(lib/f)",
+    );
+    assert_eq!(out.trim(), "9");
+    let _ = std::fs::remove_dir_all(&lib_dir);
+}
+
+#[test]
+fn cwd_import_wins_over_mita_path() {
+    let (cwd_dir, _) = temp_dir_with(
+        "local.mita",
+        "(module local (sada ((value (muhe () 1)))))",
+    );
+    let (search_dir, _) = temp_dir_with(
+        "local.mita",
+        "(module local (sada ((value (muhe () 2)))))",
+    );
+    let out = run_cli(
+        &cwd_dir,
+        Some(&search_dir),
+        "(import \"local.mita\")
+(local/value)",
+    );
+    assert_eq!(out.trim(), "1");
+    let _ = std::fs::remove_dir_all(&cwd_dir);
+    let _ = std::fs::remove_dir_all(&search_dir);
+}
+
+#[test]
+fn import_cache_uses_the_canonical_path() {
+    let (cwd_dir, path) = temp_dir_with("count.mita", "(movo count (celi count 1))");
+    let script = format!(
+        "(movo count 0)
+(import \"count.mita\")
+(import \"{}\")
+count",
+        path.display()
+    );
+    let out = run_cli(&cwd_dir, None, &script);
+    assert_eq!(out.trim(), "1");
+    let _ = std::fs::remove_dir_all(&cwd_dir);
 }

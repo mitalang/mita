@@ -123,9 +123,10 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 ### R11. Ecosystem and platform
 
 - [ ] Package manager and registry
-- [ ] Concurrency/async; non-blocking HTTP server
-- [ ] Cross-platform (Windows/macOS; VM currently Unix-centric)
-- [ ] Sandboxing and FFI safety policy
+- [x] R11.1: `MITA_PATH` import search paths and canonical import cache
+- [ ] Concurrency/async; non-blocking HTTP server (deferred)
+- [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
+- [ ] R11.2: sandbox mode and FFI safety policy
 
 ## Execution rule
 

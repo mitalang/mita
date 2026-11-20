@@ -452,8 +452,11 @@ math/pi          ; => 3
 - Mutual recursion inside a module works. Other modules call in with
   `other/name`.
 - Module names cannot contain `/`; nested modules are not supported.
-- No `import`/`export`/load path/cache yet; files are still loaded by the CLI in
-  order. Macros are currently global, not module-scoped.
+- `(import "path")` resolves against the CWD first, then each directory in
+  `MITA_PATH` (colon-separated). Imports are cached by canonical path, so the
+  same file is compiled once.
+- `(export ...)` is accepted but visibility is not enforced. Macros are
+  currently global, not module-scoped.
 - Modules are VM-only; tree and native do not support them.
 
 ### Macros (VM)

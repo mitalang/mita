@@ -237,24 +237,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green, commit with R10.2
 - [x] R10 tooling remainder (LSP/formatter/docstrings) deferred
 
-## Next: R11.1 — import load paths
+## R11.1 — import load paths (complete)
 
-Make `(import "path")` usable for small local packages without absolute paths.
+- [x] imports resolve from the CWD first, then `MITA_PATH`
+- [x] colon-separated search directories; empty entries ignored
+- [x] cache keyed by canonical path (relative/absolute duplicates compile once)
+- [x] missing imports list the searched paths
+- [x] CLI search-path/CWD-priority/cache tests
+- [x] full `cargo test` green, commit with R11.1
 
-- Resolution order: as written (absolute or relative to the process CWD), then
-  each directory in `MITA_PATH` (colon-separated), in order.
-- The cache key becomes the canonical resolved path, so importing the same
-  file through different spellings compiles it once.
-- Missing imports report the searched paths in a clean `import` error.
-- `MITA_PATH` is read at compile time for each import.
-- Keep `(import ...)` top-level-only and VM-only.
-- No registry, download, or version resolution yet.
+## Next: R11.2 — sandbox mode
+
+Add a coarse runtime sandbox for untrusted scripts.
+
+- `--sandbox` enables it for VM execution.
+- Dangerous builtins raise a clean `sandbox` runtime error instead of running:
+  FFI (`mite`, `mite_str`), process/shell (`sys_system`), filesystem access
+  (`sys_read_file`, `sys_write_file`, `sys_append_file`, `sys_delete_file`,
+  `sys_rename_file`, `sys_mkdir`, `sys_is_dir`, `sys_file_size`,
+  `sys_list_dir`, `sys_file_exists`), environment writes (`sys_setenv`,
+  `sys_unsetenv`), and socket creation (`sys_listen`, `sys_accept`,
+  `sys_connect`).
+- Pure language features and arithmetic/strings/containers keep working.
+- The error message names the blocked builtin.
+- Sandbox is VM-only; native has no sandbox flag in this slice.
+- This is a coarse capability switch, not a path/network policy engine.
 
 Acceptance:
-- [ ] `(import "lib.mita")` finds `lib.mita` in a `MITA_PATH` directory
-- [ ] a relative import still resolves from the CWD first
-- [ ] importing the same file via relative and `MITA_PATH` forms compiles once
-- [ ] missing imports mention the search paths
-- [ ] CLI tests set `MITA_PATH` for an isolated subprocess
-- [ ] permanent tests in `tests/module_test.rs`
-- [ ] full `cargo test` green, commit with R11.1
+- [ ] `--sandbox -e "(celi 1 2)"` still prints `3`
+- [ ] `--sandbox -e "(sys_system \"true\")"` is a clean `sandbox` error
+- [ ] `--sandbox` blocks `mite`, `sys_read_file`, `sys_connect`
+- [ ] without `--sandbox` the same calls behave normally
+- [ ] stderr names the blocked builtin
+- [ ] permanent tests in `tests/sandbox_test.rs`
+- [ ] full `cargo test` green, commit with R11.2
