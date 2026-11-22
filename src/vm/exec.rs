@@ -70,7 +70,7 @@ impl VM {
                     self.libraries.insert(path.to_string(), lib);
                 }
                 Err(e) => {
-                    panic!("mite: failed to load library '{}': {}", path, e);
+                    runtime_error("ffi", format!("mite: failed to load library '{}': {}", path, e));
                 }
             }
         }

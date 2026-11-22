@@ -1388,6 +1388,9 @@ impl Compiler {
             "get-output-string" => Some(141),
             "close-port" => Some(142),
             "function-doc" => Some(143),
+            "error?" => Some(144),
+            "error-kind" => Some(145),
+            "error-message" => Some(146),
             _ => None,
         }
     }

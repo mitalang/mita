@@ -632,8 +632,12 @@ returns the syntax tree to compile.
   Inspect them with `lawa`/`kucha`. Explicit `upano` values keep their original
   type.
 - `platasi` only catches language-level errors (`RuntimeError`, `mita::Error`,
-  and explicit `upano`); internal Rust panics are rethrown. Some legacy
-  syscall/FFI error paths still panic with plain strings and are not catchable.
+  and explicit `upano`); internal Rust panics are rethrown. Syscall and FFI
+  errors are normal `RuntimeError`s and are catchable.
+- `(error? x)`, `(error-kind e)`, and `(error-message e)` inspect the
+  `(error kind "message")` value.
+- `(handler-case body e handler)` is a convenience macro for
+  `(platasi (muhe (e) handler) body)`.
 - Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
   one-argument closure. Captured locals follow M2 closure rules: `movo` inside

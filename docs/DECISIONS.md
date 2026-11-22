@@ -109,6 +109,9 @@ and the roadmap, write it down here, and continue.
   lists are packed by the C runtime, not by MLIR loops.
 - Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
   unchanged in the VM.
+- Structured errors are `(error kind "message")` lists; `error?`,
+  `error-kind`, and `error-message` are the stable accessors. `handler-case`
+  is sugar for `platasi`.
 - Canonical keywords are Hilichurlian: `platashato`/`nyeplata`/`nyeplatatomo`,
   `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`, `upano`, `tigasada`,
   `movoin`, `valomovo`, `samasada`, `muhemovo`. Old English spellings are not

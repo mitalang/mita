@@ -229,3 +229,7 @@
                 `(zido ((,v ,(lawa xs)))
                    (ka ,v ,v ,(build (kucha xs))))))))))
     (build args)))
+
+; handler-case: platasi with a more conventional argument order
+(samasada handler-case (body var handler)
+  `(platasi (muhe (,var) ,handler) ,body))

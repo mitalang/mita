@@ -359,9 +359,16 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/keywords_test.rs`
 - [x] full `cargo test` green (460 tests)
 
+## R1 cleanup (complete)
+
+- [x] syscall/FFI panics converted to `RuntimeError`
+- [x] `error?` / `error-kind` / `error-message`
+- [x] `handler-case` macro in `odomu.mita`
+- [x] guards can catch syscall/FFI failures
+- [x] full `cargo test` green (463 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R1: remaining syscall/FFI legacy panics; optional condition value type
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R5.6: file and input ports

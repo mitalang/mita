@@ -151,6 +151,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("get-output-string", builtin_get_output_string);
     vm.register_builtin("close-port", builtin_close_port);
     vm.register_builtin("function-doc", builtin_function_doc);
+    vm.register_builtin("error?", builtin_error_p);
+    vm.register_builtin("error-kind", builtin_error_kind);
+    vm.register_builtin("error-message", builtin_error_message);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -293,10 +296,10 @@ fn syscall_arg(args: &[Value], index: usize) -> libc::c_long {
 
 fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
     if args.is_empty() {
-        panic!("syscall expects at least 1 argument");
+        runtime_error("io", format!("syscall expects at least 1 argument"));
     }
     if args.len() > 7 {
-        panic!("syscall supports at most 7 arguments, got {}", args.len());
+        runtime_error("io", format!("syscall supports at most 7 arguments, got {}", args.len()));
     }
     let nr = args[0].as_number() as libc::c_long;
     let result = unsafe {
@@ -342,7 +345,7 @@ fn builtin_sys_kill(_vm: &mut VM, args: &[Value]) -> Value {
     let sig = args[1].as_number() as libc::c_int;
     let result = unsafe { libc::kill(pid, sig) };
     if result != 0 {
-        panic!("kill failed: errno {}", std::io::Error::last_os_error());
+        runtime_error("io", format!("kill failed: errno {}", std::io::Error::last_os_error()));
     }
     Value::Nil
 }
@@ -351,7 +354,7 @@ fn builtin_sys_raise(_vm: &mut VM, args: &[Value]) -> Value {
     let sig = args[0].as_number() as libc::c_int;
     let result = unsafe { libc::raise(sig) };
     if result != 0 {
-        panic!("raise failed: errno {}", std::io::Error::last_os_error());
+        runtime_error("io", format!("raise failed: errno {}", std::io::Error::last_os_error()));
     }
     Value::Nil
 }
@@ -363,7 +366,7 @@ fn builtin_sys_exit(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 3 {
-        panic!("sigaction expects 3 arguments");
+        runtime_error("io", format!("sigaction expects 3 arguments"));
     }
     let sig = args[0].as_number() as libc::c_int;
     let disposition = match &args[1] {
@@ -373,12 +376,12 @@ fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
             closure: closure.clone(),
             arity: closure.func.num_params as usize,
         },
-        other => panic!("sigaction: unsupported handler {:?}", other),
+        other => runtime_error("io", format!("sigaction: unsupported handler {:?}", other)),
     };
     let flags = args[2].as_number() as libc::c_int;
     let globals = vm.globals_snapshot();
     if let Err(error) = crate::vm::signal::install(sig, disposition, flags, globals) {
-        panic!("sigaction: {}", error);
+        runtime_error("io", format!("sigaction: {}", error));
     }
     Value::Nil
 }
@@ -616,18 +619,18 @@ fn builtin_cons(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn get_lib_and_name<'a>(vm: &'a mut VM, args: &'a [Value]) -> (&'a libloading::Library, &'a str) {
     if args.len() < 2 {
-        panic!("mite: expected at least library path and function name");
+        runtime_error("ffi", format!("mite: expected at least library path and function name"));
     }
     let lib_path = match &args[0] {
         Value::String(s) | Value::Symbol(s) => s.as_ref(),
-        _ => panic!("mite: expected string library path, got {:?}", args[0]),
+        _ => runtime_error("io", format!("mite: expected string library path, got {:?}", args[0])),
     };
     let func_name = match &args[1] {
         Value::String(s) | Value::Symbol(s) => s.as_ref(),
-        _ => panic!("mite: expected string function name, got {:?}", args[1]),
+        _ => runtime_error("io", format!("mite: expected string function name, got {:?}", args[1])),
     };
     let lib = vm.get_library(lib_path)
-        .unwrap_or_else(|| panic!("mite: library not found: {}", lib_path));
+        .unwrap_or_else(|| runtime_error("ffi", format!("mite: library not found: {}", lib_path)));
     (lib, func_name)
 }
 
@@ -638,7 +641,7 @@ fn arg_num(arg: &Value) -> i64 {
 fn arg_str<'a>(arg: &'a Value) -> &'a str {
     match arg {
         Value::String(s) | Value::Symbol(s) => s.as_ref(),
-        _ => panic!("mite: expected string argument, got {:?}", arg),
+        _ => runtime_error("io", format!("mite: expected string argument, got {:?}", arg)),
     }
 }
 
@@ -651,7 +654,7 @@ fn builtin_ffi_exec(vm: &mut VM, args: &[Value]) -> Value {
             0 => {
                 let func: libloading::Symbol<unsafe extern "C" fn() -> i64> = lib
                     .get(func_name.as_bytes())
-                    .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                    .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                 func()
             }
             1 => {
@@ -659,17 +662,17 @@ fn builtin_ffi_exec(vm: &mut VM, args: &[Value]) -> Value {
                     Value::Number(_) => {
                         let func: libloading::Symbol<unsafe extern "C" fn(i64) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(arg_num(&cargs[0]))
                     }
                     Value::String(_) | Value::Symbol(_) => {
                         let s = CString::new(arg_str(&cargs[0])).unwrap();
                         let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(s.as_ptr())
                     }
-                    _ => panic!("mite: unsupported argument type: {:?}", cargs[0]),
+                    _ => runtime_error("io", format!("mite: unsupported argument type: {:?}", cargs[0])),
                 }
             }
             2 => {
@@ -677,21 +680,21 @@ fn builtin_ffi_exec(vm: &mut VM, args: &[Value]) -> Value {
                     (Value::Number(_), Value::Number(_)) => {
                         let func: libloading::Symbol<unsafe extern "C" fn(i64, i64) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(arg_num(&cargs[0]), arg_num(&cargs[1]))
                     }
                     (Value::Number(_), Value::String(_) | Value::Symbol(_)) => {
                         let s = CString::new(arg_str(&cargs[1])).unwrap();
                         let func: libloading::Symbol<unsafe extern "C" fn(i64, *const std::os::raw::c_char) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(arg_num(&cargs[0]), s.as_ptr())
                     }
                     (Value::String(_) | Value::Symbol(_), Value::Number(_)) => {
                         let s = CString::new(arg_str(&cargs[0])).unwrap();
                         let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char, i64) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(s.as_ptr(), arg_num(&cargs[1]))
                     }
                     (Value::String(_) | Value::Symbol(_), Value::String(_) | Value::Symbol(_)) => {
@@ -699,13 +702,13 @@ fn builtin_ffi_exec(vm: &mut VM, args: &[Value]) -> Value {
                         let s2 = CString::new(arg_str(&cargs[1])).unwrap();
                         let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char, *const std::os::raw::c_char) -> i64> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(s1.as_ptr(), s2.as_ptr())
                     }
-                    _ => panic!("mite: unsupported argument types: {:?}", cargs),
+                    _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
                 }
             }
-            n => panic!("mite: unsupported argument count: {} (max 2)", n),
+            n => runtime_error("ffi", format!("mite: unsupported argument count: {} (max 2)", n)),
         }
     };
 
@@ -849,7 +852,7 @@ fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
             0 => {
                 let func: libloading::Symbol<unsafe extern "C" fn() -> *const std::os::raw::c_char> = lib
                     .get(func_name.as_bytes())
-                    .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                    .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                 func()
             }
             1 => {
@@ -857,20 +860,20 @@ fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
                     Value::Number(_) => {
                         let func: libloading::Symbol<unsafe extern "C" fn(i64) -> *const std::os::raw::c_char> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(arg_num(&cargs[0]))
                     }
                     Value::String(_) | Value::Symbol(_) => {
                         let s = CString::new(arg_str(&cargs[0])).unwrap();
                         let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char) -> *const std::os::raw::c_char> = lib
                             .get(func_name.as_bytes())
-                            .unwrap_or_else(|e| panic!("mite: symbol not found '{}': {}", func_name, e));
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
                         func(s.as_ptr())
                     }
-                    _ => panic!("mite: unsupported argument type: {:?}", cargs[0]),
+                    _ => runtime_error("io", format!("mite: unsupported argument type: {:?}", cargs[0])),
                 }
             }
-            n => panic!("mite_str: unsupported argument count: {} (max 1)", n),
+            n => runtime_error("ffi", format!("mite_str: unsupported argument count: {} (max 1)", n)),
         }
     };
 
@@ -889,11 +892,11 @@ fn builtin_sys_listen(vm: &mut VM, args: &[Value]) -> Value {
     };
     let port = match &args[0] {
         Value::Number(n) => *n as u16,
-        Value::String(s) | Value::Symbol(s) => s.parse::<u16>().unwrap_or_else(|_| panic!("sys_listen: invalid port '{}'", s)),
-        _ => panic!("sys_listen: expected port number or string, got {:?}", args[0]),
+        Value::String(s) | Value::Symbol(s) => s.parse::<u16>().unwrap_or_else(|_| runtime_error("io", format!("sys_listen: invalid port '{}'", s))),
+        _ => runtime_error("io", format!("sys_listen: expected port number or string, got {:?}", args[0])),
     };
     let listener = std::net::TcpListener::bind((host, port))
-        .unwrap_or_else(|e| panic!("sys_listen: failed to bind {}:{}: {}", host, port, e));
+        .unwrap_or_else(|e| runtime_error("io", format!("sys_listen: failed to bind {}:{}: {}", host, port, e)));
     let fd = vm.alloc_fd();
     vm.sockets.insert(fd, Socket::Listener(listener));
     Value::Number(fd)
@@ -902,24 +905,24 @@ fn builtin_sys_listen(vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_sys_accept(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
     let socket = vm.sockets.remove(&fd)
-        .unwrap_or_else(|| panic!("sys_accept: invalid fd {}", fd));
+        .unwrap_or_else(|| runtime_error("io", format!("sys_accept: invalid fd {}", fd)));
     match socket {
         Socket::Listener(listener) => {
             let (stream, _) = listener.accept()
-                .unwrap_or_else(|e| panic!("sys_accept: failed to accept: {}", e));
+                .unwrap_or_else(|e| runtime_error("io", format!("sys_accept: failed to accept: {}", e)));
             vm.sockets.insert(fd, Socket::Listener(listener));
             let client_fd = vm.alloc_fd();
             vm.sockets.insert(client_fd, Socket::Stream(stream));
             Value::Number(client_fd)
         }
-        _ => panic!("sys_accept: fd {} is not a listener", fd),
+        _ => runtime_error("io", format!("sys_accept: fd {} is not a listener", fd)),
     }
 }
 
 fn builtin_sys_read(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
     let socket = vm.sockets.remove(&fd)
-        .unwrap_or_else(|| panic!("sys_read: invalid fd {}", fd));
+        .unwrap_or_else(|| runtime_error("io", format!("sys_read: invalid fd {}", fd)));
     match socket {
         Socket::Stream(mut stream) => {
             use std::io::Read;
@@ -934,7 +937,7 @@ fn builtin_sys_read(vm: &mut VM, args: &[Value]) -> Value {
             vm.sockets.insert(fd, Socket::Stream(stream));
             result
         }
-        _ => panic!("sys_read: fd {} is not a stream", fd),
+        _ => runtime_error("io", format!("sys_read: fd {} is not a stream", fd)),
     }
 }
 
@@ -942,10 +945,10 @@ fn builtin_sys_write(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
     let data = match &args[1] {
         Value::String(s) | Value::Symbol(s) => s.as_ref(),
-        _ => panic!("sys_write: expected string data, got {:?}", args[1]),
+        _ => runtime_error("io", format!("sys_write: expected string data, got {:?}", args[1])),
     };
     let socket = vm.sockets.remove(&fd)
-        .unwrap_or_else(|| panic!("sys_write: invalid fd {}", fd));
+        .unwrap_or_else(|| runtime_error("io", format!("sys_write: invalid fd {}", fd)));
     match socket {
         Socket::Stream(mut stream) => {
             use std::io::Write;
@@ -959,7 +962,7 @@ fn builtin_sys_write(vm: &mut VM, args: &[Value]) -> Value {
             vm.sockets.insert(fd, Socket::Stream(stream));
             result
         }
-        _ => panic!("sys_write: fd {} is not a stream", fd),
+        _ => runtime_error("io", format!("sys_write: fd {} is not a stream", fd)),
     }
 }
 
@@ -1167,7 +1170,7 @@ fn builtin_url_decode(_vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_sys_read_http(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
     let socket = vm.sockets.remove(&fd)
-        .unwrap_or_else(|| panic!("sys_read_http: invalid fd {}", fd));
+        .unwrap_or_else(|| runtime_error("io", format!("sys_read_http: invalid fd {}", fd)));
     match socket {
         Socket::Stream(mut stream) => {
             use std::io::Read;
@@ -1229,7 +1232,7 @@ fn builtin_sys_read_http(vm: &mut VM, args: &[Value]) -> Value {
             vm.sockets.insert(fd, Socket::Stream(stream));
             result
         }
-        _ => panic!("sys_read_http: fd {} is not a stream", fd),
+        _ => runtime_error("io", format!("sys_read_http: fd {} is not a stream", fd)),
     }
 }
 
@@ -2509,5 +2512,52 @@ fn builtin_function_doc(_vm: &mut VM, args: &[Value]) -> Value {
             "type",
             format!("function-doc: expected closure, got {}", other.type_name()),
         ),
+    }
+}
+
+fn error_parts<'a>(value: &'a Value) -> Option<(&'a Value, &'a Value)> {
+    let Value::Cons(head) = value else {
+        return None;
+    };
+    match &head.0 {
+        Value::Symbol(sym) if &**sym == "error" => {}
+        _ => return None,
+    }
+    let Value::Cons(kind_cell) = &head.1 else {
+        return None;
+    };
+    let Value::Cons(message_cell) = &kind_cell.1 else {
+        return None;
+    };
+    if !message_cell.1.is_nil() {
+        return None;
+    }
+    Some((&kind_cell.0, &message_cell.0))
+}
+
+fn builtin_error_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("error?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(error_parts(&args[0]).is_some())
+}
+
+fn builtin_error_kind(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("error-kind", "exactly 1 argument", args.len());
+    }
+    match error_parts(&args[0]) {
+        Some((kind, _)) => kind.clone(),
+        None => runtime_error("type", "error-kind: expected error value"),
+    }
+}
+
+fn builtin_error_message(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("error-message", "exactly 1 argument", args.len());
+    }
+    match error_parts(&args[0]) {
+        Some((_, message)) => message.clone(),
+        None => runtime_error("type", "error-message: expected error value"),
     }
 }

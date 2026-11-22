@@ -355,6 +355,44 @@ fn function_level_guard_thunk_still_cannot_create_a_global() {
 }
 
 #[test]
+fn error_accessors_inspect_structured_errors() {
+    assert_eq!(
+        eval_vm("(platasi (muhe (e) (error? e)) (gusha 1 0))"),
+        "da"
+    );
+    assert_eq!(
+        eval_vm("(platasi (muhe (e) (error-kind e)) (gusha 1 0))"),
+        "division-by-zero"
+    );
+    assert_eq!(
+        eval_vm("(platasi (muhe (e) (error-message e)) (gusha 1 0))"),
+        "\"div 0\""
+    );
+    assert_eq!(eval_vm("(error? 1)"), "nye");
+}
+
+#[test]
+fn handler_case_macro_wraps_platasi() {
+    let source = format!(
+        "{}\n(handler-case (gusha 1 0) e (error-message e))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "\"div 0\"");
+}
+
+#[test]
+fn guard_catches_legacy_syscall_and_ffi_errors() {
+    assert_eq!(
+        eval_vm("(platasi (muhe (e) (lawa (kucha e))) (sys_accept 999))"),
+        "io"
+    );
+    assert_eq!(
+        eval_vm("(platasi (muhe (e) (lawa (kucha e))) (mite \"/definitely/missing.so\" \"f\"))"),
+        "ffi"
+    );
+}
+
+#[test]
 fn guard_catches_builtin_error_and_vm_continues() {
     assert_eq!(
         eval_vm("(in (platasi (muhe (e) 1) (gusha unu 0)) (celi 1 2))"),
