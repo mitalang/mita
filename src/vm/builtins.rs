@@ -174,6 +174,10 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_utc_time", builtin_utc_time);
     vm.register_builtin("json-parse", builtin_json_parse);
     vm.register_builtin("json-stringify", builtin_json_stringify);
+    vm.register_builtin("regex-match?", builtin_regex_match);
+    vm.register_builtin("regex-find", builtin_regex_find);
+    vm.register_builtin("regex-replace", builtin_regex_replace);
+    vm.register_builtin("regex-split", builtin_regex_split);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3188,4 +3192,152 @@ fn builtin_json_stringify(_vm: &mut VM, args: &[Value]) -> Value {
         arity_error("json-stringify", "exactly 1 argument", args.len());
     }
     Value::String(json_stringify_value(&args[0], 0).into())
+}
+
+struct PosixRegex {
+    re: libc::regex_t,
+}
+
+impl Drop for PosixRegex {
+    fn drop(&mut self) {
+        unsafe { libc::regfree(&mut self.re) };
+    }
+}
+
+fn compile_regex(pattern: &str) -> PosixRegex {
+    let c_pattern = CString::new(pattern)
+        .unwrap_or_else(|_| runtime_error("regex", "pattern contains NUL"));
+    let mut re: libc::regex_t = unsafe { std::mem::zeroed() };
+    let code = unsafe { libc::regcomp(&mut re, c_pattern.as_ptr(), 1) };
+    if code != 0 {
+        let mut message = vec![0u8; 256];
+        unsafe {
+            libc::regerror(code, &re, message.as_mut_ptr() as *mut libc::c_char, message.len());
+        }
+        let end = message.iter().position(|byte| *byte == 0).unwrap_or(message.len());
+        let text = String::from_utf8_lossy(&message[..end]).into_owned();
+        runtime_error("regex", text);
+    }
+    PosixRegex { re }
+}
+
+fn regex_exec(regex: &PosixRegex, text: &str, offset: usize) -> Option<(usize, usize)> {
+    let bytes = text.as_bytes();
+    if offset > bytes.len() {
+        return None;
+    }
+    let c_text = CString::new(&bytes[offset..])
+        .unwrap_or_else(|_| runtime_error("regex", "text contains NUL"));
+    let mut matched: libc::regmatch_t = unsafe { std::mem::zeroed() };
+    let code = unsafe {
+        libc::regexec(
+            &regex.re,
+            c_text.as_ptr(),
+            1,
+            &mut matched,
+            0,
+        )
+    };
+    if code != 0 || matched.rm_so < 0 || matched.rm_eo < matched.rm_so {
+        return None;
+    }
+    Some((
+        offset + matched.rm_so as usize,
+        offset + matched.rm_eo as usize,
+    ))
+}
+
+fn builtin_regex_match(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("regex-match?", "exactly 2 arguments", args.len());
+    }
+    let pattern = expect_string("regex-match?", &args[0]);
+    let text = expect_string("regex-match?", &args[1]);
+    let regex = compile_regex(pattern);
+    Value::Bool(regex_exec(&regex, text, 0).is_some())
+}
+
+fn builtin_regex_find(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("regex-find", "exactly 2 arguments", args.len());
+    }
+    let pattern = expect_string("regex-find", &args[0]);
+    let text = expect_string("regex-find", &args[1]);
+    let regex = compile_regex(pattern);
+    match regex_exec(&regex, text, 0) {
+        Some((start, end)) => Value::String(
+            String::from_utf8_lossy(&text.as_bytes()[start..end])
+                .into_owned()
+                .into(),
+        ),
+        None => Value::Nil,
+    }
+}
+
+fn builtin_regex_replace(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 3 {
+        arity_error("regex-replace", "exactly 3 arguments", args.len());
+    }
+    let pattern = expect_string("regex-replace", &args[0]);
+    let text = expect_string("regex-replace", &args[1]);
+    let replacement = expect_string("regex-replace", &args[2]);
+    let regex = compile_regex(pattern);
+    let bytes = text.as_bytes();
+    let mut out = String::new();
+    let mut copied = 0usize;
+    let mut search = 0usize;
+    loop {
+        let Some((start, end)) = regex_exec(&regex, text, search) else {
+            break;
+        };
+        out.push_str(&String::from_utf8_lossy(&bytes[copied..start]));
+        out.push_str(replacement);
+        copied = end;
+        if end == start {
+            if let Some(ch) = text[end..].chars().next() {
+                out.push_str(&String::from_utf8_lossy(&bytes[end..end + ch.len_utf8()]));
+                copied = end + ch.len_utf8();
+                search = copied;
+            } else {
+                break;
+            }
+        } else {
+            search = end;
+        }
+    }
+    out.push_str(&String::from_utf8_lossy(&bytes[copied..]));
+    Value::String(out.into())
+}
+
+fn builtin_regex_split(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("regex-split", "exactly 2 arguments", args.len());
+    }
+    let pattern = expect_string("regex-split", &args[0]);
+    let text = expect_string("regex-split", &args[1]);
+    let regex = compile_regex(pattern);
+    let bytes = text.as_bytes();
+    let mut pieces = Vec::new();
+    let mut copied = 0usize;
+    let mut search = 0usize;
+    loop {
+        let Some((start, end)) = regex_exec(&regex, text, search) else {
+            break;
+        };
+        pieces.push(String::from_utf8_lossy(&bytes[copied..start]).into_owned());
+        copied = end;
+        if end == start {
+            if let Some(ch) = text[end..].chars().next() {
+                search = end + ch.len_utf8();
+            } else {
+                break;
+            }
+        } else {
+            search = end;
+        }
+    }
+    pieces.push(String::from_utf8_lossy(&bytes[copied..]).into_owned());
+    Value::Vector(Rc::new(RefCell::new(
+        pieces.into_iter().map(|piece| Value::String(piece.into())).collect(),
+    )))
 }

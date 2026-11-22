@@ -1548,6 +1548,10 @@ impl Compiler {
             "sys_utc_time" => Some(161),
             "json-parse" => Some(162),
             "json-stringify" => Some(163),
+            "regex-match?" => Some(164),
+            "regex-find" => Some(165),
+            "regex-replace" => Some(166),
+            "regex-split" => Some(167),
             _ => None,
         }
     }

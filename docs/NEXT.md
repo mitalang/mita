@@ -466,12 +466,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/json_test.rs`
 - [x] full `cargo test` green (502 tests)
 
+## R7.13d — regex (complete)
+
+- [x] `regex-match?`, `regex-find`, `regex-replace`, `regex-split`
+- [x] POSIX ERE via libc `regcomp`/`regexec`
+- [x] clean regex/type/arity errors
+- [x] permanent tests in `tests/regex_test.rs`
+- [x] full `cargo test` green (505 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
-- R7.12/R7.13d: `match`, regex
+- R7.12: `match`
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix

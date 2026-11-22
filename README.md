@@ -581,6 +581,20 @@ Load `odomu.mita` and `test.mita`, then use:
   vectors, and hash tables with string/symbol keys.
 - Malformed JSON and unsupported stringify values raise clean `json` errors.
 
+### Regex (VM, POSIX ERE)
+
+```lisp
+(regex-match? "^a.*z$" "abcz")       ; => da
+(regex-find "[0-9]+" "abc123def")    ; => "123"
+(regex-replace "[0-9]+" "a1b22c" "#") ; => "a#b#c"
+(regex-split "[,;]" "a,b;c")         ; => #("a" "b" "c")
+```
+
+- Uses the system POSIX extended regular expression engine.
+- `regex-replace` replaces every non-overlapping match with a literal string.
+- Invalid patterns and NUL-containing inputs raise clean `regex` errors.
+- Whole-match APIs only; capture groups are not exposed yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

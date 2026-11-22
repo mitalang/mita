@@ -99,7 +99,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R7.13a: `tigadada` sort
 - [x] R7.13b: date/time primitives (`sys_unix_time`, `sys_sleep_ms`, `sys_utc_time`)
 - [x] R7.13c: JSON parse/stringify
-- [ ] R7.13d: regex
+- [x] R7.13d: POSIX regex helpers
 
 ### R8. Runtime scalability
 
