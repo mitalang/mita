@@ -715,9 +715,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native output tests for display/write
 - [x] full `cargo test` green (591 tests)
 
+## R9.7 — native TCP sockets (complete)
+
+- [x] `sys_listen` (1/2 args), `sys_accept`, `sys_connect`
+- [x] `sys_read`, `sys_write`, `sys_close`, `sys_peer_addr`
+- [x] IPv4/IPv6 via `getaddrinfo`; `SO_REUSEADDR`; numeric peer addresses
+- [x] file descriptors are plain integers, matching `net.mita`
+- [x] native server integration test accepts, reads, writes, and reports peers
+- [x] full `cargo test` green (592 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: native sockets/HTTP; conditions/macros
+- R9: native HTTP helpers; conditions/macros
 - R11: cooperative tasks or threads; Windows/macOS support

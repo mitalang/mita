@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use mita::backend::build::{build_files, BuildOptions};
@@ -541,6 +541,75 @@ fn native_string_builtins() {
         run_program(source),
         "5\n\"el\"\n\"llo\"\nda\nnye\nfoo\n\"foo\"\n\"42\"\nhi  3\"x\"\"\"\nnil\n"
     );
+}
+
+#[test]
+fn native_tcp_server_accepts_and_replies() {
+    if !tools_available() {
+        return;
+    }
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+
+    let dir = tempdir();
+    let src = dir.join("server.mita");
+    std::fs::write(
+        &src,
+        format!(
+            "(zido ((fd (sys_listen {port} \"127.0.0.1\")))
+               (zido ((client (sys_accept fd)))
+                 (in
+                   (beru (sys_read client))
+                   (beru (sys_peer_addr client))
+                   (sys_write client \"native-pong\")
+                   (sys_close client)
+                   (sys_close fd))))"
+        ),
+    )
+    .unwrap();
+    let exe = dir.join("server");
+    build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe.clone(),
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    )
+    .unwrap();
+    let child = Command::new(&exe)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut stream = loop {
+        match TcpStream::connect(("127.0.0.1", port)) {
+            Ok(stream) => break stream,
+            Err(_) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(err) => panic!("native server did not start: {}", err),
+        }
+    };
+    stream.write_all(b"native-ping").unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert_eq!(response, "native-pong");
+    drop(stream);
+
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("native-ping"), "stdout: {stdout}");
+    assert!(stdout.contains("127.0.0.1"), "stdout: {stdout}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

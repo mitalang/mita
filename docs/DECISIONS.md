@@ -134,6 +134,10 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native sockets are thin POSIX wrappers over `getaddrinfo`/`socket`/`bind`/
+  `listen`/`accept`/`connect`/`read`/`write`/`close`. Descriptors are integers
+  and `sys_peer_addr` returns a numeric IP string. `net.mita` can run on the
+  native backend; `http.mita` still needs the HTTP-specific helpers.
 - Native string support mirrors the VM for `string_length`, `substring`,
   `string=?`, `string->symbol`, `symbol->string`, `number->string`, `display`,
   and `write`. Indices are Unicode scalar values; native still lacks chars,

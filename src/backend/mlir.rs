@@ -63,6 +63,13 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_number_to_string(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_display(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_write(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_listen(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_accept(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_connect(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_read(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_write(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_close(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_peer_addr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -829,6 +836,7 @@ impl<'a> FnCtx<'a> {
                 Builtin::Substring => self.gen_substring(&args),
                 Builtin::Display => self.gen_output("mita_display", &args),
                 Builtin::Write => self.gen_output("mita_write", &args),
+                Builtin::Listen => self.gen_sys_listen(&args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -1101,6 +1109,24 @@ impl<'a> FnCtx<'a> {
         self.body.push_str(&format!(
             "    {} = llvm.call @mita_string_eq({}, {}) : (!llvm.ptr, i64) -> {}\n",
             result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_sys_listen(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 1 && args.len() != 2 {
+            return Err("sys_listen: expected 1 or 2 arguments".to_string());
+        }
+        let port = self.gen_expr(&args[0])?;
+        let host = if args.len() == 2 {
+            self.gen_expr(&args[1])?
+        } else {
+            self.emit_nil()
+        };
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_sys_listen({}, {}) : ({}, {}) -> {}\n",
+            result, port, host, VALUE_TY, VALUE_TY, VALUE_TY
         ));
         Ok(result)
     }
@@ -1578,6 +1604,7 @@ enum Builtin {
     Substring,
     Display,
     Write,
+    Listen,
     Runtime { name: &'static str, arity: usize },
     Syscall,
 }
@@ -1719,6 +1746,13 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "string->symbol" => Builtin::Unary("mita_string_to_symbol"),
         "symbol->string" => Builtin::Unary("mita_symbol_to_string"),
         "number->string" => Builtin::Unary("mita_number_to_string"),
+        "sys_listen" => Builtin::Listen,
+        "sys_accept" => Builtin::Unary("mita_sys_accept"),
+        "sys_connect" => Builtin::Binary("mita_sys_connect"),
+        "sys_read" => Builtin::Unary("mita_sys_read"),
+        "sys_write" => Builtin::Binary("mita_sys_write"),
+        "sys_close" => Builtin::Unary("mita_sys_close"),
+        "sys_peer_addr" => Builtin::Unary("mita_sys_peer_addr"),
         "sys_getpid" => Builtin::Runtime {
             name: "mita_getpid",
             arity: 0,

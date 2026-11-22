@@ -16,6 +16,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/syscall.h>
+#include <sys/socket.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <errno.h>
 #include <unistd.h>
 
 #ifndef NSIG
@@ -245,6 +250,126 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
         mita_panic("call: arity mismatch");
     }
     return c->fn(c->env, args, argc);
+}
+
+static const struct mita_string *text_value(mita_value value, const char *what);
+
+static int64_t as_fd(mita_value value, const char *what) {
+    if (value.tag != MITA_TAG_INT) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected fd", what);
+        mita_panic(msg);
+    }
+    return value.payload;
+}
+
+static const char *port_text(mita_value value, char *buffer, size_t size) {
+    if (value.tag == MITA_TAG_INT) {
+        snprintf(buffer, size, "%lld", (long long)value.payload);
+        return buffer;
+    }
+    const struct mita_string *text = text_value(value, "port");
+    snprintf(buffer, size, "%s", text->data);
+    return buffer;
+}
+
+static int tcp_socket(const char *host, const char *port, int passive) {
+    struct addrinfo hints;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = passive ? AI_PASSIVE : 0;
+    struct addrinfo *result = 0;
+    if (getaddrinfo(host, port, &hints, &result) != 0) {
+        return -1;
+    }
+    int fd = -1;
+    for (struct addrinfo *it = result; it; it = it->ai_next) {
+        fd = socket(it->ai_family, it->ai_socktype, it->ai_protocol);
+        if (fd < 0) {
+            continue;
+        }
+        int one = 1;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+        if (passive) {
+            if (bind(fd, it->ai_addr, it->ai_addrlen) == 0 && listen(fd, 128) == 0) {
+                break;
+            }
+        } else if (connect(fd, it->ai_addr, it->ai_addrlen) == 0) {
+            break;
+        }
+        close(fd);
+        fd = -1;
+    }
+    freeaddrinfo(result);
+    return fd;
+}
+
+mita_value mita_sys_listen(mita_value port, mita_value host) {
+    char port_buffer[32];
+    const char *port_str = port_text(port, port_buffer, sizeof(port_buffer));
+    const char *host_str = "0.0.0.0";
+    if (host.tag == MITA_TAG_STRING || host.tag == MITA_TAG_SYMBOL) {
+        host_str = text_value(host, "sys_listen")->data;
+    }
+    return mita_int(tcp_socket(host_str, port_str, 1));
+}
+
+mita_value mita_sys_connect(mita_value host, mita_value port) {
+    char port_buffer[32];
+    const char *host_str = text_value(host, "sys_connect")->data;
+    const char *port_str = port_text(port, port_buffer, sizeof(port_buffer));
+    return mita_int(tcp_socket(host_str, port_str, 0));
+}
+
+mita_value mita_sys_accept(mita_value fd) {
+    int64_t raw = as_fd(fd, "sys_accept");
+    int client = accept((int)raw, 0, 0);
+    return mita_int(client);
+}
+
+mita_value mita_sys_read(mita_value fd) {
+    int64_t raw = as_fd(fd, "sys_read");
+    char buffer[65536];
+    ssize_t n = read((int)raw, buffer, sizeof(buffer));
+    if (n <= 0) {
+        return mita_nil();
+    }
+    return mita_string(buffer, (int64_t)n);
+}
+
+mita_value mita_sys_write(mita_value fd, mita_value data) {
+    int64_t raw = as_fd(fd, "sys_write");
+    const struct mita_string *text = text_value(data, "sys_write");
+    size_t sent = 0;
+    while (sent < (size_t)text->len) {
+        ssize_t n = write((int)raw, text->data + sent, (size_t)text->len - sent);
+        if (n <= 0) {
+            return mita_int(-1);
+        }
+        sent += (size_t)n;
+    }
+    return mita_int((int64_t)sent);
+}
+
+mita_value mita_sys_close(mita_value fd) {
+    int64_t raw = as_fd(fd, "sys_close");
+    return mita_int(close((int)raw));
+}
+
+mita_value mita_sys_peer_addr(mita_value fd) {
+    int64_t raw = as_fd(fd, "sys_peer_addr");
+    struct sockaddr_storage addr;
+    socklen_t len = sizeof(addr);
+    if (getpeername((int)raw, (struct sockaddr *)&addr, &len) != 0) {
+        return mita_string("?", 1);
+    }
+    char host[NI_MAXHOST];
+    if (getnameinfo((struct sockaddr *)&addr, len, host, sizeof(host), 0, 0,
+                    NI_NUMERICHOST) != 0) {
+        return mita_string("?", 1);
+    }
+    return mita_string(host, (int64_t)strlen(host));
 }
 
 #define MITA_FFI_CACHE 32

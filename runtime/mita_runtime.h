@@ -117,6 +117,15 @@ mita_value mita_number_to_string(mita_value value);
 mita_value mita_display(mita_value *args, int64_t argc);
 mita_value mita_write(mita_value *args, int64_t argc);
 
+/* TCP sockets (file descriptors are plain integers). */
+mita_value mita_sys_listen(mita_value port, mita_value host);
+mita_value mita_sys_accept(mita_value fd);
+mita_value mita_sys_connect(mita_value host, mita_value port);
+mita_value mita_sys_read(mita_value fd);
+mita_value mita_sys_write(mita_value fd, mita_value data);
+mita_value mita_sys_close(mita_value fd);
+mita_value mita_sys_peer_addr(mita_value fd);
+
 /* FFI: call a C function from a shared library with 0-2 int/string args.
  * The int variant returns a number; the str variant wraps a char* result. */
 mita_value mita_ffi_int(mita_value lib, mita_value name, mita_value *args,
