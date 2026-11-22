@@ -533,12 +533,23 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/gc_test.rs`
 - [x] full `cargo test` green (521 tests)
 
+## R8.2b/c — arena and incremental tri-color (complete)
+
+- [x] strong arena keeps tracked containers/cells until sweep
+- [x] `(gc)` marks VM roots and sweeps all unmarked tracked nodes
+- [x] `(gc-start)` / `(gc-step n)` / `(gc-finish)` incremental marking
+- [x] write barriers on vector/hash/struct/cell/global stores
+- [x] new allocations during marking are shaded
+- [x] permanent tests in `tests/gc_test.rs` and `tests/gc_incremental_test.rs`
+- [x] full `cargo test` green (524 tests)
+- [ ] R8.2d: run marker work on parallel threads
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
-- R8.2b/c: arena mark-sweep and concurrent tri-color GC
+- R8.2d: parallel marker threads
 - R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter

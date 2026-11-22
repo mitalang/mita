@@ -107,8 +107,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] `odomu.mita` now fits (max function 42 registers, was 105)
 - [ ] R8.2: register spilling for deeply nested expressions (deferred)
 - [x] R8.2a: non-moving cycle collector (`gc`, `gc-count`, `DROPCELL`)
-- [ ] R8.2b: arena + non-moving mark-sweep
-- [ ] R8.2c: Go-style concurrent tri-color mark-sweep
+- [x] R8.2b: strong arena + non-moving mark-sweep
+- [x] R8.2c: incremental tri-color marking + write barriers
+- [ ] R8.2d: parallel/concurrent marker threads
 - [ ] Memory model for native runtime (deferred)
 - [x] Benchmark smoke tests and 30s regression thresholds
 

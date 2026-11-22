@@ -1578,6 +1578,9 @@ impl Compiler {
             "regex-split" => Some(167),
             "gc" => Some(168),
             "gc-count" => Some(169),
+            "gc-start" => Some(170),
+            "gc-step" => Some(171),
+            "gc-finish" => Some(172),
             _ => None,
         }
     }

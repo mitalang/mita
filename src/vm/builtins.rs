@@ -180,6 +180,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("regex-split", builtin_regex_split);
     vm.register_builtin("gc", builtin_gc);
     vm.register_builtin("gc-count", builtin_gc_count);
+    vm.register_builtin("gc-start", builtin_gc_start);
+    vm.register_builtin("gc-step", builtin_gc_step);
+    vm.register_builtin("gc-finish", builtin_gc_finish);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1747,6 +1750,7 @@ fn builtin_vector_set(_vm: &mut VM, args: &[Value]) -> Value {
         }
         items[index as usize] = value.clone();
     }
+    crate::vm::gc::shade_value(&value);
     value
 }
 
@@ -1835,6 +1839,7 @@ fn builtin_hash_set(_vm: &mut VM, args: &[Value]) -> Value {
     let key = expect_hash_key("hash-set!", &args[1]);
     let value = args[2].clone();
     table.borrow_mut().insert(key, value.clone());
+    crate::vm::gc::shade_value(&value);
     value
 }
 
@@ -2140,6 +2145,7 @@ fn builtin_struct_set(_vm: &mut VM, args: &[Value]) -> Value {
         }
         record.fields[index as usize] = value.clone();
     }
+    crate::vm::gc::shade_value(&value);
     value
 }
 
@@ -3353,4 +3359,29 @@ fn builtin_gc_count(vm: &mut VM, args: &[Value]) -> Value {
         arity_error("gc-count", "no arguments", args.len());
     }
     Value::Number(vm.gc_count() as i64)
+}
+
+fn builtin_gc_start(vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("gc-start", "no arguments", args.len());
+    }
+    Value::Number(vm.gc_start() as i64)
+}
+
+fn builtin_gc_step(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("gc-step", "exactly 1 argument", args.len());
+    }
+    let limit = expect_index("gc-step", &args[0]);
+    if limit < 0 {
+        runtime_error("range", "gc-step: negative step");
+    }
+    Value::Number(vm.gc_step(limit as usize) as i64)
+}
+
+fn builtin_gc_finish(vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("gc-finish", "no arguments", args.len());
+    }
+    Value::Number(vm.gc_finish() as i64)
 }

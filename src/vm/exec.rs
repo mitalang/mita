@@ -145,7 +145,7 @@ impl VM {
         }
     }
 
-    pub fn gc(&mut self) -> usize {
+    fn gc_roots(&self) -> Vec<Value> {
         let mut roots = Vec::new();
         roots.extend(self.regs.iter().cloned());
         roots.extend(self.stack.iter().cloned());
@@ -158,7 +158,25 @@ impl VM {
             roots.extend(frame.closure.upvalues.iter().map(|cell| cell.borrow().clone()));
             roots.extend(frame.closure.func.const_pool.iter().cloned());
         }
+        roots
+    }
+
+    pub fn gc(&mut self) -> usize {
+        let roots = self.gc_roots();
+        crate::vm::gc::finish_marking();
         crate::vm::gc::collect_cycles(&roots)
+    }
+
+    pub fn gc_start(&self) -> usize {
+        crate::vm::gc::start_marking(&self.gc_roots())
+    }
+
+    pub fn gc_step(&self, limit: usize) -> usize {
+        crate::vm::gc::mark_step(limit)
+    }
+
+    pub fn gc_finish(&mut self) -> usize {
+        crate::vm::gc::finish_marking()
     }
 
     pub fn gc_count(&self) -> usize {
@@ -623,6 +641,7 @@ impl VM {
                         runtime_error("undefined-variable", format!("undefined variable: {}", name));
                     }
                     let val = self.reg(decode_rd(inst)).clone();
+                    crate::vm::gc::shade_value(&val);
                     self.globals.insert(name, val);
                 }
                 OP_GETGLOBAL => {
@@ -645,6 +664,7 @@ impl VM {
                         _ => panic!("defglobal: expected symbol"),
                     };
                     let val = self.reg(decode_rd(inst)).clone();
+                    crate::vm::gc::shade_value(&val);
                     self.globals.insert(name, val);
                 }
                 OP_MAKE_CLOSURE => {
@@ -680,6 +700,7 @@ impl VM {
                     let idx = decode_imm18(inst) as usize;
                     let val = self.reg(decode_rd(inst)).clone();
                     let cell = self.frame().closure.upvalues[idx].clone();
+                    crate::vm::gc::shade_value(&val);
                     *cell.borrow_mut() = val;
                 }
                 OP_LOADCELL => {
@@ -691,6 +712,7 @@ impl VM {
                     let slot = decode_imm18(inst) as usize;
                     let val = self.reg(decode_rd(inst)).clone();
                     let cell = self.frame().cells[slot].clone();
+                    crate::vm::gc::shade_value(&val);
                     *cell.borrow_mut() = val;
                 }
                 OP_DROPCELL => {

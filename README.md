@@ -617,13 +617,17 @@ Phase 1 is a non-moving cycle collector:
 (gc-count)  ; number of live tracked nodes
 ```
 
+- Phase 1: cycle collection.
+- Phase 2: the registry is a strong arena; `(gc)` marks from VM roots and
+  sweeps every unmarked tracked node, not only cycles.
+- Phase 3: incremental tri-color marking with write barriers:
+  `(gc-start)`, `(gc-step n)`, `(gc-finish)`.
 - Tracks vectors, hash tables, structs, and closure/local cells.
-- Marks from VM registers, frames, cells, globals, and the value stack.
-- Clears children of unreachable tracked nodes, breaking `Rc` cycles.
 - Does not move objects, so FFI pointers and sockets are unaffected.
 - Top-level forms clear discarded temporaries, and `zido`/`letrec`/`zidodomu`
   drop out-of-scope cells so they cannot pin garbage.
-- Arena mark-sweep and concurrent tri-color phases are still future work.
+- Marking is cooperative/incremental (mutator steps); parallel marker threads
+  are still future work.
 
 ### Built in function
 
