@@ -42,7 +42,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Module-local name resolution and mutual recursion
 - [x] `movoin` / `valomovo` / relative-path loading / cache
 - [x] R3.5a: Module-scoped macros
-- [ ] R3.5b: Split `odomu.mita` into importable modules (deferred)
+- [x] R3.5b: Split `odomu.mita` into core/macros/lib modules
 - [x] R3 core complete
 
 ### R4. Numeric tower

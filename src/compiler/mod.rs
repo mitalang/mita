@@ -314,6 +314,9 @@ impl Compiler {
             if let Some(head) = form.lawa().get_atom() {
                 match head.text.as_str() {
                     "sada" => {
+                        if allow_module {
+                            let _ = self.macros.borrow_mut().ctx.eval_toplevel(form.clone());
+                        }
                         Self::compile_muhe_into(self, form.kucha(), globals);
                         self.next_reg = X18;
                         continue;

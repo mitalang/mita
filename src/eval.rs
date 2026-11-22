@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use crate::token::{Token, TokenType, make_token, make_tiga};
 use crate::expr::{Expr, upa, tiga_expr};
 use crate::elementary::{eval_init, lookup_elementary, Error};
+use crate::parser::Parser;
 use crate::type_hint;
 
 fn errorf(msg: &str, arg: &str) -> ! {
@@ -21,6 +23,7 @@ pub struct Context {
     pub max_stack_depth: usize,
     tail_expr: Option<Rc<Expr>>,
     in_tail_position: bool,
+    import_cache: HashSet<String>,
 }
 
 const TOP: &str = "<top>";
@@ -34,6 +37,7 @@ impl Context {
             max_stack_depth: depth,
             tail_expr: None,
             in_tail_position: false,
+            import_cache: HashSet::new(),
         };
         c.push(TOP.to_string(), Rc::new(Expr::Nil));
 
@@ -270,6 +274,14 @@ impl Context {
             return self.get(t);
         }
         if let Some(ref tiga) = expr.lawa().get_atom() {
+            if tiga.text == "movoin" {
+                let arg = expr.kucha().lawa();
+                let path = arg
+                    .get_atom()
+                    .filter(|tok| tok.typ == TokenType::String)
+                    .unwrap_or_else(|| errorf("movoin: expected a string path", ""));
+                return self.eval_import(&path.text);
+            }
             if tiga.text == "sada" {
                 self.in_tail_position = true;
                 return self.apply("sada", expr.lawa(), expr.kucha());
@@ -311,6 +323,14 @@ impl Context {
                 "ka" => return self.eval_if_tco(e.kucha()),
                 "in" => return self.eval_progn(e.kucha()),
                 "movo" => return self.eval_setq(e.kucha()),
+                "movoin" => {
+                    let arg = e.kucha().lawa();
+                    let path = arg
+                        .get_atom()
+                        .filter(|tok| tok.typ == TokenType::String)
+                        .unwrap_or_else(|| errorf("movoin: expected a string path", ""));
+                    return self.eval_import(&path.text);
+                }
                 "platashato" => {
                     let arg = Self::one_form_arg(e.kucha().as_ref(), "platashato");
                     return self.eval_quasiquote(&arg, 1);
@@ -341,6 +361,55 @@ impl Context {
             }
         }
         errorf("cannot eval:", &e.to_string());
+    }
+
+    fn eval_import(&mut self, path: &str) -> Rc<Expr> {
+        let direct = PathBuf::from(path);
+        let mut candidates = vec![direct.clone()];
+        if direct.is_relative() {
+            if let Ok(search) = std::env::var("MITA_PATH") {
+                for dir in search.split(':').filter(|dir| !dir.is_empty()) {
+                    candidates.push(PathBuf::from(dir).join(path));
+                }
+            }
+        }
+        let resolved = candidates
+            .iter()
+            .find(|candidate| candidate.is_file())
+            .map(|candidate| {
+                std::fs::canonicalize(candidate).unwrap_or_else(|_| candidate.clone())
+            })
+            .unwrap_or_else(|| {
+                errorf(
+                    "movoin: failed to find",
+                    &candidates
+                        .iter()
+                        .map(|candidate| candidate.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
+            });
+        let key = resolved.display().to_string();
+        if !self.import_cache.insert(key) {
+            return Rc::new(Expr::Nil);
+        }
+        let content = std::fs::read_to_string(&resolved).unwrap_or_else(|err| {
+            errorf(
+                "movoin: failed to read",
+                &format!("{}: {}", resolved.display(), err),
+            )
+        });
+        let mut parser = Parser::new(&content);
+        loop {
+            match parser.skip_space() {
+                '\n' => continue,
+                '\0' => break,
+                _ => {}
+            }
+            let expr = parser.list();
+            let _ = self.eval_toplevel(expr);
+        }
+        Rc::new(Expr::Nil)
     }
 
     fn eval_quasiquote(&mut self, template: &Rc<Expr>, depth: usize) -> Rc<Expr> {

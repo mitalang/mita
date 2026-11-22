@@ -49,7 +49,8 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │       ├── mita-test.yml # Main test workflow
 │       └── rust.yml      # Rust build/test workflow
 ├── runtime/         # Embedded C runtime (mita_runtime.c/.h)
-├── odomu.mita       # Generic standard library
+├── odomu.mita       # Standard-library loader
+├── odomu/           # core.mita, macros.mita, lib.mita
 ├── net.mita         # Socket primitives
 ├── http.mita        # HTTP server library
 ├── sys.mita         # Syscall / process library

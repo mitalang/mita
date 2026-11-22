@@ -94,7 +94,15 @@ fn removed_names_are_gone() {
 #[test]
 fn new_names_are_present() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let symbols: HashSet<String> = symbols_in(&root.join("odomu.mita")).into_iter().collect();
+    let symbols: HashSet<String> = [
+        "odomu.mita",
+        "odomu/core.mita",
+        "odomu/macros.mita",
+        "odomu/lib.mita",
+    ]
+    .iter()
+    .flat_map(|file| symbols_in(&root.join(file)))
+    .collect();
     for expected in [
         "tiga",
         "tigamani",

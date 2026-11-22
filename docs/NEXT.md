@@ -514,9 +514,17 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
 - [x] full `cargo test` green
 
+## R3.5b — split odomu (complete)
+
+- [x] `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`
+- [x] `odomu.mita` loads them in dependency order
+- [x] tree evaluator supports `movoin` (with import cache)
+- [x] imported `sada` forms populate the macro tree context
+- [x] naming/library tests scan all odomu files
+- [x] full `cargo test` green (516 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`

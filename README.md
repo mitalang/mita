@@ -790,6 +790,10 @@ returns the syntax tree to compile.
 
 ### Library functions (odomu.mita)
 
+`odomu.mita` is now a loader for `odomu/core.mita`, `odomu/macros.mita`, and
+`odomu/lib.mita`. Run it from the project root (or make the `odomu/` directory
+available via `MITA_PATH`).
+
 * `lawakucha` cadr (car of cdr)
 * `lawakuchakucha` caddr (car of cdr of cdr)
 * `kuchakucha` cddr (cdr of cdr)

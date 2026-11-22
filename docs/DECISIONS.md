@@ -109,6 +109,11 @@ and the roadmap, write it down here, and continue.
   Script mode keeps the existing behavior.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
   program behavior. Builtins are not traced.
+- `odomu.mita` is a loader for `odomu/core.mita`, `odomu/macros.mita`, and
+  `odomu/lib.mita`; run it from the project root or expose the directory via
+  `MITA_PATH`.
+- The tree evaluator supports top-level `movoin` with a canonical-path import
+  cache; imported `sada` forms are also evaluated into the macro tree context.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
   directories. The cache key is the canonical path. No package registry.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
