@@ -1485,6 +1485,8 @@ impl Compiler {
             "open-output-file" => Some(152),
             "read-line" => Some(153),
             "read-char" => Some(154),
+            "apply" => Some(155),
+            "eval" => Some(156),
             _ => None,
         }
     }

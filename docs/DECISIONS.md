@@ -65,6 +65,9 @@ and the roadmap, write it down here, and continue.
   `num_params` is the minimum arity; `num_fixed` is the number of fixed slots.
 - `domusi` is a special form, returns `nil`, and uses the standard truthiness
   rule (only `da`/`Bool(true)`). Native `domusi` is deferred.
+- `apply`/`eval` are builtins; `eval` compiles with a fresh macro environment
+  and shares the current VM's globals. `VM::call_value` isolates caller frames,
+  registers, and the explicit stack while the callee runs.
 - `zidodomu` uses its test as a termination condition, evaluates all step
   expressions before storing any step, and returns the last result form (or
   nil). `tigadomu` is a library macro over proper lists.

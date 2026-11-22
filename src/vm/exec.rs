@@ -84,6 +84,61 @@ impl VM {
         self.globals.insert(name.to_string(), Value::Builtin(idx));
     }
 
+    /// Calls a runtime function value from a builtin. The callee runs with an
+    /// isolated frame stack, then the caller's frames/registers/stack are
+    /// restored. Globals and captured cells remain shared.
+    pub fn call_value(&mut self, func: Value, args: Vec<Value>) -> Value {
+        if args.len() > 54 {
+            runtime_error(
+                "arity",
+                format!("call: at most 54 arguments fit in the register file, got {}", args.len()),
+            );
+        }
+        match func {
+            Value::Builtin(idx) => self.invoke_builtin(idx as usize, &args),
+            Value::Symbol(name) => {
+                let global = self.globals.get(&*name).cloned().unwrap_or_else(|| {
+                    runtime_error(
+                        "undefined-function",
+                        format!("undefined function: {}", name),
+                    )
+                });
+                self.call_value(global, args)
+            }
+            Value::Closure(closure) => {
+                check_arity(&closure, args.len());
+                let caller_frames = std::mem::take(&mut self.frames);
+                let saved_regs = self.regs.clone();
+                let saved_stack = self.stack.clone();
+
+                for (i, arg) in args.iter().enumerate() {
+                    self.regs[X10 as usize + i] = arg.clone();
+                }
+                if closure.func.variadic {
+                    let fixed = closure.func.num_fixed as usize;
+                    let mut list = Value::Nil;
+                    for i in (fixed..args.len()).rev() {
+                        list = Value::Cons(Rc::new((self.regs[X10 as usize + i].clone(), list)));
+                    }
+                    self.regs[X10 as usize + fixed] = list;
+                }
+
+                let result = catch_unwind(AssertUnwindSafe(|| self.run(closure)));
+                self.frames = caller_frames;
+                self.regs = saved_regs;
+                self.stack = saved_stack;
+                match result {
+                    Ok(value) => value,
+                    Err(payload) => std::panic::resume_unwind(payload),
+                }
+            }
+            other => runtime_error(
+                "type",
+                format!("call: expected function, got {}", other.type_name()),
+            ),
+        }
+    }
+
     pub fn define_global(&mut self, name: &str, val: Value) {
         self.globals.insert(name.to_string(), val);
     }

@@ -431,6 +431,22 @@ forms:
 - Non-callable targets and arity mismatches are clean runtime errors.
 - `apply`/`eval`/`read` are still deferred.
 
+### Applying and evaluating (VM)
+
+```lisp
+(apply celi '(1 2))                       ; => 3
+(apply celi 1 '(2 3))                     ; => 6
+(apply (muhe (a . rest) rest) '(1 2 3))   ; => (2 3)
+(eval (read "(celi 1 2)"))                ; => 3
+(eval (read "(movo x 5)"))                ; defines x
+```
+
+- `apply` takes a function, optional leading arguments, and a final proper list
+  of arguments.
+- `eval` compiles a datum as MITA code; globals are shared with the current VM.
+- Errors in applied/evaluated code propagate normally through `platasi`.
+- `eval` uses a fresh macro environment; CLI-loaded macros are not visible.
+
 ### Reading data (VM)
 
 ```lisp

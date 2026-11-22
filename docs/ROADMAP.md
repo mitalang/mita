@@ -76,7 +76,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] R6.5: mutable pairs or a clear immutable policy (deferred)
 - [x] R6.6a: `muhemovo`
 - [x] R6.6b: `read`
-- [ ] R6.6c: `apply` / `eval` (deferred)
+- [x] R6.6c: `apply` / `eval`
 - [x] R6.7: sequence helpers, `tigadada` sort, hash ⇄ alist conversions
 
 ### R7. Control flow and standard library

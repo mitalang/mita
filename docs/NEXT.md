@@ -408,12 +408,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/repl_test.rs`
 - [x] full `cargo test` green (479 tests)
 
+## R6.6c — apply / eval (complete)
+
+- [x] `VM::call_value` runs closures with isolated frames/registers
+- [x] `apply` accepts builtins, closures, leading args, and a final list
+- [x] `eval` compiles a datum and shares VM globals
+- [x] error propagation through `platasi` and state restoration
+- [x] permanent tests in `tests/apply_eval_test.rs`
+- [x] full `cargo test` green (484 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R6.5: mutable pairs or immutable-pair policy
-- R6.6c: `apply` / `eval`
 - R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `match`,
   JSON/regex/date-time
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks

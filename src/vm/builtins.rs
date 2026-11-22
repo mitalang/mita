@@ -1,6 +1,9 @@
+use crate::compiler::Compiler;
+use crate::expr::{upa, Expr};
+use crate::token::{make_tiga, Token, TokenType};
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, FileOutputPort, HashKey, InputPort, NumericPair, OutputPort, StructValue, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, Closure, FileOutputPort, HashKey, InputPort, NumericPair, OutputPort, StructValue, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -162,6 +165,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("open-output-file", builtin_open_output_file);
     vm.register_builtin("read-line", builtin_read_line);
     vm.register_builtin("read-char", builtin_read_char);
+    vm.register_builtin("apply", builtin_apply);
+    vm.register_builtin("eval", builtin_eval);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2351,6 +2356,10 @@ fn builtin_sys_connect(vm: &mut VM, args: &[Value]) -> Value {
 }
 
 fn datum_from_expr(expr: &crate::expr::Expr) -> Value {
+    datum_from_expr_inner(expr, true)
+}
+
+fn datum_from_expr_inner(expr: &crate::expr::Expr, unwrap_quote: bool) -> Value {
     use crate::expr::Expr;
     match expr {
         Expr::Nil => Value::Nil,
@@ -2363,14 +2372,16 @@ fn datum_from_expr(expr: &crate::expr::Expr) -> Value {
                 .unwrap_or_else(|| Value::Symbol(tok.text.clone().into())),
         },
         Expr::Cons { lawa, kucha } => {
-            if let Some(head) = lawa.get_atom() {
-                if head.text == "plata" && !kucha.is_nil() {
-                    return datum_from_expr(&kucha.lawa());
+            if unwrap_quote {
+                if let Some(head) = lawa.get_atom() {
+                    if head.text == "plata" && !kucha.is_nil() {
+                        return datum_from_expr_inner(&kucha.lawa(), false);
+                    }
                 }
             }
             Value::Cons(Rc::new((
-                datum_from_expr(lawa),
-                datum_from_expr(kucha),
+                datum_from_expr_inner(lawa, false),
+                datum_from_expr_inner(kucha, false),
             )))
         }
     }
@@ -2720,4 +2731,75 @@ fn builtin_function_arity(_vm: &mut VM, args: &[Value]) -> Value {
             format!("function-arity: expected function, got {}", other.type_name()),
         ),
     }
+}
+
+fn builtin_apply(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() < 2 {
+        arity_error("apply", "at least 2 arguments", args.len());
+    }
+    let func = args[0].clone();
+    let mut call_args = args[1..args.len() - 1].to_vec();
+    let mut current = args[args.len() - 1].clone();
+    while !current.is_nil() {
+        match current {
+            Value::Cons(pair) => {
+                call_args.push(pair.0.clone());
+                current = pair.1.clone();
+            }
+            other => runtime_error(
+                "type",
+                format!(
+                    "apply: expected a proper argument list, got {} tail",
+                    other.type_name()
+                ),
+            ),
+        }
+    }
+    vm.call_value(func, call_args)
+}
+
+fn token_atom(typ: TokenType, text: String, num: i64, float: f64, ch: char) -> Rc<Expr> {
+    Rc::new(Expr::Atom(Rc::new(Token {
+        typ,
+        text,
+        num,
+        float,
+        ch,
+        line: 0,
+        col: 0,
+    })))
+}
+
+fn expr_from_value(value: &Value) -> Rc<Expr> {
+    match value {
+        Value::Nil => Rc::new(Expr::Nil),
+        Value::Number(n) => token_atom(TokenType::Number, String::new(), *n, 0.0, '\0'),
+        Value::Float(f) => token_atom(TokenType::Float, String::new(), 0, *f, '\0'),
+        Value::Char(c) => token_atom(TokenType::Char, String::new(), 0, 0.0, *c),
+        Value::String(s) => token_atom(TokenType::String, s.to_string(), 0, 0.0, '\0'),
+        Value::Bool(true) => Rc::new(Expr::Atom(Rc::new(make_tiga("da")))),
+        Value::Bool(false) => Rc::new(Expr::Atom(Rc::new(make_tiga("nye")))),
+        Value::Symbol(s) => Rc::new(Expr::Atom(Rc::new(make_tiga(s)))),
+        Value::Cons(pair) => upa(expr_from_value(&pair.0), expr_from_value(&pair.1)),
+        other => runtime_error(
+            "type",
+            format!("eval: unsupported datum {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_eval(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("eval", "exactly 1 argument", args.len());
+    }
+    let expr = expr_from_value(&args[0]);
+    let (func, globals) = Compiler::compile_toplevel(&[expr]);
+    for (name, value) in globals {
+        vm.define_global(&name, value);
+    }
+    let closure = Value::Closure(Rc::new(Closure {
+        func: Rc::new(func),
+        upvalues: Vec::new(),
+    }));
+    vm.call_value(closure, Vec::new())
 }
