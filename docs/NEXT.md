@@ -489,6 +489,15 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/benchmark_test.rs`
 - [x] full `cargo test` green (509 tests)
 
+## R10.5b — REPL history (complete)
+
+- [x] `!!` repeats the last submitted form
+- [x] `!n` repeats entry `n`
+- [x] multi-line forms are stored and replayed as a unit
+- [x] missing history is reported without exiting
+- [x] permanent tests in `tests/repl_test.rs`
+- [x] full `cargo test` green (512 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -498,6 +507,6 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R8.2: register spilling; cycle-collecting GC; native memory model
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros
-- R10: history/completion/paren matching, debugger/profiler, LSP, formatter
+- R10: completion/paren matching, debugger/profiler, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

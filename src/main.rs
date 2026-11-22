@@ -133,9 +133,29 @@ fn main() {
     let stdin = io::stdin();
     let reader = stdin.lock();
     let mut buffer = String::new();
+    let mut history: Vec<String> = Vec::new();
 
     for line in reader.lines() {
-        let line = line.unwrap();
+        let mut line = line.unwrap();
+        if buffer.is_empty() {
+            let trimmed = line.trim();
+            if trimmed == "!!" {
+                line = history.last().cloned().unwrap_or_default();
+                if line.is_empty() {
+                    eprintln!("mita: no history");
+                    continue;
+                }
+            } else if let Some(index) = trimmed
+                .strip_prefix('!')
+                .and_then(|digits| digits.parse::<usize>().ok())
+            {
+                if index == 0 || index > history.len() {
+                    eprintln!("mita: history entry {} not found", index);
+                    continue;
+                }
+                line = history[index - 1].clone();
+            }
+        }
         if line.trim().is_empty() && buffer.trim().is_empty() {
             continue;
         }
@@ -154,6 +174,9 @@ fn main() {
         }
 
         let source = std::mem::take(&mut buffer);
+        if !source.trim().is_empty() {
+            history.push(source.trim().to_string());
+        }
         let result = catch_suppressed(|| run_source(&mut vm, &source, macros.clone(), false));
         if let Err(e) = result {
             if !report_error(e, &mut vm) {

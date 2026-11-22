@@ -60,6 +60,7 @@ mita pkg run myproj            # run the manifest main
 - `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
 - The REPL buffers multi-line forms until parentheses, strings, and block
   comments are balanced; continuation lines use the `... ` prompt.
+- REPL history: `!!` repeats the last form and `!n` repeats entry `n`.
 - `--trace` prints closure calls and returns to stderr (stdout and results are
   unchanged). Tail calls print the new entry and reuse the frame.
 - `--sandbox` blocks FFI, shell, filesystem, environment writes, and socket

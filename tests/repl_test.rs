@@ -63,3 +63,23 @@ fn continuation_prompt_is_used_for_multiline_forms() {
     assert!(stdout.contains("... "), "stdout: {stdout}");
     assert!(stdout.contains('7'), "stdout: {stdout}");
 }
+
+#[test]
+fn history_repeats_previous_forms() {
+    let (stdout, stderr) = run_stdin("(celi 1 2)\n!!\n(celi 3 4)\n!1\n");
+    assert_eq!(stdout, "3\n3\n7\n3\n");
+    assert!(stderr.is_empty(), "stderr: {stderr}");
+}
+
+#[test]
+fn history_handles_multiline_forms() {
+    let (stdout, _) = run_stdin("(in\n (celi 1 2)\n (celi 3 4))\n!!\n");
+    assert_eq!(stdout, "7\n7\n");
+}
+
+#[test]
+fn missing_history_is_reported_and_the_repl_continues() {
+    let (stdout, stderr) = run_stdin("!!\n(celi 1 2)\n");
+    assert_eq!(stdout, "3\n");
+    assert!(stderr.contains("no history"), "stderr: {stderr}");
+}
