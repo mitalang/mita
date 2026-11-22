@@ -126,6 +126,7 @@ pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>
                 runtime_obj.to_str().unwrap(),
                 "-o",
                 opts.output.to_str().unwrap(),
+                "-ldl",
             ]),
             "clang/lld (link)",
         )?;

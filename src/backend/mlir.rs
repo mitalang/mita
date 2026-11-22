@@ -52,6 +52,8 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_env_alloc(i64) -> !llvm.ptr",
     "llvm.func @mita_env_set(!llvm.ptr, i64, i64) -> !llvm.ptr",
     "llvm.func @mita_env_cell(!llvm.ptr, i64) -> i64",
+    "llvm.func @mita_ffi_int(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_ffi_str(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -813,6 +815,7 @@ impl<'a> FnCtx<'a> {
                 Builtin::Binary(f) => self.gen_binary(&args, f),
                 Builtin::Unary(f) => self.gen_unary(&args, f),
                 Builtin::Print => self.gen_print(&args),
+                Builtin::Ffi(name) => self.gen_ffi(name, &args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -998,6 +1001,33 @@ impl<'a> FnCtx<'a> {
         self.body.push_str(&format!(
             "    {} = llvm.call @mita_make_closure_env({}, {}, {}, {}, {}) : (!llvm.ptr, i64, i64, !llvm.ptr, i64) -> {}\n",
             result, ptr, arity_val, variadic_val, env, len, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_ffi(&mut self, fname: &str, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() < 2 || args.len() > 4 {
+            return Err(format!(
+                "{} expects a library, function name, and 0-2 C arguments",
+                if fname == "mita_ffi_str" { "mite_str" } else { "mite" }
+            ));
+        }
+        let lib = self.gen_expr(&args[0])?;
+        let name = self.gen_expr(&args[1])?;
+        let mut values = Vec::new();
+        for arg in &args[2..] {
+            values.push(self.gen_expr(arg)?);
+        }
+        let arr = self.alloca_array(values.len());
+        for (index, value) in values.iter().enumerate() {
+            let gep = self.emit_gep(&arr, index);
+            self.emit_store(&gep, value);
+        }
+        let argc = self.emit_const_i64(values.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @{}({}, {}, {}, {}) : ({}, {}, !llvm.ptr, i64) -> {}\n",
+            result, fname, lib, name, arr, argc, VALUE_TY, VALUE_TY, VALUE_TY
         ));
         Ok(result)
     }
@@ -1485,6 +1515,7 @@ enum Builtin {
     Binary(&'static str),
     Unary(&'static str),
     Print,
+    Ffi(&'static str),
     Runtime { name: &'static str, arity: usize },
     Syscall,
 }
@@ -1616,6 +1647,8 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "lawa" => Builtin::Unary("mita_car"),
         "kucha" => Builtin::Unary("mita_cdr"),
         "beru" => Builtin::Print,
+        "mite" => Builtin::Ffi("mita_ffi_int"),
+        "mite_str" => Builtin::Ffi("mita_ffi_str"),
         "sys_getpid" => Builtin::Runtime {
             name: "mita_getpid",
             arity: 0,

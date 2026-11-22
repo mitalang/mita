@@ -499,6 +499,29 @@ fn native_captured_cells_are_shared_and_mutable() {
 }
 
 #[test]
+fn native_ffi_calls_shared_library() {
+    if !tools_available() {
+        return;
+    }
+    let lib = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/libmita_test.so");
+    if !std::path::Path::new(lib).exists() {
+        return;
+    }
+    let source = format!(
+        "(beru (mite \"{lib}\" \"mita_test_forty_two\"))\n\
+         (beru (mite \"{lib}\" \"mita_test_negate\" 5))\n\
+         (beru (mite \"{lib}\" \"mita_test_add\" 3 4))\n\
+         (beru (mite \"{lib}\" \"mita_test_strlen\" \"hello\"))\n\
+         (beru (mite_str \"{lib}\" \"mita_test_greet\" \"mita\"))\n\
+         (beru (mite_str \"{lib}\" \"mita_test_repeat\" \"ab\" 3))"
+    );
+    assert_eq!(
+        run_program(&source),
+        "42\n-5\n7\n5\n\"hello mita\"\n\"ababab\"\nnil\n"
+    );
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

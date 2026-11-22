@@ -154,6 +154,7 @@ mita build sys.mita signal.mita app.mita -o app
 - `signal.mita`: `sigaction`
 - direct builtins: `syscall` (1–7 args), `sys_exit`
 - native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
+- native FFI: `mita_ffi_int`, `mita_ffi_str` (`dlopen`/`dlsym`, 0-2 int/string args, handle cache); native linking adds `-ldl`
 - Native `muhe` capture analysis boxes all locals in runtime cells; closure environments are heap arrays of cell pointers, so sibling and nested closures share mutations. `sada` functions receive a null environment.
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.

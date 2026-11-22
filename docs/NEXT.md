@@ -692,9 +692,21 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/http_nonblock_test.rs`
 - [x] full `cargo test` green (589 tests)
 
+## R9.5 — native FFI (complete)
+
+- [x] runtime `mita_ffi_int` / `mita_ffi_str` using `dlopen`/`dlsym`
+- [x] 0-2 C arguments with int/string combinations
+- [x] string results wrapped as MITA strings; null becomes nil
+- [x] shared-library handles cached by path
+- [x] VM `mite_str` accepts two C arguments to match native
+- [x] native link adds `-ldl`
+- [x] tests cover 0/1/2 args, string arguments, and string results
+- [x] permanent tests in `tests/vm_tests.rs` and `tests/native_build.rs`
+- [x] full `cargo test` green (590 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: FFI/socket/string parity; conditions/macros
+- R9: native sockets/HTTP and string parity; conditions/macros
 - R11: cooperative tasks or threads; Windows/macOS support

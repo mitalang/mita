@@ -83,6 +83,21 @@ fn test_vm_ffi_exec() {
 
     let code2 = format!("(mite \"{}\" \"mita_test_add\" 3 4)", lib_path);
     assert_eq!(eval_vm(&code2), "7");
+
+    let code3 = format!("(mite \"{}\" \"mita_test_strlen\" \"hello\")", lib_path);
+    assert_eq!(eval_vm(&code3), "5");
+
+    let code4 = format!(
+        "(mite_str \"{}\" \"mita_test_greet\" \"mita\")",
+        lib_path
+    );
+    assert_eq!(eval_vm(&code4), "\"hello mita\"");
+
+    let code5 = format!(
+        "(mite_str \"{}\" \"mita_test_repeat\" \"ab\" 3)",
+        lib_path
+    );
+    assert_eq!(eval_vm(&code5), "\"ababab\"");
 }
 
 #[test]

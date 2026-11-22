@@ -247,6 +247,142 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
     return c->fn(c->env, args, argc);
 }
 
+#define MITA_FFI_CACHE 32
+
+struct ffi_handle {
+    char *path;
+    void *handle;
+};
+
+static struct ffi_handle ffi_cache[MITA_FFI_CACHE];
+static int ffi_cache_len = 0;
+
+static void *ffi_open(const char *path, const char *name) {
+    for (int i = 0; i < ffi_cache_len; i++) {
+        if (strcmp(ffi_cache[i].path, path) == 0) {
+            return ffi_cache[i].handle;
+        }
+    }
+    void *handle = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
+    if (!handle) {
+        char msg[512];
+        snprintf(msg, sizeof(msg), "mite: cannot load '%s': %s", path, dlerror());
+        mita_panic(msg);
+    }
+    if (ffi_cache_len < MITA_FFI_CACHE) {
+        ffi_cache[ffi_cache_len].path = strdup(path);
+        ffi_cache[ffi_cache_len].handle = handle;
+        ffi_cache_len++;
+    }
+    (void)name;
+    return handle;
+}
+
+static const char *ffi_string(mita_value value, const char *what) {
+    if (value.tag != MITA_TAG_STRING && value.tag != MITA_TAG_SYMBOL) {
+        char msg[256];
+        snprintf(msg, sizeof(msg), "mite: %s must be a string", what);
+        mita_panic(msg);
+    }
+    return ((const struct mita_string *)(intptr_t)value.payload)->data;
+}
+
+static int64_t ffi_int_arg(mita_value value) {
+    if (value.tag != MITA_TAG_INT) {
+        mita_panic("mite: expected an integer argument");
+    }
+    return value.payload;
+}
+
+static void *ffi_symbol(mita_value lib, mita_value name) {
+    const char *path = ffi_string(lib, "library path");
+    const char *symbol_name = ffi_string(name, "function name");
+    void *handle = ffi_open(path, symbol_name);
+    void *symbol = dlsym(handle, symbol_name);
+    if (!symbol) {
+        char msg[512];
+        snprintf(msg, sizeof(msg), "mite: symbol not found '%s': %s", symbol_name, dlerror());
+        mita_panic(msg);
+    }
+    return symbol;
+}
+
+static mita_value ffi_call(mita_value lib, mita_value name, mita_value *args,
+                           int64_t argc, int string_result) {
+    if (argc < 0 || argc > 2) {
+        mita_panic("mite: expected 0-2 C arguments");
+    }
+    void *symbol = ffi_symbol(lib, name);
+    int64_t ints[2] = {0, 0};
+    const char *strings[2] = {0, 0};
+    for (int64_t i = 0; i < argc; i++) {
+        if (args[i].tag == MITA_TAG_INT) {
+            ints[i] = args[i].payload;
+        } else {
+            strings[i] = ffi_string(args[i], "argument");
+        }
+    }
+
+    if (string_result) {
+        const char *result = 0;
+        if (argc == 0) {
+            result = ((const char *(*)(void))symbol)();
+        } else if (argc == 1) {
+            if (strings[0]) {
+                result = ((const char *(*)(const char *))symbol)(strings[0]);
+            } else {
+                result = ((const char *(*)(int64_t))symbol)(ints[0]);
+            }
+        } else {
+            if (strings[0] && strings[1]) {
+                result = ((const char *(*)(const char *, const char *))symbol)(strings[0], strings[1]);
+            } else if (strings[0]) {
+                result = ((const char *(*)(const char *, int64_t))symbol)(strings[0], ints[1]);
+            } else if (strings[1]) {
+                result = ((const char *(*)(int64_t, const char *))symbol)(ints[0], strings[1]);
+            } else {
+                result = ((const char *(*)(int64_t, int64_t))symbol)(ints[0], ints[1]);
+            }
+        }
+        if (!result) {
+            return mita_nil();
+        }
+        return mita_string(result, (int64_t)strlen(result));
+    }
+
+    int64_t result = 0;
+    if (argc == 0) {
+        result = ((int64_t (*)(void))symbol)();
+    } else if (argc == 1) {
+        if (strings[0]) {
+            result = ((int64_t (*)(const char *))symbol)(strings[0]);
+        } else {
+            result = ((int64_t (*)(int64_t))symbol)(ints[0]);
+        }
+    } else {
+        if (strings[0] && strings[1]) {
+            result = ((int64_t (*)(const char *, const char *))symbol)(strings[0], strings[1]);
+        } else if (strings[0]) {
+            result = ((int64_t (*)(const char *, int64_t))symbol)(strings[0], ints[1]);
+        } else if (strings[1]) {
+            result = ((int64_t (*)(int64_t, const char *))symbol)(ints[0], strings[1]);
+        } else {
+            result = ((int64_t (*)(int64_t, int64_t))symbol)(ints[0], ints[1]);
+        }
+    }
+    return mita_int(result);
+}
+
+mita_value mita_ffi_int(mita_value lib, mita_value name, mita_value *args,
+                        int64_t argc) {
+    return ffi_call(lib, name, args, argc, 0);
+}
+
+mita_value mita_ffi_str(mita_value lib, mita_value name, mita_value *args,
+                        int64_t argc) {
+    return ffi_call(lib, name, args, argc, 1);
+}
+
 static void print_string(const struct mita_string *s) {
     fwrite(s->data, 1, (size_t)s->len, stdout);
 }

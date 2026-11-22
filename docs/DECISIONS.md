@@ -134,6 +134,11 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native FFI mirrors the VM's `mite`/`mite_str` surface: `dlopen`/`dlsym`
+  with 0-2 int or string arguments and an int/string result. Library handles
+  are cached by path for the process lifetime. There is no type signature
+  metadata; the runtime dispatches on the MITA argument tags. Native linking
+  adds `-ldl`.
 - Native closures use boxed locals: every parameter, rest binding, and `zido`
   binding is allocated as a runtime cell, and closure environments are heap
   arrays of cell pointers. `movo` updates the cell, so sibling and nested

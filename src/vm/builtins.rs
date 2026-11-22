@@ -910,7 +910,40 @@ fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
                     _ => runtime_error("io", format!("mite: unsupported argument type: {:?}", cargs[0])),
                 }
             }
-            n => runtime_error("ffi", format!("mite_str: unsupported argument count: {} (max 1)", n)),
+            2 => {
+                match (&cargs[0], &cargs[1]) {
+                    (Value::Number(_), Value::Number(_)) => {
+                        let func: libloading::Symbol<unsafe extern "C" fn(i64, i64) -> *const std::os::raw::c_char> = lib
+                            .get(func_name.as_bytes())
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                        func(arg_num(&cargs[0]), arg_num(&cargs[1]))
+                    }
+                    (Value::Number(_), Value::String(_) | Value::Symbol(_)) => {
+                        let s = CString::new(arg_str(&cargs[1])).unwrap();
+                        let func: libloading::Symbol<unsafe extern "C" fn(i64, *const std::os::raw::c_char) -> *const std::os::raw::c_char> = lib
+                            .get(func_name.as_bytes())
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                        func(arg_num(&cargs[0]), s.as_ptr())
+                    }
+                    (Value::String(_) | Value::Symbol(_), Value::Number(_)) => {
+                        let s = CString::new(arg_str(&cargs[0])).unwrap();
+                        let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char, i64) -> *const std::os::raw::c_char> = lib
+                            .get(func_name.as_bytes())
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                        func(s.as_ptr(), arg_num(&cargs[1]))
+                    }
+                    (Value::String(_) | Value::Symbol(_), Value::String(_) | Value::Symbol(_)) => {
+                        let s1 = CString::new(arg_str(&cargs[0])).unwrap();
+                        let s2 = CString::new(arg_str(&cargs[1])).unwrap();
+                        let func: libloading::Symbol<unsafe extern "C" fn(*const std::os::raw::c_char, *const std::os::raw::c_char) -> *const std::os::raw::c_char> = lib
+                            .get(func_name.as_bytes())
+                            .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                        func(s1.as_ptr(), s2.as_ptr())
+                    }
+                    _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
+                }
+            }
+            n => runtime_error("ffi", format!("mite_str: unsupported argument count: {} (max 2)", n)),
         }
     };
 

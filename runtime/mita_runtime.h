@@ -106,6 +106,13 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc);
 mita_value mita_print(mita_value *args, int64_t argc);
 mita_value mita_print_value(mita_value v);
 
+/* FFI: call a C function from a shared library with 0-2 int/string args.
+ * The int variant returns a number; the str variant wraps a char* result. */
+mita_value mita_ffi_int(mita_value lib, mita_value name, mita_value *args,
+                        int64_t argc);
+mita_value mita_ffi_str(mita_value lib, mita_value name, mita_value *args,
+                        int64_t argc);
+
 /* Fatal runtime error: print message to stderr and abort. */
 _Noreturn void mita_panic(const char *msg);
 
