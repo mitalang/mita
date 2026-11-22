@@ -93,7 +93,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Guaranteed native TCO (deep recursion tests)
 - [ ] R7.9: `&optional` / `&key`
 - [ ] R7.10: multiple values and destructuring
-- [ ] R7.11: `do` / `for` loops
+- [x] R7.11: `zidodomu` loop and `tigadomu` list macro
 - [ ] R7.12: `match`
 - [ ] R7.13: sort, JSON, regex, date/time
 
@@ -129,7 +129,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] LSP
 - [ ] Formatter
 - [ ] In-language test framework
-- [ ] Metadata beyond docstrings
+- [x] Function metadata: `function?`, `function-name`, `function-arity`
 
 ### R11. Ecosystem and platform
 

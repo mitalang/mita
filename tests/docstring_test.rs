@@ -103,6 +103,23 @@ fn a_lone_string_is_a_result_not_a_docstring() {
 }
 
 #[test]
+fn function_metadata_queries() {
+    assert_eq!(eval_vm("(function? (muhe () 1))"), "da");
+    assert_eq!(eval_vm("(function? celi)"), "da");
+    assert_eq!(eval_vm("(function? 1)"), "nye");
+    assert_eq!(
+        eval_vm("(function-name (muhe () 1))"),
+        "lambda"
+    );
+    assert_eq!(
+        eval_vm("(function-arity (muhe (x y) (celi x y)))"),
+        "2"
+    );
+    assert_eq!(eval_vm("(function-name celi)"), "nil");
+    assert_eq!(eval_vm("(function-arity celi)"), "nil");
+}
+
+#[test]
 fn function_doc_errors_are_clean() {
     let err = eval_vm_result("(function-doc 1)").expect_err("expected type error");
     assert!(err.contains("type"), "unexpected: {err}");

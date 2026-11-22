@@ -119,7 +119,8 @@ string?
 | `in` | progn |
 | `zido` | let / named let |
 | `zidokuzi` | recursive let |
-| `domusi` | loop |
+| `domusi` | while loop |
+| `zidodomu` | C-style `do` loop |
 | `dalasi` | case dispatch |
 | `movo` | setq |
 | `muhe` | lambda |
@@ -349,7 +350,12 @@ p                     ; => #<point 1 9>
   rule) and returns `nil`.
 - `body` is a single form; use `in` for sequencing.
 - `movo` updates enclosing `zido`/`zidokuzi` cells and globals.
-- Nested loops work. Native `domusi` is deferred.
+- `(zidodomu ((var init step) ...) (test result...) body...)` is a C-style
+  loop. The test is a termination condition; all steps evaluate against the
+  previous iteration before any variable is updated.
+- `(tigadomu var list body)` is an `odomu.mita` macro that iterates over a list
+  and binds `var` for each element.
+- Nested loops work. Native `domusi`/`zidodomu` are deferred.
 
 ### Case dispatch (VM)
 
@@ -469,6 +475,8 @@ forms:
 - A leading string followed by at least one more body form is a docstring.
 - Multiple body forms evaluate in order and return the last value.
 - `(function-doc f)` returns a closure's docstring or `nil`.
+- `(function? x)`, `(function-name f)`, and `(function-arity f)` inspect
+  function values; builtins report `nil` for name/arity.
 - A lone string body is a normal result, not a docstring.
 - Native multi-form bodies/docstrings are deferred.
 

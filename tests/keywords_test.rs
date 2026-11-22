@@ -158,6 +158,7 @@ fn canonical_keywords_are_reserved() {
         "zidokuzi",
         "domusi",
         "dalasi",
+        "zidodomu",
         "platasi",
         "plataunta",
         "upano",

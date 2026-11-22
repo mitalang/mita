@@ -86,7 +86,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`); `Value::Char(char)` holds char literals (`TokenType::Char`, `#\a`). Mixed arithmetic/comparison promotes ints to float; native rejects float and char literals for now
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
-- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `dalasi` (case), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
+- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `zidodomu` (do loop), `dalasi` (case), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **Panics for normal control flow**: Parse errors, undefined symbols, stack overflow all panic rather than return errors

@@ -233,3 +233,10 @@
 ; handler-case: platasi with a more conventional argument order
 (samasada handler-case (body var handler)
   `(platasi (muhe (,var) ,handler) ,body))
+
+; for: iterate over a list, binding var for each element
+(samasada tigadomu (var lst body)
+  `(zido loop ((rest ,lst))
+     (ka (nyasi rest) '()
+         (in (zido ((,var (lawa rest))) ,body)
+             (loop (kucha rest))))))

@@ -154,6 +154,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("error?", builtin_error_p);
     vm.register_builtin("error-kind", builtin_error_kind);
     vm.register_builtin("error-message", builtin_error_message);
+    vm.register_builtin("function?", builtin_function_p);
+    vm.register_builtin("function-name", builtin_function_name);
+    vm.register_builtin("function-arity", builtin_function_arity);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2559,5 +2562,40 @@ fn builtin_error_message(_vm: &mut VM, args: &[Value]) -> Value {
     match error_parts(&args[0]) {
         Some((_, message)) => message.clone(),
         None => runtime_error("type", "error-message: expected error value"),
+    }
+}
+
+fn builtin_function_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("function?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Closure(_) | Value::Builtin(_)))
+}
+
+fn builtin_function_name(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("function-name", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Closure(closure) => Value::Symbol(closure.func.name.clone().into()),
+        Value::Builtin(_) => Value::Nil,
+        other => runtime_error(
+            "type",
+            format!("function-name: expected function, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_function_arity(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("function-arity", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Closure(closure) => Value::Number(closure.func.num_params as i64),
+        Value::Builtin(_) => Value::Nil,
+        other => runtime_error(
+            "type",
+            format!("function-arity: expected function, got {}", other.type_name()),
+        ),
     }
 }

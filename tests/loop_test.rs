@@ -98,3 +98,30 @@ fn while_body_can_raise_clean_errors() {
     let err = eval_vm_result("(domusi da (gusha 1 0))").expect_err("expected division error");
     assert!(err.contains("division-by-zero"), "unexpected: {err}");
 }
+
+#[test]
+fn zidodomu_loops_with_parallel_steps() {
+    assert_eq!(eval_vm("(zidodomu ((i 0 (celi i 1))) ((shato i 5) i))"), "5");
+    assert_eq!(
+        eval_vm("(zidodomu ((i 0 (celi i 1)) (acc 0 (celi acc i))) ((shato i 5) acc))"),
+        "10"
+    );
+    assert_eq!(eval_vm("(zidodomu () ((shato 1 1) 42))"), "42");
+    assert_eq!(eval_vm("(zidodomu ((i 0 (celi i 1))) ((shato i 1)))"), "nil");
+}
+
+#[test]
+fn tigadomu_iterates_over_lists() {
+    let odomu = include_str!("../odomu.mita");
+    let source = format!(
+        "{}\n(movo total 0)\n(tigadomu x '(1 2 3) (movo total (celi total x)))\ntotal",
+        odomu
+    );
+    assert_eq!(eval_vm(&source), "6");
+
+    let source = format!(
+        "{}\n(movo total 0)\n(tigadomu x '() (movo total (celi total 1)))\ntotal",
+        odomu
+    );
+    assert_eq!(eval_vm(&source), "0");
+}

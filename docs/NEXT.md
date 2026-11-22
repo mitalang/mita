@@ -367,6 +367,22 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] guards can catch syscall/FFI failures
 - [x] full `cargo test` green (463 tests)
 
+## R7.11 — do/for loops (complete)
+
+- [x] `zidodomu` C-style loop with termination test
+- [x] parallel step expressions using previous iteration values
+- [x] optional result expressions; no result returns nil
+- [x] `tigadomu` list-iteration macro in `odomu.mita`
+- [x] permanent tests in `tests/loop_test.rs`
+- [x] full `cargo test` green (466 tests)
+
+## R10 metadata (complete)
+
+- [x] `function?`, `function-name`, `function-arity`
+- [x] closures report names/arities; builtins report nil
+- [x] metadata tests in `tests/docstring_test.rs`
+- [x] full `cargo test` green
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -375,12 +391,12 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R6.5: mutable pairs or immutable-pair policy
 - R6.6c: `apply` / `eval`
 - R6.7: sequence and hash-table libraries
-- R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `do`/`for`,
-  `match`, sort/JSON/regex/date-time
+- R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `match`,
+  sort/JSON/regex/date-time
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix
 - R10: multi-line REPL, debugger/profiler, LSP, formatter, in-language test
-  framework, metadata
+  framework
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

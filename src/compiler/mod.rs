@@ -611,6 +611,9 @@ impl Compiler {
                         "dalasi" => {
                             self.compile_case(kucha.clone(), is_tail)
                         }
+                        "zidodomu" => {
+                            self.compile_do(kucha.clone(), is_tail)
+                        }
                         "muhemovo" => {
                             self.compile_muhemovo(kucha.clone(), is_tail)
                         }
@@ -1028,6 +1031,89 @@ impl Compiler {
         result
     }
 
+    fn compile_do(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
+        let bindings = args.lawa();
+        let test_clause = args.kucha().lawa();
+        let body_forms = args.kucha().kucha();
+        let base = self.next_reg;
+        let mut saved = Vec::new();
+        let mut steps = Vec::new();
+
+        let mut current = bindings;
+        while !current.is_nil() {
+            let binding = current.lawa();
+            let var_tok = binding
+                .lawa()
+                .get_atom()
+                .expect("do: expected variable")
+                .clone();
+            let init = binding.kucha().lawa();
+            let step = if binding.kucha().kucha().is_nil() {
+                None
+            } else {
+                Some(binding.kucha().kucha().lawa())
+            };
+            let init_reg = self.compile_expr(init, false);
+            let slot = self.alloc_local();
+            self.emit_storecell(slot, init_reg);
+            let previous = self.locals.insert(var_tok.text.clone(), slot);
+            saved.push((var_tok.text.clone(), previous));
+            steps.push((slot, step));
+            self.next_reg = base;
+            current = current.kucha();
+        }
+
+        let start = self.new_label();
+        let end = self.new_label();
+        self.emit_label(&start);
+        let test = self.compile_expr(test_clause.lawa(), false);
+        self.emit_branch_if_true(test, &end);
+        self.next_reg = base;
+
+        let mut body = body_forms;
+        while !body.is_nil() {
+            let _ = self.compile_expr(body.lawa(), false);
+            self.next_reg = base;
+            body = body.kucha();
+        }
+
+        // Evaluate all step expressions before storing any of them, so steps
+        // see the previous iteration's values (Common Lisp `do` semantics).
+        let mut step_regs = Vec::new();
+        for (slot, step) in &steps {
+            if let Some(step) = step {
+                step_regs.push((*slot, self.compile_expr(step.clone(), false)));
+            }
+        }
+        for (slot, reg) in step_regs {
+            self.emit_storecell(slot, reg);
+        }
+        self.next_reg = base;
+        self.emit_j(&start);
+        self.emit_label(&end);
+
+        let result = if test_clause.kucha().is_nil() {
+            let reg = self.alloc_temp();
+            self.emit_mv(reg, X0);
+            reg
+        } else {
+            self.compile_progn(test_clause.kucha(), is_tail)
+        };
+
+        for (name, previous) in saved.into_iter().rev() {
+            match previous {
+                Some(slot) => {
+                    self.locals.insert(name, slot);
+                }
+                None => {
+                    self.locals.remove(&name);
+                }
+            }
+        }
+        self.next_reg = result.saturating_add(1);
+        result
+    }
+
     fn compile_while(&mut self, args: Rc<Expr>) -> u8 {
         let test = args.lawa();
         let body = args.kucha().lawa();
@@ -1391,6 +1477,9 @@ impl Compiler {
             "error?" => Some(144),
             "error-kind" => Some(145),
             "error-message" => Some(146),
+            "function?" => Some(147),
+            "function-name" => Some(148),
+            "function-arity" => Some(149),
             _ => None,
         }
     }
@@ -1575,6 +1664,7 @@ impl Compiler {
                 | "movo"
                 | "domusi"
                 | "dalasi"
+                | "zidodomu"
                 | "muhemovo"
                 | "muhe"
                 | "sama"
