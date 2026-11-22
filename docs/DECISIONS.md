@@ -112,6 +112,10 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- The LSP server is intentionally minimal and dependency-free: JSON-RPC over
+  stdio with full-document sync, structural/parser diagnostics, and static
+  keyword/builtin completion. It does not implement hover, rename, incremental
+  sync, or UTF-16 position mapping beyond ASCII code units.
 - Native closures use boxed locals: every parameter, rest binding, and `zido`
   binding is allocated as a runtime cell, and closure environments are heap
   arrays of cell pointers. `movo` updates the cell, so sibling and nested

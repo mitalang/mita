@@ -135,10 +135,10 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R10.4: docstrings and multi-form lambda bodies
 - [x] R10.5a: multi-line REPL buffering
 - [x] R10.5b: REPL history (`!!`, `!n`)
-- [ ] R10.5c: completion and paren matching
+- [x] R10.5c: REPL `?prefix` completion and paren diagnostics
 - [x] R10.6: call-count profiler (`--profile`)
 - [ ] Debugger
-- [ ] LSP
+- [x] LSP (`mita lsp`: diagnostics + completion)
 - [x] Formatter (`mita fmt`: reindent + whitespace normalization)
 - [x] In-language test framework (`test.mita`)
 - [x] Function metadata: `function?`, `function-name`, `function-arity`

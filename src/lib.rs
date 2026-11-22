@@ -8,6 +8,7 @@ pub mod vm;
 pub mod compiler;
 pub mod backend;
 pub mod format;
+pub mod lsp;
 
 pub use token::{Token, TokenType, EOFRUNE};
 pub use expr::Expr;

@@ -50,6 +50,7 @@ mita --version
 mita -e "(celi 1 2)"          # prints 3 and exits
 mita program.mita              # load then enter the REPL
 mita program.mita -- arg1 arg2 # script args via sys_args
+mita lsp                       # Language Server Protocol on stdin/stdout
 mita fmt app.mita              # print formatted source
 mita fmt --check app.mita      # exit 1 if formatting differs
 mita fmt -w app.mita lib.mita  # rewrite files in place
@@ -64,6 +65,11 @@ mita pkg run myproj            # run the manifest main
 - The REPL buffers multi-line forms until parentheses, strings, and block
   comments are balanced; continuation lines use the `... ` prompt.
 - REPL history: `!!` repeats the last form and `!n` repeats entry `n`.
+- REPL completion: `?prefix` prints matching keywords and builtins (for example
+  `?tiga`). Unmatched `)` and unclosed `(` at EOF are reported with `line:col`.
+- `mita lsp` speaks JSON-RPC over stdio: initialize/shutdown, full document
+  sync, parser/paren diagnostics, and completion items for keywords and
+  builtins.
 - `--trace` prints closure calls and returns to stderr (stdout and results are
   unchanged). Tail calls print the new entry and reuse the frame.
 - `--sandbox` blocks FFI, shell, filesystem, environment writes, and socket

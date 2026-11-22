@@ -235,7 +235,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] stdout and program results unchanged
 - [x] permanent tests in `tests/trace_test.rs`
 - [x] full `cargo test` green, commit with R10.2
-- [x] R10 tooling remainder (LSP/formatter/docstrings) deferred
+- [x] docstrings implemented; LSP and formatter completed in later R10 slices
 
 ## R11.1 — import load paths (complete)
 
@@ -639,11 +639,25 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
 - [x] full `cargo test` green (567 tests)
 
+## R10 — completion, paren matching, and LSP (complete)
+
+- [x] REPL `?prefix` completes keywords and builtins
+- [x] unmatched `)` is reported with `line:col` and the buffer is discarded
+- [x] unclosed `(` at EOF is reported instead of running broken input
+- [x] `mita lsp` implements JSON-RPC framing over stdio
+- [x] initialize/shutdown/exit lifecycle and unknown-method errors
+- [x] full document open/change/close sync
+- [x] structural diagnostics for unbalanced parens and unterminated literals
+- [x] parser diagnostics with LSP ranges
+- [x] completion items filtered by the current token prefix
+- [x] permanent tests in `tests/repl_test.rs` and `tests/lsp_test.rs`
+- [x] full `cargo test` green (576 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
 - R9: FFI/socket/string parity; conditions/macros
-- R10: completion/paren matching, debugger, LSP
+- R10: debugger
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

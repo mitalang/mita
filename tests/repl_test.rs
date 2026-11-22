@@ -83,3 +83,25 @@ fn missing_history_is_reported_and_the_repl_continues() {
     assert_eq!(stdout, "3\n");
     assert!(stderr.contains("no history"), "stderr: {stderr}");
 }
+
+#[test]
+fn question_mark_lists_completions() {
+    let (stdout, stderr) = run_stdin("?tiga\n");
+    assert!(stdout.contains("tigadala"), "stdout: {stdout}");
+    assert!(stdout.contains("tigasada"), "stdout: {stdout}");
+    assert!(stderr.is_empty(), "stderr: {stderr}");
+}
+
+#[test]
+fn unmatched_closing_paren_is_reported_and_skipped() {
+    let (stdout, stderr) = run_stdin("(celi 1 2))\n(celi 3 4)\n");
+    assert_eq!(stdout, "7\n");
+    assert!(stderr.contains("unmatched"), "stderr: {stderr}");
+}
+
+#[test]
+fn unclosed_paren_at_eof_is_reported() {
+    let (stdout, stderr) = run_stdin("(celi 1 2");
+    assert!(stdout.is_empty(), "stdout: {stdout}");
+    assert!(stderr.contains("unclosed"), "stderr: {stderr}");
+}

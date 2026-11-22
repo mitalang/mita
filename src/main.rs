@@ -14,6 +14,16 @@ fn main() {
         }
     }
 
+    if args.len() > 1 && args[1] == "lsp" {
+        match mita::lsp::run() {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("mita lsp: {}", e);
+                std::process::exit(1);
+            }
+        }
+    }
+
     if args.len() > 1 && args[1] == "fmt" {
         match handle_fmt(&args[2..]) {
             Ok(code) => std::process::exit(code),
@@ -164,6 +174,15 @@ fn main() {
         let mut line = line.unwrap();
         if buffer.is_empty() {
             let trimmed = line.trim();
+            if let Some(prefix) = trimmed.strip_prefix('?') {
+                let labels = mita::lsp::completion_labels(prefix.trim());
+                if labels.is_empty() {
+                    eprintln!("mita: no completions for '{}'", prefix.trim());
+                } else {
+                    println!("{}", labels.join("  "));
+                }
+                continue;
+            }
             if trimmed == "!!" {
                 line = history.last().cloned().unwrap_or_default();
                 if line.is_empty() {
@@ -197,6 +216,11 @@ fn main() {
         if source_incomplete(&buffer) {
             continue;
         }
+        if let Some(message) = mita::lsp::paren_message(&buffer) {
+            eprintln!("mita: {}", message);
+            buffer.clear();
+            continue;
+        }
 
         let source = std::mem::take(&mut buffer);
         if !source.trim().is_empty() {
@@ -210,6 +234,12 @@ fn main() {
         }
     }
 
+    if !buffer.trim().is_empty() {
+        if let Some(message) = mita::lsp::paren_message(&buffer) {
+            eprintln!("mita: {}", message);
+            buffer.clear();
+        }
+    }
     if !buffer.trim().is_empty() {
         let result = catch_suppressed(|| run_source(&mut vm, &buffer, macros.clone(), false));
         if let Err(e) = result {
@@ -287,6 +317,7 @@ fn print_usage() {
          \x20 --profile         count closure calls and print a summary\n\
          \n\
          subcommands:\n\
+         \x20 lsp                run the language server on stdin/stdout\n\
          \x20 fmt [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 pkg init [dir]    create mita.pkg and main.mita\n\
          \x20 pkg run [dir]     run the manifest main file\n\
