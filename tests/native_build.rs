@@ -613,6 +613,21 @@ fn native_tcp_server_accepts_and_replies() {
 }
 
 #[test]
+fn native_expands_macros() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(samasada square (x) (platashato (kuzi ,x ,x)))
+      (samasada make-answer (name value)
+        (platashato (sada ((,name (muhe () ,value))))))
+      (make-answer answer 42)
+      (sada ((f (muhe (x) (square x)))))
+      (beru (answer))
+      (f 3)";
+    assert_eq!(run_program(source), "42\n9\n");
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

@@ -110,6 +110,89 @@ impl Compiler {
         }
     }
 
+    /// Expands top-level `samasada` definitions and macro calls for backends
+    /// that consume the AST directly (notably the native backend).
+    pub fn expand_toplevel(exprs: &[Rc<Expr>]) -> Result<Vec<Rc<Expr>>, String> {
+        let macros = Rc::new(RefCell::new(MacroEnv::new()));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut compiler = Compiler::new_with_macros("__expand__", true, macros.clone());
+            let mut out = Vec::new();
+            for expr in exprs {
+                if Self::is_macro_definition(expr) {
+                    compiler.define_macro(expr.kucha());
+                    continue;
+                }
+                let expanded = compiler.expand_all(expr.clone(), 0);
+                if Self::is_macro_definition(&expanded) {
+                    compiler.define_macro(expanded.kucha());
+                } else {
+                    out.push(expanded);
+                }
+            }
+            out
+        }));
+        outcome.map_err(|payload| {
+            if let Some(err) = payload.downcast_ref::<crate::elementary::Error>() {
+                err.0.clone()
+            } else if let Some(err) = payload.downcast_ref::<&str>() {
+                (*err).to_string()
+            } else if let Some(err) = payload.downcast_ref::<String>() {
+                err.clone()
+            } else {
+                "macro expansion failed".to_string()
+            }
+        })
+    }
+
+    fn is_macro_definition(expr: &Rc<Expr>) -> bool {
+        expr.lawa()
+            .get_atom()
+            .map(|tok| tok.text == "samasada")
+            .unwrap_or(false)
+    }
+
+    fn expand_all(&mut self, expr: Rc<Expr>, depth: usize) -> Rc<Expr> {
+        let mut expr = expr;
+        while let Some(name) = self.macro_head(&expr) {
+            if depth >= 128 {
+                panic!("macro expansion too deep: {}", name);
+            }
+            expr = self.expand_macro(&name, expr.kucha());
+        }
+        if let Expr::Cons { lawa, kucha } = expr.as_ref() {
+            if let Some(head) = lawa.get_atom() {
+                if head.text == "plata" || head.text == "samasada" {
+                    return expr.clone();
+                }
+            }
+            let mut items = Vec::new();
+            let mut current = expr.clone();
+            let mut proper = true;
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                items.push(lawa.clone());
+                if kucha.is_nil() {
+                    break;
+                }
+                if !matches!(kucha.as_ref(), Expr::Cons { .. }) {
+                    proper = false;
+                    break;
+                }
+                current = kucha.clone();
+            }
+            if proper {
+                let expanded: Vec<Rc<Expr>> = items
+                    .into_iter()
+                    .map(|item| self.expand_all(item, depth + 1))
+                    .collect();
+                return Self::expr_list(expanded);
+            }
+            let expanded_head = self.expand_all(lawa.clone(), depth + 1);
+            let expanded_tail = self.expand_all(kucha.clone(), depth + 1);
+            return upa(expanded_head, expanded_tail);
+        }
+        expr
+    }
+
     pub fn compile_toplevel(exprs: &[Rc<Expr>]) -> (FuncObject, HashMap<String, Value>) {
         Self::compile_toplevel_shared(exprs, Rc::new(RefCell::new(MacroEnv::new())))
     }

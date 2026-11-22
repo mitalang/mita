@@ -126,6 +126,8 @@ struct FnCtx<'a> {
 
 /// Builds the `module { ... }` text for the given top-level expressions.
 pub fn compile(exprs: &[Rc<Expr>]) -> Result<String, String> {
+    let expanded = crate::compiler::Compiler::expand_toplevel(exprs)?;
+    let exprs = expanded.as_slice();
     // Phase 1: scan every top-level `sada` and collect function definitions
     // and names, so bodies (and top-level calls) can forward-reference them.
     let (mut worklist, known_fns) = collect_muhe(exprs)?;

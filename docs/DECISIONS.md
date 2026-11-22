@@ -134,6 +134,10 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native macro support runs the same `MacroEnv`/tree evaluator expansion as the
+  VM before native codegen. `samasada` forms are consumed during expansion;
+  quote forms are left untouched. Nested `samasada`, module-scoped macros, and
+  native conditions remain unsupported.
 - Native sockets are thin POSIX wrappers over `getaddrinfo`/`socket`/`bind`/
   `listen`/`accept`/`connect`/`read`/`write`/`close`. Descriptors are integers
   and `sys_peer_addr` returns a numeric IP string. `net.mita` can run on the

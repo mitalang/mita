@@ -166,6 +166,7 @@ fn vm_and_native_agree_on_the_supported_subset() {
         "(string->symbol \"foo\")",
         "(symbol->string 'foo)",
         "(number->string 42)",
+        "(samasada square (x) (platashato (kuzi ,x ,x)))\n(square 5)",
     ] {
         assert_parity(source);
     }

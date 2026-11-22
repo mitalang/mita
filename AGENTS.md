@@ -200,6 +200,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Pattern matching**: `tigadala` compiles literal checks with `SEQ` and list patterns with `upasi`/`CAR`/`CDR`; bindings use clause-local cells dropped on success and failure
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
+- **Native macros**: `Compiler::expand_toplevel` expands `samasada` definitions and macro calls for the native backend before codegen.
 - **Modules**: top-level `(tigasada name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.
 - **Macros**: `MacroEnv` stores `samasada` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
 

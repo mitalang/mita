@@ -724,9 +724,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native server integration test accepts, reads, writes, and reports peers
 - [x] full `cargo test` green (592 tests)
 
+## R9.8 — native macro expansion (complete)
+
+- [x] reusable AST macro expander in `Compiler::expand_toplevel`
+- [x] top-level `samasada` definitions are removed after registration
+- [x] macro calls expand recursively with a depth limit
+- [x] quote forms are not traversed; generated `sada`/`in`/control forms work
+- [x] native backend expands macros before collecting functions
+- [x] native and VM parity for a simple macro
+- [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
+- [x] full `cargo test` green (593 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: native HTTP helpers; conditions/macros
+- R9: native HTTP helpers and conditions
 - R11: cooperative tasks or threads; Windows/macOS support
