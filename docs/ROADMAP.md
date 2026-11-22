@@ -120,7 +120,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)
 - [ ] Conditions and macros (deferred)
 - [ ] GC / memory management (deferred)
-- [ ] Parity test matrix across VM and native (deferred)
+- [x] Parity test matrix for the currently supported VM/native subset
 
 ### R10. Tooling
 

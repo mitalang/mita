@@ -474,6 +474,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/regex_test.rs`
 - [x] full `cargo test` green (505 tests)
 
+## R9 parity matrix (complete for supported subset)
+
+- [x] VM/native output parity for arithmetic, lists, recursion, variadic
+      closures, and `muhemovo`
+- [x] native build/run harness with tool discovery
+- [x] permanent tests in `tests/parity_test.rs`
+- [x] full `cargo test` green (507 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -482,7 +490,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R7.12: `match`
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
-  string parity; conditions/macros; parity matrix
+  string parity; conditions/macros
 - R10: history/completion/paren matching, debugger/profiler, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support
