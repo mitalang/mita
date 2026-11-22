@@ -169,7 +169,23 @@ string?
 
 These are the only accepted spellings; the old English names are not keywords.
 
-### Numbers and floats (VM)
+### Numbers, floats, and rationals (VM)
+
+Exact rationals are constructed at runtime:
+
+```lisp
+(ratio 2 4)                 ; => 1/2
+(celi (ratio 1 2) (ratio 1 3)) ; => 5/6
+(celi 1 (ratio 1 2))        ; => 3/2
+(celi 1.5 (ratio 1 2))      ; => 2.0
+(number->string (ratio 3 4)); => "3/4"
+```
+
+- `ratio` reduces by gcd and keeps the denominator positive.
+- `rational?`, `numerator`, and `denominator` inspect rationals.
+- Rationals mix with integers exactly; floats promote the result to float.
+- `mod` is integer/float only and rejects rationals.
+- Rationals are VM-only; the native backend does not construct them.
 
 Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 (`Value::Float(f64)`); integer literals stay exact `Number` values.

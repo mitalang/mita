@@ -153,6 +153,7 @@ fn trace_value(value: &Value, marked: &mut HashSet<usize>) {
         Value::Bytes(_) | Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_) => {}
         Value::Nil
         | Value::Number(_)
+        | Value::Rational(_, _)
         | Value::Float(_)
         | Value::Char(_)
         | Value::Bool(_)

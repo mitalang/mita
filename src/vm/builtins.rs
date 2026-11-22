@@ -3,7 +3,11 @@ use crate::expr::{upa, Expr};
 use crate::token::{make_tiga, Token, TokenType};
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, Closure, FileOutputPort, HashKey, InputPort, NumericPair, OutputPort, StructValue, Value};
+use crate::vm::value::{
+    int_abs, int_rem, make_rational, numeric_add, numeric_cmp, numeric_div, numeric_mul,
+    numeric_pair, numeric_sub, Closure, FileOutputPort, HashKey, InputPort, NumericPair,
+    OutputPort, StructValue, Value,
+};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -189,6 +193,10 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_set_nonblocking", builtin_sys_set_nonblocking);
     vm.register_builtin("sys_wait_readable", builtin_sys_wait_readable);
     vm.register_builtin("sys_read_http_timeout", builtin_sys_read_http_timeout);
+    vm.register_builtin("ratio", builtin_ratio);
+    vm.register_builtin("rational?", builtin_rational_p);
+    vm.register_builtin("numerator", builtin_numerator);
+    vm.register_builtin("denominator", builtin_denominator);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -421,23 +429,8 @@ fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
     Value::Nil
 }
 
-fn numeric_binop(
-    a: &Value,
-    b: &Value,
-    int_op: fn(i64, i64) -> i64,
-    float_op: fn(f64, f64) -> f64,
-) -> Value {
-    match numeric_pair(a, b) {
-        NumericPair::Ints(a, b) => Value::Number(int_op(a, b)),
-        NumericPair::Floats(a, b) => Value::Float(float_op(a, b)),
-    }
-}
-
 fn compare_numbers(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
-    match numeric_pair(a, b) {
-        NumericPair::Ints(a, b) => Some(a.cmp(&b)),
-        NumericPair::Floats(a, b) => a.partial_cmp(&b),
-    }
+    numeric_cmp(a, b)
 }
 
 fn arity_error(name: &str, expected: &str, got: usize) -> ! {
@@ -447,21 +440,16 @@ fn arity_error(name: &str, expected: &str, got: usize) -> ! {
     )
 }
 
-fn fold_numeric(
-    args: &[Value],
-    identity: i64,
-    int_op: fn(i64, i64) -> i64,
-    float_op: fn(f64, f64) -> f64,
-) -> Value {
+fn fold_numeric(args: &[Value], identity: i64, op: fn(&Value, &Value) -> Value) -> Value {
     let mut acc = Value::Number(identity);
     for arg in args {
-        acc = numeric_binop(&acc, arg, int_op, float_op);
+        acc = op(&acc, arg);
     }
     acc
 }
 
 fn builtin_add(_vm: &mut VM, args: &[Value]) -> Value {
-    fold_numeric(args, 0, int_add, |a, b| a + b)
+    fold_numeric(args, 0, numeric_add)
 }
 
 fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
@@ -469,17 +457,17 @@ fn builtin_sub(_vm: &mut VM, args: &[Value]) -> Value {
         arity_error("lata", "at least 1 argument", 0);
     }
     if args.len() == 1 {
-        return numeric_binop(&Value::Number(0), &args[0], int_sub, |a, b| a - b);
+        return numeric_sub(&Value::Number(0), &args[0]);
     }
     let mut acc = args[0].clone();
     for arg in &args[1..] {
-        acc = numeric_binop(&acc, arg, int_sub, |a, b| a - b);
+        acc = numeric_sub(&acc, arg);
     }
     acc
 }
 
 fn builtin_mul(_vm: &mut VM, args: &[Value]) -> Value {
-    fold_numeric(args, 1, int_mul, |a, b| a * b)
+    fold_numeric(args, 1, numeric_mul)
 }
 
 fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
@@ -487,6 +475,9 @@ fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
         arity_error("gusha", "at least 1 argument", 0);
     }
     if args.len() == 1 {
+        if matches!(args[0], Value::Rational(_, _)) {
+            return numeric_div(&Value::Number(1), &args[0]);
+        }
         let divisor = args[0].as_f64();
         if divisor == 0.0 {
             runtime_error("division-by-zero", "div 0");
@@ -495,20 +486,7 @@ fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
     }
     let mut acc = args[0].clone();
     for arg in &args[1..] {
-        acc = match numeric_pair(&acc, arg) {
-            NumericPair::Ints(a, b) => {
-                if b == 0 {
-                    runtime_error("division-by-zero", "div 0");
-                }
-                Value::Number(int_div(a, b))
-            }
-            NumericPair::Floats(a, b) => {
-                if b == 0.0 {
-                    runtime_error("division-by-zero", "div 0");
-                }
-                Value::Float(a / b)
-            }
-        };
+        acc = numeric_div(&acc, arg);
     }
     acc
 }
@@ -555,6 +533,13 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Float(a), Float(b)) => a == b,
+        (Rational(a, b), Rational(c, d)) => a == c && b == d,
+        (Rational(a, b), Number(c)) | (Number(c), Rational(a, b)) => {
+            *a as i128 == *c as i128 * *b as i128
+        }
+        (Rational(a, b), Float(c)) | (Float(c), Rational(a, b)) => {
+            *a as f64 / *b as f64 == *c
+        }
         (Char(a), Char(b)) => a == b,
         (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
         (Bool(a), Bool(b)) => a == b,
@@ -1323,6 +1308,9 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
             }
             Value::Number(int_rem(a, b))
         }
+        NumericPair::Rationals(_, _, _, _) => {
+            runtime_error("type", "mod: rational remainder is not supported")
+        }
         NumericPair::Floats(a, b) => {
             if b == 0.0 {
                 runtime_error("division-by-zero", "mod: division by zero");
@@ -1335,6 +1323,7 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
 fn builtin_abs(_vm: &mut VM, args: &[Value]) -> Value {
     match &args[0] {
         Value::Number(n) => Value::Number(int_abs(*n)),
+        Value::Rational(n, d) => make_rational(int_abs(*n), *d),
         Value::Float(n) => Value::Float(n.abs()),
         Value::Nil => Value::Number(0),
         other => Value::Number(int_abs(other.as_number())),
@@ -1366,6 +1355,7 @@ fn round_builtin(value: &Value, int_identity: bool, f: fn(f64) -> f64) -> Value 
                 Value::Number(f(*n as f64) as i64)
             }
         }
+        Value::Rational(n, d) => Value::Number(f(*n as f64 / *d as f64) as i64),
         Value::Float(n) => Value::Float(f(*n)),
         Value::Nil => Value::Number(0),
         other => Value::Number(f(other.as_number() as f64) as i64),
@@ -1400,6 +1390,9 @@ fn builtin_expt(_vm: &mut VM, args: &[Value]) -> Value {
             }
             Value::Number(result as i64)
         }
+        NumericPair::Rationals(an, ad, bn, bd) => {
+            Value::Float((an as f64 / ad as f64).powf(bn as f64 / bd as f64))
+        }
         NumericPair::Floats(base, exp) => Value::Float(base.powf(exp)),
     }
 }
@@ -1411,6 +1404,13 @@ fn builtin_sqrt(_vm: &mut VM, args: &[Value]) -> Value {
                 runtime_error("domain", "sqrt: negative number");
             }
             Value::Number((*n as f64).sqrt() as i64)
+        }
+        Value::Rational(n, d) => {
+            let value = *n as f64 / *d as f64;
+            if value < 0.0 {
+                runtime_error("domain", "sqrt: negative number");
+            }
+            Value::Float(value.sqrt())
         }
         Value::Float(n) => {
             if *n < 0.0 {
@@ -1445,6 +1445,7 @@ fn builtin_random(_vm: &mut VM, args: &[Value]) -> Value {
 fn sign_matches(value: &Value, pred: fn(std::cmp::Ordering) -> bool) -> bool {
     let ordering = match value {
         Value::Number(n) => Some(n.cmp(&0)),
+        Value::Rational(n, _) => Some(n.cmp(&0)),
         Value::Float(n) => n.partial_cmp(&0.0),
         Value::Nil => Some(std::cmp::Ordering::Equal),
         other => Some(other.as_number().cmp(&0)),
@@ -1648,6 +1649,7 @@ fn builtin_number_to_string(_vm: &mut VM, args: &[Value]) -> Value {
     }
     match &args[0] {
         Value::Number(n) => Value::String(n.to_string().into()),
+        Value::Rational(n, d) => Value::String(format!("{}/{}", n, d).into()),
         Value::Float(n) => Value::String(format!("{:?}", n).into()),
         other => runtime_error(
             "type",
@@ -3477,6 +3479,37 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
         current = value_pair.1.clone();
     }
     Value::Nil
+}
+
+fn builtin_ratio(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("ratio", "exactly 2 arguments", args.len());
+    }
+    make_rational(args[0].as_number(), args[1].as_number())
+}
+
+fn builtin_rational_p(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(matches!(args[0], Value::Rational(_, _)))
+}
+
+fn builtin_numerator(_vm: &mut VM, args: &[Value]) -> Value {
+    match &args[0] {
+        Value::Rational(n, _) => Value::Number(*n),
+        other => runtime_error(
+            "type",
+            format!("numerator: expected rational, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_denominator(_vm: &mut VM, args: &[Value]) -> Value {
+    match &args[0] {
+        Value::Rational(_, d) => Value::Number(*d),
+        other => runtime_error(
+            "type",
+            format!("denominator: expected rational, got {}", other.type_name()),
+        ),
+    }
 }
 
 fn builtin_sys_set_nonblocking(vm: &mut VM, args: &[Value]) -> Value {

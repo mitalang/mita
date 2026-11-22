@@ -7,7 +7,10 @@ use crate::vm::error::{
     clear_raise_value, raise_value, runtime_error, set_raise_value, take_raise_value,
     MitaRaise, RuntimeError,
 };
-use crate::vm::value::{int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, Closure, NumericPair, UpvalueDesc, Value};
+use crate::vm::value::{
+    int_add, numeric_add, numeric_cmp, numeric_div, numeric_mul, numeric_rem, numeric_sub,
+    Closure, UpvalueDesc, Value,
+};
 use crate::vm::isa::*;
 
 pub enum Socket {
@@ -352,20 +355,17 @@ impl VM {
                 OP_ADD => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, int_add, |a, b| a + b);
-                    self.set_reg(decode_rd(inst), value);
+                    self.set_reg(decode_rd(inst), numeric_add(&a, &b));
                 }
                 OP_SUB => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, int_sub, |a, b| a - b);
-                    self.set_reg(decode_rd(inst), value);
+                    self.set_reg(decode_rd(inst), numeric_sub(&a, &b));
                 }
                 OP_MUL => {
                     let a = self.reg(decode_rs1(inst)).clone();
                     let b = self.reg(decode_rs2(inst)).clone();
-                    let value = numeric_op(&a, &b, int_mul, |a, b| a * b);
-                    self.set_reg(decode_rd(inst), value);
+                    self.set_reg(decode_rd(inst), numeric_mul(&a, &b));
                 }
                 OP_DIV => {
                     let a = self.reg(decode_rs1(inst)).clone();
@@ -373,12 +373,9 @@ impl VM {
                     self.set_reg(decode_rd(inst), numeric_div(&a, &b));
                 }
                 OP_REM => {
-                    let a = self.reg(decode_rs1(inst)).as_number();
-                    let b = self.reg(decode_rs2(inst)).as_number();
-                    if b == 0 {
-                        runtime_error("division-by-zero", "div 0");
-                    }
-                    self.set_reg(decode_rd(inst), Value::Number(int_rem(a, b)));
+                    let a = self.reg(decode_rs1(inst)).clone();
+                    let b = self.reg(decode_rs2(inst)).clone();
+                    self.set_reg(decode_rd(inst), numeric_rem(&a, &b));
                 }
                 OP_ADDI => {
                     let a = self.reg(decode_rs1(inst)).as_number();
@@ -1077,48 +1074,19 @@ fn check_arity(closure: &Closure, argc: usize) {
     }
 }
 
-fn numeric_op(
-    a: &Value,
-    b: &Value,
-    int_op: fn(i64, i64) -> i64,
-    float_op: fn(f64, f64) -> f64,
-) -> Value {
-    match numeric_pair(a, b) {
-        NumericPair::Ints(a, b) => Value::Number(int_op(a, b)),
-        NumericPair::Floats(a, b) => Value::Float(float_op(a, b)),
-    }
-}
-
-fn numeric_div(a: &Value, b: &Value) -> Value {
-    match numeric_pair(a, b) {
-        NumericPair::Ints(a, b) => {
-            if b == 0 {
-                runtime_error("division-by-zero", "div 0");
-            }
-            Value::Number(int_div(a, b))
-        }
-        NumericPair::Floats(a, b) => {
-            if b == 0.0 {
-                runtime_error("division-by-zero", "div 0");
-            }
-            Value::Float(a / b)
-        }
-    }
-}
-
-fn numeric_cmp(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
-    match numeric_pair(a, b) {
-        NumericPair::Ints(a, b) => Some(a.cmp(&b)),
-        NumericPair::Floats(a, b) => a.partial_cmp(&b),
-    }
-}
-
 fn values_equal(a: &Value, b: &Value) -> bool {
     use Value::*;
     match (a, b) {
         (Nil, Nil) => true,
         (Number(a), Number(b)) => a == b,
         (Float(a), Float(b)) => a == b,
+        (Rational(a, b), Rational(c, d)) => a == c && b == d,
+        (Rational(a, b), Number(c)) | (Number(c), Rational(a, b)) => {
+            *a as i128 == *c as i128 * *b as i128
+        }
+        (Rational(a, b), Float(c)) | (Float(c), Rational(a, b)) => {
+            *a as f64 / *b as f64 == *c
+        }
         (Char(a), Char(b)) => a == b,
         (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
         (Bool(a), Bool(b)) => a == b,

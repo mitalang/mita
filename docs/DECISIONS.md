@@ -134,6 +134,12 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Rational numbers are a first-class `Value::Rational(i64, i64)` normalized
+  by gcd with a positive denominator. Arithmetic uses checked `i128`
+  intermediates and reports overflow rather than silently wrapping. Mixing
+  rationals with integers promotes to rationals; mixing with floats promotes to
+  floats. `gusha` on two integers keeps its historical truncating integer
+  semantics; rationals only appear through `ratio` or rational operands.
 - Native memory uses a conservative, non-moving mark-sweep collector. Tracked
   heap objects are strings/symbols, conses, closures, cells, and environment
   arrays. Roots come from the C stack, `setjmp`-saved registers, and the active

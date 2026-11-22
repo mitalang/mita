@@ -1992,6 +1992,10 @@ impl Compiler {
             "sys_set_nonblocking" => Some(176),
             "sys_wait_readable" => Some(177),
             "sys_read_http_timeout" => Some(178),
+            "ratio" => Some(179),
+            "rational?" => Some(180),
+            "numerator" => Some(181),
+            "denominator" => Some(182),
             _ => None,
         }
     }

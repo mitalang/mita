@@ -7,6 +7,7 @@ use std::cell::RefCell;
 pub enum Value {
     Nil,
     Number(i64),
+    Rational(i64, i64),
     Float(f64),
     Char(char),
     Bool(bool),
@@ -76,6 +77,7 @@ pub enum HashKey {
     Nil,
     Bool(bool),
     Number(i64),
+    Rational(i64, i64),
     Float(u64),
     Char(char),
     String(Rc<str>),
@@ -88,6 +90,7 @@ impl HashKey {
             Value::Nil => Some(HashKey::Nil),
             Value::Bool(b) => Some(HashKey::Bool(*b)),
             Value::Number(n) => Some(HashKey::Number(*n)),
+            Value::Rational(n, d) => Some(HashKey::Rational(*n, *d)),
             Value::Float(n) => Some(HashKey::Float(n.to_bits())),
             Value::Char(c) => Some(HashKey::Char(*c)),
             Value::String(s) => Some(HashKey::String(s.clone())),
@@ -101,6 +104,7 @@ impl HashKey {
             HashKey::Nil => Value::Nil,
             HashKey::Bool(b) => Value::Bool(*b),
             HashKey::Number(n) => Value::Number(*n),
+            HashKey::Rational(n, d) => Value::Rational(*n, *d),
             HashKey::Float(bits) => Value::Float(f64::from_bits(*bits)),
             HashKey::Char(c) => Value::Char(*c),
             HashKey::String(s) => Value::String(s.clone()),
@@ -158,6 +162,16 @@ impl Value {
     pub fn as_number(&self) -> i64 {
         match self {
             Value::Number(n) => *n,
+            Value::Rational(n, d) => {
+                if *d == 1 {
+                    *n
+                } else {
+                    crate::vm::error::runtime_error(
+                        "type",
+                        format!("expect integer, got rational {:?}", self),
+                    )
+                }
+            }
             Value::Nil => 0,
             _ => crate::vm::error::runtime_error(
                 "type",
@@ -167,12 +181,13 @@ impl Value {
     }
 
     pub fn is_numeric(&self) -> bool {
-        matches!(self, Value::Number(_) | Value::Float(_))
+        matches!(self, Value::Number(_) | Value::Rational(_, _) | Value::Float(_))
     }
 
     pub fn as_f64(&self) -> f64 {
         match self {
             Value::Number(n) => *n as f64,
+            Value::Rational(n, d) => *n as f64 / *d as f64,
             Value::Float(n) => *n,
             Value::Nil => 0.0,
             _ => crate::vm::error::runtime_error(
@@ -186,6 +201,7 @@ impl Value {
         match self {
             Value::Nil => "nil",
             Value::Number(_) => "number",
+            Value::Rational(_, _) => "rational",
             Value::Float(_) => "float",
             Value::Char(_) => "char",
             Value::Bool(_) => "bool",
@@ -208,6 +224,13 @@ impl fmt::Debug for Value {
         match self {
             Value::Nil => write!(f, "nil"),
             Value::Number(n) => write!(f, "{}", n),
+            Value::Rational(n, d) => {
+                if *d == 1 {
+                    write!(f, "{}", n)
+                } else {
+                    write!(f, "{}/{}", n, d)
+                }
+            }
             Value::Float(n) => write!(f, "{:?}", n),
             Value::Char(c) => write!(f, "{}", crate::token::char_display(*c)),
             Value::Bool(b) => write!(f, "{}", if *b { "da" } else { "nye" }),
@@ -306,14 +329,169 @@ impl fmt::Display for Value {
 /// integer side, so `1 + 1.5` is `2.5` rather than a type error.
 pub enum NumericPair {
     Ints(i64, i64),
+    Rationals(i64, i64, i64, i64),
     Floats(f64, f64),
 }
 
 pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
     if matches!(a, Value::Float(_)) || matches!(b, Value::Float(_)) {
-        NumericPair::Floats(a.as_f64(), b.as_f64())
-    } else {
-        NumericPair::Ints(a.as_number(), b.as_number())
+        return NumericPair::Floats(a.as_f64(), b.as_f64());
+    }
+    match (a, b) {
+        (Value::Rational(an, ad), Value::Rational(bn, bd)) => {
+            NumericPair::Rationals(*an, *ad, *bn, *bd)
+        }
+        (Value::Rational(an, ad), _) => {
+            let b = b.as_number();
+            NumericPair::Rationals(*an, *ad, b, 1)
+        }
+        (_, Value::Rational(bn, bd)) => {
+            let a = a.as_number();
+            NumericPair::Rationals(a, 1, *bn, *bd)
+        }
+        _ => NumericPair::Ints(a.as_number(), b.as_number()),
+    }
+}
+
+fn gcd(mut a: i64, mut b: i64) -> i64 {
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+/// Normalizes a rational, reducing by gcd and keeping the denominator positive.
+pub fn make_rational(num: i64, den: i64) -> Value {
+    if den == 0 {
+        crate::vm::error::runtime_error("division-by-zero", "ratio: zero denominator");
+    }
+    if num == 0 {
+        return Value::Rational(0, 1);
+    }
+    let g = gcd(num, den);
+    let mut n = num / g;
+    let mut d = den / g;
+    if d < 0 {
+        n = -n;
+        d = -d;
+    }
+    Value::Rational(n, d)
+}
+
+pub fn rational_add(an: i64, ad: i64, bn: i64, bd: i64) -> Value {
+    let num = an as i128 * bd as i128 + bn as i128 * ad as i128;
+    let den = ad as i128 * bd as i128;
+    rational_from_i128(num, den)
+}
+
+pub fn rational_sub(an: i64, ad: i64, bn: i64, bd: i64) -> Value {
+    let num = an as i128 * bd as i128 - bn as i128 * ad as i128;
+    let den = ad as i128 * bd as i128;
+    rational_from_i128(num, den)
+}
+
+pub fn rational_mul(an: i64, ad: i64, bn: i64, bd: i64) -> Value {
+    rational_from_i128(an as i128 * bn as i128, ad as i128 * bd as i128)
+}
+
+pub fn rational_div(an: i64, ad: i64, bn: i64, bd: i64) -> Value {
+    if bn == 0 {
+        crate::vm::error::runtime_error("division-by-zero", "div 0");
+    }
+    rational_from_i128(an as i128 * bd as i128, ad as i128 * bn as i128)
+}
+
+fn rational_from_i128(num: i128, den: i128) -> Value {
+    if num < i64::MIN as i128
+        || num > i64::MAX as i128
+        || den < i64::MIN as i128
+        || den > i64::MAX as i128
+    {
+        overflow("rational");
+    }
+    make_rational(num as i64, den as i64)
+}
+
+pub fn rational_cmp(an: i64, ad: i64, bn: i64, bd: i64) -> std::cmp::Ordering {
+    let left = an as i128 * bd as i128;
+    let right = bn as i128 * ad as i128;
+    left.cmp(&right)
+}
+
+pub fn numeric_add(a: &Value, b: &Value) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Value::Number(int_add(a, b)),
+        NumericPair::Rationals(an, ad, bn, bd) => rational_add(an, ad, bn, bd),
+        NumericPair::Floats(a, b) => Value::Float(a + b),
+    }
+}
+
+pub fn numeric_sub(a: &Value, b: &Value) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Value::Number(int_sub(a, b)),
+        NumericPair::Rationals(an, ad, bn, bd) => rational_sub(an, ad, bn, bd),
+        NumericPair::Floats(a, b) => Value::Float(a - b),
+    }
+}
+
+pub fn numeric_mul(a: &Value, b: &Value) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Value::Number(int_mul(a, b)),
+        NumericPair::Rationals(an, ad, bn, bd) => rational_mul(an, ad, bn, bd),
+        NumericPair::Floats(a, b) => Value::Float(a * b),
+    }
+}
+
+pub fn numeric_div(a: &Value, b: &Value) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => {
+            if b == 0 {
+                crate::vm::error::runtime_error("division-by-zero", "div 0");
+            }
+            Value::Number(int_div(a, b))
+        }
+        NumericPair::Rationals(an, ad, bn, bd) => rational_div(an, ad, bn, bd),
+        NumericPair::Floats(a, b) => {
+            if b == 0.0 {
+                crate::vm::error::runtime_error("division-by-zero", "div 0");
+            }
+            Value::Float(a / b)
+        }
+    }
+}
+
+pub fn numeric_rem(a: &Value, b: &Value) -> Value {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => {
+            if b == 0 {
+                crate::vm::error::runtime_error("division-by-zero", "mod 0");
+            }
+            Value::Number(int_rem(a, b))
+        }
+        _ => crate::vm::error::runtime_error(
+            "type",
+            "mod: rational and float remainders are not supported",
+        ),
+    }
+}
+
+pub fn numeric_cmp(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => Some(a.cmp(&b)),
+        NumericPair::Rationals(an, ad, bn, bd) => Some(rational_cmp(an, ad, bn, bd)),
+        NumericPair::Floats(a, b) => a.partial_cmp(&b),
+    }
+}
+
+pub fn numeric_equal(a: &Value, b: &Value) -> bool {
+    match numeric_pair(a, b) {
+        NumericPair::Ints(a, b) => a == b,
+        NumericPair::Rationals(an, ad, bn, bd) => an == bn && ad == bd,
+        NumericPair::Floats(a, b) => a == b,
     }
 }
 

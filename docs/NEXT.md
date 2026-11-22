@@ -770,7 +770,19 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/native_build.rs`
 - [x] full `cargo test` green (597 tests)
 
+## R4.7a — exact rational numbers (complete)
+
+- [x] `Value::Rational(i64, i64)` normalized with positive denominator
+- [x] `ratio`, `rational?`, `numerator`, `denominator` builtins
+- [x] rational +, -, *, / with checked i128 intermediates
+- [x] mixed rational/int promotion; rational/float promotes to float
+- [x] numeric equality, ordering, sign predicates, `numberp`, `number->string`
+- [x] rational hash-table keys and list/quote display
+- [x] clean zero-denominator, type, arity, mod, and overflow errors
+- [x] permanent tests in `tests/rational_test.rs`
+- [x] full `cargo test` green (603 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R4.7: bignum / rational / complex
+- R4.7b: bignum; R4.7c: complex numbers
 - R11: cooperative tasks or threads; Windows/macOS support
