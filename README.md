@@ -595,6 +595,16 @@ Load `odomu.mita` and `test.mita`, then use:
 - Invalid patterns and NUL-containing inputs raise clean `regex` errors.
 - Whole-match APIs only; capture groups are not exposed yet.
 
+### Benchmarks
+
+`tests/benchmark_test.rs` includes regression smoke benchmarks:
+
+- 100,000-iteration `domusi` loop.
+- Recursive `fib 20`.
+
+Each must finish under a deliberately generous 30-second threshold so CI
+catches pathological slowdowns without being timing-flaky.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

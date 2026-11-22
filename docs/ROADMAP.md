@@ -108,7 +108,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] R8.2: register spilling for deeply nested expressions (deferred)
 - [ ] Garbage collection / cycle collector (deferred)
 - [ ] Memory model for native runtime (deferred)
-- [ ] Benchmarks and regression thresholds
+- [x] Benchmark smoke tests and 30s regression thresholds
 
 ### R9. Native backend parity
 

@@ -72,6 +72,8 @@ and the roadmap, write it down here, and continue.
 - JSON objects are hash tables with string keys; arrays are vectors; `null`
   maps to nil. Stringify accepts proper lists, vectors, and string-keyed hash
   tables; object key order is unspecified.
+- Benchmark thresholds are intentionally generous (30s) smoke limits, not
+  performance targets; they guard against pathological regressions only.
 - Date/time uses UTC only: `sys_utc_time` returns six numbers and
   `sys_sleep_ms` accepts non-negative integers.
 - Multiple values are represented as lists: `(values ...)` builds the list and

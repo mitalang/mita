@@ -482,13 +482,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/parity_test.rs`
 - [x] full `cargo test` green (507 tests)
 
+## R8 benchmarks (complete)
+
+- [x] 100k loop and recursive fib smoke benchmarks
+- [x] 30-second regression thresholds
+- [x] permanent tests in `tests/benchmark_test.rs`
+- [x] full `cargo test` green (509 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
-- R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
+- R8.2: register spilling; cycle-collecting GC; native memory model
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros
 - R10: history/completion/paren matching, debugger/profiler, LSP, formatter
