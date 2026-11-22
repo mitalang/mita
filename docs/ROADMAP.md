@@ -139,7 +139,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R10.6: call-count profiler (`--profile`)
 - [ ] Debugger
 - [ ] LSP
-- [ ] Formatter
+- [x] Formatter (`mita fmt`: reindent + whitespace normalization)
 - [x] In-language test framework (`test.mita`)
 - [x] Function metadata: `function?`, `function-name`, `function-arity`
 

@@ -1,5 +1,5 @@
 use std::env;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
 fn main() {
@@ -9,6 +9,16 @@ fn main() {
             Ok(()) => std::process::exit(0),
             Err(e) => {
                 eprintln!("{}", e);
+                std::process::exit(1);
+            }
+        }
+    }
+
+    if args.len() > 1 && args[1] == "fmt" {
+        match handle_fmt(&args[2..]) {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("mita fmt: {}", e);
                 std::process::exit(1);
             }
         }
@@ -277,6 +287,7 @@ fn print_usage() {
          \x20 --profile         count closure calls and print a summary\n\
          \n\
          subcommands:\n\
+         \x20 fmt [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 pkg init [dir]    create mita.pkg and main.mita\n\
          \x20 pkg run [dir]     run the manifest main file\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
@@ -284,6 +295,97 @@ fn print_usage() {
          \x20 -h, --help       show this help\n\
          \x20 -V, --version    show the version"
     );
+}
+
+fn handle_fmt(args: &[String]) -> Result<i32, String> {
+    let mut check = false;
+    let mut write = false;
+    let mut files: Vec<String> = Vec::new();
+    let mut pass = false;
+    for arg in args {
+        if pass {
+            files.push(arg.clone());
+            continue;
+        }
+        match arg.as_str() {
+            "--check" => check = true,
+            "-w" | "--write" => write = true,
+            "-h" | "--help" => {
+                println!(
+                    "usage: mita fmt [--check] [-w|--write] [file ...]\n\
+                     \n\
+                     Without files, reads source from stdin and writes it to stdout.\n\
+                     --check  print files whose formatting differs and exit 1\n\
+                     -w       rewrite files in place"
+                );
+                return Ok(0);
+            }
+            "--" => pass = true,
+            "-" => files.push("-".to_string()),
+            other if other.starts_with('-') => {
+                return Err(format!("unknown option '{}'", other));
+            }
+            other => files.push(other.to_string()),
+        }
+    }
+    if check && write {
+        return Err("--check and --write cannot be combined".to_string());
+    }
+    if files.is_empty() {
+        if write {
+            return Err("--write requires a file".to_string());
+        }
+        let mut input = String::new();
+        io::stdin()
+            .read_to_string(&mut input)
+            .map_err(|err| format!("cannot read stdin: {}", err))?;
+        let formatted = mita::format::format_source(&input)?;
+        if check {
+            if formatted != input {
+                println!("stdin");
+                return Ok(1);
+            }
+            return Ok(0);
+        }
+        print!("{}", formatted);
+        return Ok(0);
+    }
+    if !check && !write && files.len() > 1 {
+        return Err("format one file, or use --write/--check for several".to_string());
+    }
+
+    let mut changed = false;
+    for file in &files {
+        let input = if file == "-" {
+            if write {
+                return Err("--write cannot target stdin".to_string());
+            }
+            let mut input = String::new();
+            io::stdin()
+                .read_to_string(&mut input)
+                .map_err(|err| format!("cannot read stdin: {}", err))?;
+            input
+        } else {
+            std::fs::read_to_string(file)
+                .map_err(|err| format!("cannot read {}: {}", file, err))?
+        };
+        let formatted =
+            mita::format::format_source(&input).map_err(|err| format!("{}: {}", file, err))?;
+        if check {
+            if formatted != input {
+                println!("{}", file);
+                changed = true;
+            }
+        } else if write {
+            if formatted != input {
+                std::fs::write(file, formatted)
+                    .map_err(|err| format!("cannot write {}: {}", file, err))?;
+            }
+        } else {
+            print!("{}", formatted);
+        }
+    }
+    Ok(if changed { 1 } else { 0 })
 }
 
 enum PkgAction {

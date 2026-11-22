@@ -614,11 +614,24 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/register_test.rs`
 - [x] full `cargo test` green (555 tests)
 
+## R10 — source formatter (complete)
+
+- [x] `mita fmt` reads stdin or files and writes formatted source
+- [x] `--check` reports files that differ and exits 1
+- [x] `-w`/`--write` rewrites one or more files in place
+- [x] two-space indentation by parenthesis depth
+- [x] top-level forms are separated onto their own lines
+- [x] strings, char literals, line comments, and nested block comments are preserved
+- [x] scanner errors for unterminated strings/block comments
+- [x] idempotent formatting; formatted sources still parse and run
+- [x] permanent tests in `tests/fmt_test.rs`
+- [x] full `cargo test` green (566 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
-- R10: completion/paren matching, debugger, LSP, formatter
+- R10: completion/paren matching, debugger, LSP
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

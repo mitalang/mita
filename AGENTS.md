@@ -22,6 +22,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   ├── expr.rs      # Expr enum (Nil, Atom, Cons)
 │   ├── eval.rs      # Tree interpreter (Context, Scope, apply)
 │   ├── elementary.rs # Built-in functions (lawa, kucha, celi, etc.)
+│   ├── format.rs    # Conservative source formatter (`mita fmt`)
 │   ├── vm/          # Register-based VM
 │   │   ├── mod.rs   # VM module exports
 │   │   ├── value.rs # Value enum (Nil, Number, Float, Char, Bool, String, Symbol, Cons, Closure, Builtin)

@@ -50,6 +50,9 @@ mita --version
 mita -e "(celi 1 2)"          # prints 3 and exits
 mita program.mita              # load then enter the REPL
 mita program.mita -- arg1 arg2 # script args via sys_args
+mita fmt app.mita              # print formatted source
+mita fmt --check app.mita      # exit 1 if formatting differs
+mita fmt -w app.mita lib.mita  # rewrite files in place
 mita pkg init myproj           # create myproj/mita.pkg + main.mita
 mita pkg run myproj            # run the manifest main
 ```
@@ -69,6 +72,10 @@ mita pkg run myproj            # run the manifest main
   before running.
 - `--profile` counts closure calls (including calls through `muhemovo`/`apply`)
   and prints a summary to stderr.
+- `mita fmt` re-indents and normalizes whitespace without changing tokens.
+  Strings, character literals, line comments, and block comments are preserved
+  verbatim. It reads stdin by default; `--check` reports files that would
+  change, and `-w`/`--write` rewrites files in place.
 - `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
   path and `main <file>` selects the entry (default `main.mita`). `pkg run`
   prepends manifest paths to `MITA_PATH` and exits after the program. There is

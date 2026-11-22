@@ -112,6 +112,11 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- `mita fmt` is a conservative token-level formatter rather than an AST
+  pretty-printer: it preserves comments and literal spellings, normalizes
+  indentation/spacing, separates top-level forms, and keeps original line
+  breaks (collapsing runs to one blank line). It does not wrap or reflow long
+  forms.
 - `tigadala` is the pattern-matching form: `(tigadala key (pattern body ...)
   ...)`. Patterns are `_`, literal atoms, unquoted binding symbols, `(plata
   datum)` quoted literals, `(? name [subpattern])`, and recursive list/dotted

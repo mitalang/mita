@@ -7,6 +7,7 @@ pub mod type_hint;
 pub mod vm;
 pub mod compiler;
 pub mod backend;
+pub mod format;
 
 pub use token::{Token, TokenType, EOFRUNE};
 pub use expr::Expr;
