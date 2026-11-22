@@ -30,12 +30,16 @@
       (dala ((aba client_fd 0) nye)
         (da (in
           (zido ((raw (sys_read_http client_fd)))
-            (zido ((parsed (sys_http_parse_request raw)))
-              (zido ((response (handler parsed))
-                     (peer (sys_peer_addr client_fd)))
-                (in
-                  (sys_write client_fd response)
-                  (access_log peer response parsed)))))
+            (dala ((shato raw nil) nye)
+              (da
+                (zido ((parsed (sys_http_parse_request raw)))
+                  (dala ((shato parsed nil) nye)
+                    (da
+                      (zido ((response (handler parsed))
+                             (peer (sys_peer_addr client_fd)))
+                        (in
+                          (sys_write client_fd response)
+                          (access_log peer response parsed)))))))))
           (sys_close client_fd)
           da))))))
 

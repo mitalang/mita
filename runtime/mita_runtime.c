@@ -797,6 +797,9 @@ static char *trim(char *text) {
 }
 
 mita_value mita_sys_http_parse_request(mita_value raw) {
+    if (raw.tag != MITA_TAG_STRING && raw.tag != MITA_TAG_SYMBOL) {
+        return mita_nil();
+    }
     const struct mita_string *text = text_value(raw, "sys_http_parse_request");
     char *copy = (char *)xmalloc((size_t)text->len + 1);
     memcpy(copy, text->data, (size_t)text->len);
