@@ -573,10 +573,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/gc_concurrent_test.rs`
 - [x] full `cargo test` green (534 tests)
 
+## R7.9b — &sama keyword parameters (complete)
+
+- [x] `(muhe (a &sama b c) ...)` keyword formals
+- [x] callers pass `&b value` pairs, in any order
+- [x] missing keywords bind to nil; unknown keys are ignored
+- [x] combines with `&kucha` optional parameters
+- [x] keyword cells support `movo`
+- [x] `kw-ref` runtime lookup and clean keyword-list errors
+- [x] permanent tests in `tests/arity_test.rs`
+- [x] full `cargo test` green (537 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
-- R7.9b: `&sama` keyword parameters
 - R7.12: `match`
 - R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros

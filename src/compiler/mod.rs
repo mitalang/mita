@@ -453,6 +453,9 @@ impl Compiler {
         let mut required = 0usize;
         let mut num_fixed = 0usize;
         let mut variadic = false;
+        let mut keyword_mode = false;
+        let mut keyword_names = Vec::new();
+        let mut keyword_rest_slot = None;
         if formals.is_atom() {
             let tok = formals
                 .get_atom()
@@ -478,14 +481,26 @@ impl Compiler {
                         f = f.kucha();
                         continue;
                     }
-                    "&key" => panic!("lambda: &key is not supported yet"),
+                    "&sama" => {
+                        keyword_mode = true;
+                        variadic = true;
+                        f = f.kucha();
+                        continue;
+                    }
+                    "&key" => panic!("lambda: &key is not supported; use &sama"),
                     "&tiga" => {
-                        let rest = f
-                            .kucha()
+                        if keyword_mode {
+                            panic!("lambda: &tiga cannot be combined with &sama");
+                        }
+                        let rest_tail = f.kucha();
+                        let rest = rest_tail
                             .lawa()
                             .get_atom()
                             .filter(|tok| tok.typ == TokenType::Tiga)
                             .expect("lambda: &tiga needs a name");
+                        if !rest_tail.kucha().is_nil() {
+                            panic!("lambda: &tiga must be the last formal");
+                        }
                         let slot = compiler.alloc_local();
                         compiler.emit_storecell(slot, X10 + num_fixed as u8);
                         compiler.locals.insert(rest.text.clone(), slot);
@@ -494,6 +509,11 @@ impl Compiler {
                         break;
                     }
                     _ => {}
+                }
+                if keyword_mode {
+                    keyword_names.push(tok.text.clone());
+                    f = f.kucha();
+                    continue;
                 }
                 let slot = compiler.alloc_local();
                 compiler.emit_storecell(slot, X10 + num_fixed as u8);
@@ -505,7 +525,14 @@ impl Compiler {
                 f = f.kucha();
             }
             if !explicit_rest {
-                if let Some(tok) = f.get_atom().filter(|tok| tok.typ == TokenType::Tiga) {
+                if keyword_mode {
+                    if !f.is_nil() {
+                        panic!("lambda: keyword parameters must end the formal list");
+                    }
+                    let slot = compiler.alloc_local();
+                    compiler.emit_storecell(slot, X10 + num_fixed as u8);
+                    keyword_rest_slot = Some(slot);
+                } else if let Some(tok) = f.get_atom().filter(|tok| tok.typ == TokenType::Tiga) {
                     let slot = compiler.alloc_local();
                     compiler.emit_storecell(slot, X10 + num_fixed as u8);
                     compiler.locals.insert(tok.text.clone(), slot);
@@ -518,6 +545,29 @@ impl Compiler {
         compiler.func.variadic = variadic;
         compiler.func.num_params = required as u8;
         compiler.func.num_fixed = num_fixed as u8;
+        compiler.next_reg = X18;
+        if keyword_mode {
+            let rest_slot = keyword_rest_slot.expect("keyword rest slot");
+            let kw_ref = Self::builtin_index("kw-ref").expect("kw-ref builtin");
+            for name in keyword_names {
+                let rest_reg = compiler.alloc_temp();
+                compiler.emit_loadcell(rest_reg, rest_slot as u32);
+                let key_idx = compiler.add_const(Value::Symbol(format!("&{}", name).into()));
+                let key_reg = compiler.alloc_temp();
+                compiler.emit_li(key_reg, key_idx as u32);
+                let func_idx = compiler.add_const(Value::Builtin(kw_ref));
+                let func_reg = compiler.alloc_temp();
+                compiler.emit_li(func_reg, func_idx as u32);
+                compiler.emit_mv(X10, rest_reg);
+                compiler.emit_mv(X11, key_reg);
+                let result = compiler.alloc_temp();
+                compiler.emit_call(result, func_reg, 2);
+                let slot = compiler.alloc_local();
+                compiler.emit_storecell(slot, result);
+                compiler.locals.insert(name, slot);
+            }
+            compiler.next_reg = X18;
+        }
         compiler.next_reg = X18;
 
         let result_reg = compiler.compile_expr(body, true);
@@ -580,7 +630,12 @@ impl Compiler {
                     }
                     _ => {
                         let text = tok.text.clone();
-                        if let Some(&slot) = self.locals.get(&text) {
+                        if text.len() > 1 && text.starts_with('&') {
+                            let reg = self.alloc_temp();
+                            let idx = self.add_const(Value::Symbol(text.into()));
+                            self.emit_li(reg, idx as u32);
+                            reg
+                        } else if let Some(&slot) = self.locals.get(&text) {
                             let reg = self.alloc_temp();
                             self.emit_loadcell(reg, slot as u32);
                             reg
@@ -1583,6 +1638,7 @@ impl Compiler {
             "pupusada" => Some(172),
             "pupukuzi" => Some(173),
             "pupudomu" => Some(174),
+            "kw-ref" => Some(175),
             _ => None,
         }
     }

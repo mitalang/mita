@@ -90,9 +90,11 @@ and the roadmap, write it down here, and continue.
   `sys_sleep_ms` accepts non-negative integers.
 - Multiple values are represented as lists: `(values ...)` builds the list and
   `zido` patterns destructure lists/dotted pairs. Missing elements bind nil.
-- Optional parameters use `&kucha`; `&tiga` is the explicit rest marker.
-  Keyword parameters (`&sama`) are reserved but not implemented. Missing
-  optionals bind to nil, and non-variadic arity is a closed range.
+- Optional parameters use `&kucha`; `&tiga` is the explicit rest marker;
+  `&sama` starts keyword parameters. Keyword calls use `&name value` pairs,
+  missing keys bind nil, unknown keys are ignored, and keyword formals must be
+  last. Missing optionals bind to nil, and non-variadic arity is a closed
+  range.
 - `apply`/`eval` are builtins; `eval` compiles with a fresh macro environment
   and shares the current VM's globals. `VM::call_value` isolates caller frames,
   registers, and the explicit stack while the callee runs.

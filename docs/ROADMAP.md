@@ -92,7 +92,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] File write/delete/dir, environment, process spawning, stdin
 - [x] Guaranteed native TCO (deep recursion tests)
 - [x] R7.9a: `&kucha` optional parameters
-- [ ] R7.9b: `&sama` keyword parameters
+- [x] R7.9b: `&sama` keyword parameters
 - [x] R7.10: `values` list plus `zido` list/dotted destructuring
 - [x] R7.11: `zidodomu` loop and `tigadomu` list macro
 - [ ] R7.12: `match`

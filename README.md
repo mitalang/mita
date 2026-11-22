@@ -343,6 +343,11 @@ p                     ; => #<point 1 9>
 ; => #(1 2 (3))
 ((muhe (a &tiga rest) (vector a rest)) 1 2 3)
 ; => #(1 (2 3))
+
+((muhe (a &sama b c) (vector a b c)) 1 &b 2 &c 3)
+; => #(1 2 3)
+((muhe (a &sama b c) (vector a b c)) 1 &b 2)
+; => #(1 2 nil)
 ```
 
 - Dotted formals bind fixed parameters from the left and collect the remaining
@@ -352,6 +357,9 @@ p                     ; => #<point 1 9>
 - `&kucha` marks optional parameters; missing optionals bind to `nil`.
 - `&tiga name` binds the remaining arguments as a list, equivalent to dotted
   rest syntax.
+- `&sama` marks keyword parameters. Callers pass `&name value` pairs; missing
+  keywords bind to `nil`, and unknown keys are ignored. Keyword formals must be
+  last.
 - Optional parameters must precede the rest marker; too many arguments is an
   arity error.
 - `rest` is a normal shared cell, so nested closures can capture it.

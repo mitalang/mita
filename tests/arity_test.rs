@@ -130,3 +130,41 @@ fn optional_parameters_enforce_the_upper_bound() {
     let err = eval_vm_result("((muhe (a &kucha b) a) 1 2 3)").expect_err("expected arity error");
     assert!(err.contains("1 to 2"), "unexpected: {err}");
 }
+
+#[test]
+fn sama_keyword_parameters_bind_by_name() {
+    assert_eq!(
+        eval_vm("((muhe (a &sama b c) (vector a b c)) 1 &b 2 &c 3)"),
+        "#(1 2 3)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &sama b c) (vector a b c)) 1 &c 3 &b 2)"),
+        "#(1 2 3)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &sama b c) (vector a b c)) 1 &b 2)"),
+        "#(1 2 nil)"
+    );
+}
+
+#[test]
+fn sama_combines_with_optional_parameters_and_movo() {
+    assert_eq!(
+        eval_vm("((muhe (a &kucha x &sama b) (vector a x b)) 1 9 &b 7)"),
+        "#(1 9 7)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (&sama b) (in (movo b 2) b)) &b 1)"),
+        "2"
+    );
+}
+
+#[test]
+fn sama_keyword_errors_are_clean() {
+    let err = eval_vm_result("((muhe (a &sama b) a) 1 2)")
+        .expect_err("expected keyword list error");
+    assert!(err.contains("keyword"), "unexpected: {err}");
+    let err = eval_vm_result("(muhe (a &sama b &tiga rest) a)")
+        .expect_err("expected marker conflict");
+    assert!(err.contains("&sama"), "unexpected: {err}");
+}

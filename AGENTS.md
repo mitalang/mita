@@ -186,7 +186,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 
 ## COMPILER
 - **Register allocation**: Linear scan with temporary reuse after calls, `in` forms, cond clauses, and let/letrec bindings. `next_reg` starts at X18; the 64-register ceiling is a clean compile error. Spilling is deferred
-- **Param mapping**: Lambda params → X18+ (saved registers)
+- **Param mapping**: Lambda params → X18+ (saved registers); `&kucha` optional, `&tiga` rest, `&sama` keyword params (`kw-ref`)
 - **Arg evaluation**: Args evaluated before function loaded (prevents clobbering)
 - **Cond compilation**: Unified result register, branch to end after each clause
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET

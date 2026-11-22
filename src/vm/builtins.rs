@@ -185,6 +185,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("pupusada", builtin_gc_finish);
     vm.register_builtin("pupukuzi", builtin_gc_parallel);
     vm.register_builtin("pupudomu", builtin_gc_background);
+    vm.register_builtin("kw-ref", builtin_kw_ref);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3406,4 +3407,29 @@ fn builtin_gc_background(vm: &mut VM, args: &[Value]) -> Value {
         arity_error("pupudomu", "no arguments", args.len());
     }
     Value::Number(vm.gc_background_start() as i64)
+}
+
+fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("kw-ref", "exactly 2 arguments", args.len());
+    }
+    let mut current = args[0].clone();
+    while !current.is_nil() {
+        let pair = match current {
+            Value::Cons(pair) => pair,
+            other => runtime_error(
+                "keyword-args",
+                format!("kw-ref: expected a keyword list, got {} tail", other.type_name()),
+            ),
+        };
+        let value_pair = match &pair.1 {
+            Value::Cons(value) => value,
+            _ => runtime_error("keyword-args", "kw-ref: odd keyword argument list"),
+        };
+        if values_eq(&pair.0, &args[1]) {
+            return value_pair.0.clone();
+        }
+        current = value_pair.1.clone();
+    }
+    Value::Nil
 }
