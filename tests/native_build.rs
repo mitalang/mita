@@ -522,6 +522,28 @@ fn native_ffi_calls_shared_library() {
 }
 
 #[test]
+fn native_string_builtins() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(beru (string_length \"héllo\"))
+      (beru (substring \"hello\" 1 3))
+      (beru (substring \"hello\" 2))
+      (beru (string=? \"a\" \"a\" \"a\"))
+      (beru (string=? \"a\" \"b\"))
+      (beru (string->symbol \"foo\"))
+      (beru (symbol->string 'foo))
+      (beru (number->string 42))
+      (display \"hi \" 3)
+      (write \"x\")
+      (beru \"\")";
+    assert_eq!(
+        run_program(source),
+        "5\n\"el\"\n\"llo\"\nda\nnye\nfoo\n\"foo\"\n\"42\"\nhi  3\"x\"\"\"\nnil\n"
+    );
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

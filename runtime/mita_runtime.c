@@ -387,11 +387,118 @@ static void print_string(const struct mita_string *s) {
     fwrite(s->data, 1, (size_t)s->len, stdout);
 }
 
-static void print_value(mita_value v);
-static void print_cons_body(const struct mita_cons *c);
+static const struct mita_string *text_value(mita_value value, const char *what) {
+    if (value.tag != MITA_TAG_STRING && value.tag != MITA_TAG_SYMBOL) {
+        char msg[256];
+        snprintf(msg, sizeof(msg), "%s: expected string, got tag %lld", what,
+                 (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (const struct mita_string *)(intptr_t)value.payload;
+}
 
-/* Matches Value's Display in src/vm/value.rs. */
-static void print_value(mita_value v) {
+static int64_t text_chars(const struct mita_string *text) {
+    int64_t count = 0;
+    for (int64_t i = 0; i < text->len; i++) {
+        if (((unsigned char)text->data[i] & 0xC0) != 0x80) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static size_t text_byte_index(const struct mita_string *text, int64_t index) {
+    if (index <= 0) {
+        return 0;
+    }
+    int64_t seen = 0;
+    for (size_t i = 0; i < (size_t)text->len; i++) {
+        if (((unsigned char)text->data[i] & 0xC0) != 0x80) {
+            if (seen == index) {
+                return i;
+            }
+            seen++;
+        }
+    }
+    return (size_t)text->len;
+}
+
+mita_value mita_string_length_chars(mita_value value) {
+    const struct mita_string *text = text_value(value, "string_length");
+    return mita_int(text_chars(text));
+}
+
+static mita_value substring_impl(mita_value value, mita_value start, int64_t end,
+                                 int has_end) {
+    const struct mita_string *text = text_value(value, "substring");
+    if (start.tag != MITA_TAG_INT) {
+        mita_panic("substring: expected integer start");
+    }
+    int64_t count = text_chars(text);
+    int64_t begin = start.payload;
+    int64_t finish = has_end ? end : count;
+    if (begin < 0 || finish < begin || finish > count) {
+        mita_panic("substring: range out of bounds");
+    }
+    size_t begin_byte = text_byte_index(text, begin);
+    size_t end_byte = text_byte_index(text, finish);
+    return mita_string(text->data + begin_byte, (int64_t)(end_byte - begin_byte));
+}
+
+mita_value mita_substring2(mita_value value, mita_value start) {
+    return substring_impl(value, start, 0, 0);
+}
+
+mita_value mita_substring3(mita_value value, mita_value start, mita_value end) {
+    if (end.tag != MITA_TAG_INT) {
+        mita_panic("substring: expected integer end");
+    }
+    return substring_impl(value, start, end.payload, 1);
+}
+
+mita_value mita_string_eq(mita_value *args, int64_t argc) {
+    if (argc < 2) {
+        mita_panic("string=?: expected at least 2 arguments");
+    }
+    for (int64_t i = 0; i < argc; i++) {
+        text_value(args[i], "string=?");
+    }
+    for (int64_t i = 1; i < argc; i++) {
+        if (!mita_truthy(mita_eq(args[0], args[i]))) {
+            return mita_bool(0);
+        }
+    }
+    return mita_bool(1);
+}
+
+mita_value mita_string_to_symbol(mita_value value) {
+    const struct mita_string *text = text_value(value, "string->symbol");
+    (void)text;
+    return make_tagged(MITA_TAG_SYMBOL, value.payload);
+}
+
+mita_value mita_symbol_to_string(mita_value value) {
+    if (value.tag != MITA_TAG_SYMBOL) {
+        mita_panic("symbol->string: expected symbol");
+    }
+    return make_tagged(MITA_TAG_STRING, value.payload);
+}
+
+mita_value mita_number_to_string(mita_value value) {
+    if (value.tag != MITA_TAG_INT) {
+        mita_panic("number->string: expected number");
+    }
+    char buffer[32];
+    int len = snprintf(buffer, sizeof(buffer), "%lld", (long long)value.payload);
+    return mita_string(buffer, len);
+}
+
+static void print_value(mita_value v, int display);
+static void print_cons_body(const struct mita_cons *c, int display);
+
+/* Matches Value's Display in src/vm/value.rs. `display` leaves strings
+ * unquoted; write/print mode quotes them. */
+static void print_value(mita_value v, int display) {
     switch (v.tag) {
     case MITA_TAG_NIL:
         fputs("nil", stdout);
@@ -403,9 +510,13 @@ static void print_value(mita_value v) {
         printf("%lld", (long long)v.payload);
         break;
     case MITA_TAG_STRING:
-        putchar('"');
+        if (!display) {
+            putchar('"');
+        }
         print_string((const struct mita_string *)(intptr_t)v.payload);
-        putchar('"');
+        if (!display) {
+            putchar('"');
+        }
         break;
     case MITA_TAG_SYMBOL:
         print_string((const struct mita_string *)(intptr_t)v.payload);
@@ -413,7 +524,7 @@ static void print_value(mita_value v) {
     case MITA_TAG_CONS: {
         const struct mita_cons *c = (const struct mita_cons *)(intptr_t)v.payload;
         putchar('(');
-        print_cons_body(c);
+        print_cons_body(c, display);
         putchar(')');
         break;
     }
@@ -426,23 +537,23 @@ static void print_value(mita_value v) {
     }
 }
 
-static void print_cons_body(const struct mita_cons *c) {
-    print_value(c->car);
+static void print_cons_body(const struct mita_cons *c, int display) {
+    print_value(c->car, display);
     mita_value cdr = c->cdr;
     if (cdr.tag == MITA_TAG_NIL) {
         return;
     }
     if (cdr.tag == MITA_TAG_CONS) {
         putchar(' ');
-        print_cons_body((const struct mita_cons *)(intptr_t)cdr.payload);
+        print_cons_body((const struct mita_cons *)(intptr_t)cdr.payload, display);
     } else {
         fputs(" . ", stdout);
-        print_value(cdr);
+        print_value(cdr, display);
     }
 }
 
 mita_value mita_print_value(mita_value v) {
-    print_value(v);
+    print_value(v, 0);
     putchar('\n');
     return mita_nil();
 }
@@ -452,9 +563,31 @@ mita_value mita_print(mita_value *args, int64_t argc) {
         if (i > 0) {
             putchar(' ');
         }
-        print_value(args[i]);
+        print_value(args[i], 0);
     }
     putchar('\n');
+    return mita_nil();
+}
+
+mita_value mita_display(mita_value *args, int64_t argc) {
+    for (int64_t i = 0; i < argc; i++) {
+        if (i > 0) {
+            putchar(' ');
+        }
+        print_value(args[i], 1);
+    }
+    fflush(stdout);
+    return mita_nil();
+}
+
+mita_value mita_write(mita_value *args, int64_t argc) {
+    for (int64_t i = 0; i < argc; i++) {
+        if (i > 0) {
+            putchar(' ');
+        }
+        print_value(args[i], 0);
+    }
+    fflush(stdout);
     return mita_nil();
 }
 

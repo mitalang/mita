@@ -704,9 +704,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/vm_tests.rs` and `tests/native_build.rs`
 - [x] full `cargo test` green (590 tests)
 
+## R9.6 — native string builtins (complete)
+
+- [x] `string_length` counts Unicode scalar values
+- [x] `substring` with optional end index
+- [x] variadic `string=?`
+- [x] `string->symbol`, `symbol->string`, `number->string`
+- [x] `display` and `write` (no trailing newline, display leaves strings unquoted)
+- [x] parity tests for string length, substring, equality, and conversions
+- [x] native output tests for display/write
+- [x] full `cargo test` green (591 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: native sockets/HTTP and string parity; conditions/macros
+- R9: native sockets/HTTP; conditions/macros
 - R11: cooperative tasks or threads; Windows/macOS support

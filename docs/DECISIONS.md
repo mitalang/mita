@@ -134,6 +134,10 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native string support mirrors the VM for `string_length`, `substring`,
+  `string=?`, `string->symbol`, `symbol->string`, `number->string`, `display`,
+  and `write`. Indices are Unicode scalar values; native still lacks chars,
+  `string_ref`, `format`, and the port/string-buffer APIs.
 - Native FFI mirrors the VM's `mite`/`mite_str` surface: `dlopen`/`dlsym`
   with 0-2 int or string arguments and an int/string result. Library handles
   are cached by path for the process lifetime. There is no type signature

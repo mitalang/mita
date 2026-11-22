@@ -106,6 +106,17 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc);
 mita_value mita_print(mita_value *args, int64_t argc);
 mita_value mita_print_value(mita_value v);
 
+/* String helpers (Unicode scalar indices, matching the VM subset). */
+mita_value mita_string_length_chars(mita_value value);
+mita_value mita_substring2(mita_value value, mita_value start);
+mita_value mita_substring3(mita_value value, mita_value start, mita_value end);
+mita_value mita_string_eq(mita_value *args, int64_t argc);
+mita_value mita_string_to_symbol(mita_value value);
+mita_value mita_symbol_to_string(mita_value value);
+mita_value mita_number_to_string(mita_value value);
+mita_value mita_display(mita_value *args, int64_t argc);
+mita_value mita_write(mita_value *args, int64_t argc);
+
 /* FFI: call a C function from a shared library with 0-2 int/string args.
  * The int variant returns a number; the str variant wraps a char* result. */
 mita_value mita_ffi_int(mita_value lib, mita_value name, mita_value *args,

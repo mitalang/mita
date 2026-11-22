@@ -158,6 +158,14 @@ fn vm_and_native_agree_on_the_supported_subset() {
         "(sada ((make (muhe (n) (muhe () (muhe () n)))))) (((make 5)))",
         "(sada ((make (muhe (n) (upa (muhe () n) (muhe (x) (movo n x)))))))
          (zido ((p (make 1))) (in ((kucha p) 9) ((lawa p))))",
+        "(string_length \"héllo\")",
+        "(substring \"hello\" 1 3)",
+        "(substring \"hello\" 2)",
+        "(string=? \"a\" \"a\" \"a\")",
+        "(string=? \"a\" \"b\")",
+        "(string->symbol \"foo\")",
+        "(symbol->string 'foo)",
+        "(number->string 42)",
     ] {
         assert_parity(source);
     }

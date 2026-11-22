@@ -54,6 +54,15 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_env_cell(!llvm.ptr, i64) -> i64",
     "llvm.func @mita_ffi_int(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_ffi_str(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_string_length_chars(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_substring2(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_substring3(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_string_eq(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_string_to_symbol(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_symbol_to_string(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_number_to_string(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_display(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_write(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -814,8 +823,12 @@ impl<'a> FnCtx<'a> {
             return match builtin {
                 Builtin::Binary(f) => self.gen_binary(&args, f),
                 Builtin::Unary(f) => self.gen_unary(&args, f),
-                Builtin::Print => self.gen_print(&args),
+                Builtin::Print => self.gen_output("mita_print", &args),
                 Builtin::Ffi(name) => self.gen_ffi(name, &args),
+                Builtin::StringEq => self.gen_string_eq(&args),
+                Builtin::Substring => self.gen_substring(&args),
+                Builtin::Display => self.gen_output("mita_display", &args),
+                Builtin::Write => self.gen_output("mita_write", &args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -1049,9 +1062,9 @@ impl<'a> FnCtx<'a> {
         Ok(self.emit_unary(fname, &a))
     }
 
-    /// `print`: evaluate all args, store them into an entry-block array, and
-    /// call `mita_print(args, argc)`.
-    fn gen_print(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+    /// `beru`/`display`/`write`: evaluate all args, store them into an
+    /// entry-block array, and call a variadic runtime printer.
+    fn gen_output(&mut self, name: &str, args: &[Rc<Expr>]) -> Result<String, String> {
         let mut vals = Vec::with_capacity(args.len());
         for arg in args {
             vals.push(self.gen_expr(arg)?);
@@ -1064,9 +1077,54 @@ impl<'a> FnCtx<'a> {
         let argc = self.emit_const_i64(vals.len() as i64);
         let result = self.fresh();
         self.body.push_str(&format!(
-            "    {} = llvm.call @mita_print({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            "    {} = llvm.call @{}({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            result, name, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_string_eq(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() < 2 {
+            return Err("string=?: expected at least 2 arguments".to_string());
+        }
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let arr = self.alloca_array(vals.len());
+        for (i, val) in vals.iter().enumerate() {
+            let gep = self.emit_gep(&arr, i);
+            self.emit_store(&gep, val);
+        }
+        let argc = self.emit_const_i64(vals.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_string_eq({}, {}) : (!llvm.ptr, i64) -> {}\n",
             result, arr, argc, VALUE_TY
         ));
+        Ok(result)
+    }
+
+    fn gen_substring(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 2 && args.len() != 3 {
+            return Err("substring: expected 2 or 3 arguments".to_string());
+        }
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let result = self.fresh();
+        if vals.len() == 2 {
+            self.body.push_str(&format!(
+                "    {} = llvm.call @mita_substring2({}, {}) : ({}, {}) -> {}\n",
+                result, vals[0], vals[1], VALUE_TY, VALUE_TY, VALUE_TY
+            ));
+        } else {
+            self.body.push_str(&format!(
+                "    {} = llvm.call @mita_substring3({}, {}, {}) : ({}, {}, {}) -> {}\n",
+                result, vals[0], vals[1], vals[2], VALUE_TY, VALUE_TY, VALUE_TY, VALUE_TY
+            ));
+        }
         Ok(result)
     }
 
@@ -1516,6 +1574,10 @@ enum Builtin {
     Unary(&'static str),
     Print,
     Ffi(&'static str),
+    StringEq,
+    Substring,
+    Display,
+    Write,
     Runtime { name: &'static str, arity: usize },
     Syscall,
 }
@@ -1649,6 +1711,14 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "beru" => Builtin::Print,
         "mite" => Builtin::Ffi("mita_ffi_int"),
         "mite_str" => Builtin::Ffi("mita_ffi_str"),
+        "string=?" => Builtin::StringEq,
+        "substring" => Builtin::Substring,
+        "display" => Builtin::Display,
+        "write" => Builtin::Write,
+        "string_length" => Builtin::Unary("mita_string_length_chars"),
+        "string->symbol" => Builtin::Unary("mita_string_to_symbol"),
+        "symbol->string" => Builtin::Unary("mita_symbol_to_string"),
+        "number->string" => Builtin::Unary("mita_number_to_string"),
         "sys_getpid" => Builtin::Runtime {
             name: "mita_getpid",
             arity: 0,

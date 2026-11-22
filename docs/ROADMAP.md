@@ -123,7 +123,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.3: native `domusi`/`dalasi`
 - [x] Closure environments / upvalues (boxed cells + heap env arrays)
 - [x] R9.5: native FFI (`mite`/`mite_str`)
-- [ ] Native sockets/HTTP, string builtins (deferred)
+- [x] R9.6: native string builtins (length/substring/equality/conversions/display/write)
+- [ ] Native sockets/HTTP (deferred)
 - [ ] Conditions and macros (deferred)
 - [ ] GC / memory management (deferred)
 - [x] Parity test matrix for the currently supported VM/native subset
