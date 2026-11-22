@@ -9,12 +9,12 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Type hints (`sama`) across tree/VM/native, erased at runtime
 - [x] M1: `nil`/`nye` consistency, global bindings, arity checks
 - [x] M2: lexical closures with snapshot upvalues, nested forwarding
-- [x] M3: non-hygienic `defmacro`, quasiquote, macro persistence, `gensym`
+- [x] M3: non-hygienic `samasada`, quasiquote, macro persistence, `gensym`
 - [x] Short-circuit `kasi` / `nyekasi` / `kuzitomo` / `todo`
-- [x] M4a: `raise` / `guard` / `unwind-protect`, clean CLI recovery
+- [x] M4a: `upano` / `platasi` / `plataunta`, clean CLI recovery
 - [x] Reader hardening: Lisp punctuation in identifiers, string escapes,
-      nested block comments, hyphenated `unwind-protect` alias
-- [x] Hilichurlian keyword canonicalization with legacy English aliases
+      nested block comments, hyphenated cleanup keyword
+- [x] Hilichurlian keyword canonicalization; legacy English spellings removed
       (`platashato`, `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`,
       `upano`, `tigasada`, `movoin`, `valomovo`, `samasada`, `muhemovo`)
 
@@ -25,7 +25,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Token line/column spans; parser errors with `line:col`
 - [x] VM frame stack with MITA function names and `line:col` call sites
 - [x] Structured error values for core VM/builtin errors (`(error kind "message")`)
-- [x] Narrow `guard` so internal Rust panics are rethrown
+- [x] Narrow `platasi` so internal Rust panics are rethrown
 - [ ] Convert remaining syscall/FFI legacy panics to `RuntimeError`
 - [ ] Optional `error`/`condition` value type and `handler-case`-style API
 
@@ -38,9 +38,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R3. Modules and namespaces (M5)
 
-- [x] `module` wrapper and qualified `module/name` globals
+- [x] `tigasada` wrapper and qualified `module/name` globals
 - [x] Module-local name resolution and mutual recursion
-- [x] `import` / `export` / relative-path loading / cache
+- [x] `movoin` / `valomovo` / relative-path loading / cache
 - [x] R3.5a: Module-scoped macros
 - [ ] R3.5b: Split `odomu.mita` into importable modules (deferred)
 - [x] R3 core complete
@@ -81,18 +81,18 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R7. Control flow and standard library
 
-- [x] R7.1: `letrec`, named let
+- [x] R7.1: `zidokuzi`, named let
 - [x] R7.2: rest args combined with fixed params
-- [x] R7.3: `while` loops
-- [x] R7.4: `case` dispatch
+- [x] R7.3: `domusi` loops
+- [x] R7.4: `dalasi` dispatch
 - [x] R7.5: filesystem write/delete/dir helpers
 - [x] R7.6: environment, stdin, subprocess helpers
 - [ ] R7.7: TCP client
 - [ ] R7.8: internal defines
 - [ ] Rest args combined with fixed params; `&optional` / `&key`
 - [ ] Multiple values and destructuring
-- [ ] `do` / `while` / `for` or guaranteed native TCO
-- [ ] `case` / `match`
+- [ ] `do` / `domusi` / `for` or guaranteed native TCO
+- [ ] `dalasi` / `match`
 - [ ] sort, JSON, regex, date/time
 - [x] File write/delete/dir, environment, process spawning, stdin
 - [ ] TCP client (current net library is server-only)
@@ -111,7 +111,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.1: variadic lambdas (fixed+rest and pure rest), runtime rest packing
 - [x] TCO (covered by deep recursion tests)
 - [x] R9.2: native `muhemovo`
-- [ ] R9.3: native `while`/`case` (deferred)
+- [ ] R9.3: native `domusi`/`dalasi` (deferred)
 - [ ] Closure environments / upvalues (deferred)
 - [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)
 - [ ] Conditions and macros (deferred)

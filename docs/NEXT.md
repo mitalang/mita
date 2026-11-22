@@ -140,7 +140,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R7.1 — letrec and named let (complete)
 
-- [x] `letrec` allocates all cells before inits
+- [x] `zidokuzi` allocates all cells before inits
 - [x] self and mutual recursion, forward cell references
 - [x] named `zido` desugars to recursive local function + call
 - [x] named let tail calls reuse the frame
@@ -162,7 +162,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 - [x] `(while test body)` special form, returns `nil`
 - [x] standard `da`-only truthiness
-- [x] updates enclosing `zido`/`letrec` cells and globals
+- [x] updates enclosing `zido`/`zidokuzi` cells and globals
 - [x] nested loops
 - [x] clean errors from the body
 - [x] permanent tests in `tests/loop_test.rs`
@@ -303,7 +303,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R3.5a — module-scoped macros (complete)
 
-- [x] module `defmacro` definitions are keyed as `module/name`
+- [x] module `samasada` definitions are keyed as `module/name`
 - [x] unqualified calls prefer the current module, then global macros
 - [x] same short name in different modules does not collide
 - [x] qualified `module/name` macro calls work outside and across modules
@@ -348,14 +348,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native fixed/variadic tests all stay green
 - [x] permanent tests in `tests/native_build.rs`
 - [x] full `cargo test` green, commit with R9.2
-- [x] R9 closure environments and native `while`/`case` remain deferred
+- [x] R9 closure environments and native `domusi`/`dalasi` remain deferred
 
 ## Keyword canonicalization (complete)
 
 - [x] canonical Hilichurlian names for all remaining English keywords
-- [x] legacy English spellings remain accepted as aliases
+- [x] legacy English spellings are no longer keywords or aliases
 - [x] parser quasiquote sugar emits `platashato`/`nyeplata`/`nyeplatatomo`
-- [x] VM compiler and tree evaluator canonicalize aliases before dispatch
+- [x] VM compiler and tree evaluator dispatch directly on canonical names
 - [x] permanent tests in `tests/keywords_test.rs`
 - [x] full `cargo test` green (460 tests)
 

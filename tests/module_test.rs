@@ -57,7 +57,7 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
     }
 }
 
-const MATH: &str = "(module math
+const MATH: &str = "(tigasada math
   (sada ((add (muhe (a b) (celi a b)))))
   (movo pi 3))";
 
@@ -69,7 +69,7 @@ fn module_defines_qualified_functions_and_values() {
 
 #[test]
 fn module_internal_calls_resolve_to_the_module() {
-    let source = "(module m
+    let source = "(tigasada m
       (sada ((double (muhe (x) (celi x x)))
              (quad (muhe (x) (double (double x)))))))
       (m/quad 2)";
@@ -78,7 +78,7 @@ fn module_internal_calls_resolve_to_the_module() {
 
 #[test]
 fn module_mutual_recursion_works() {
-    let source = "(module m
+    let source = "(tigasada m
       (sada ((myeven (muhe (n) (ka (shato n 0) da (myodd (lata n 1)))))
              (myodd (muhe (n) (ka (shato n 0) nye (myeven (lata n 1))))))))
       (m/myeven 10)";
@@ -87,15 +87,15 @@ fn module_mutual_recursion_works() {
 
 #[test]
 fn modules_do_not_collide_on_same_names() {
-    let source = "(module a (sada ((f (muhe () 1)))))
-                  (module b (sada ((f (muhe () 2)))))
+    let source = "(tigasada a (sada ((f (muhe () 1)))))
+                  (tigasada b (sada ((f (muhe () 2)))))
                   (celi (a/f) (b/f))";
     assert_eq!(eval_vm(source), "3");
 }
 
 #[test]
 fn module_globals_can_be_mutated_from_module_functions() {
-    let source = "(module m
+    let source = "(tigasada m
       (movo n 0)
       (sada ((inc (muhe () (movo n (celi n unu)))))))
       (m/inc) (m/inc) m/n";
@@ -104,23 +104,23 @@ fn module_globals_can_be_mutated_from_module_functions() {
 
 #[test]
 fn modules_can_call_other_modules_by_qualified_name() {
-    let source = "(module a (sada ((f (muhe (x) (celi x 1))))))
-                  (module b (sada ((g (muhe (x) (a/f x))))))
+    let source = "(tigasada a (sada ((f (muhe (x) (celi x 1))))))
+                  (tigasada b (sada ((g (muhe (x) (a/f x))))))
                   (b/g 4)";
     assert_eq!(eval_vm(source), "5");
 }
 
 #[test]
 fn unqualified_module_names_are_not_globally_visible() {
-    let err = eval_vm_result("(module m (sada ((f (muhe () 1))))) (f)")
+    let err = eval_vm_result("(tigasada m (sada ((f (muhe () 1))))) (f)")
         .expect_err("expected undefined function");
     assert!(err.contains("undefined function"), "unexpected: {err}");
 }
 
 #[test]
 fn nested_modules_are_rejected() {
-    let err = eval_vm_result("(module outer (module inner (sada ((f (muhe () 1))))))")
-        .expect_err("expected nested module error");
+    let err = eval_vm_result("(tigasada outer (tigasada inner (sada ((f (muhe () 1))))))")
+        .expect_err("expected nested tigasada error");
     assert!(err.contains("nested modules"), "unexpected: {err}");
 }
 
@@ -129,7 +129,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 fn temp_file(name: &str, content: &str) -> String {
     let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "mita-module-{}-{}-{}",
+        "mita-tigasada-{}-{}-{}",
         std::process::id(),
         n,
         std::time::SystemTime::now()
@@ -147,9 +147,9 @@ fn temp_file(name: &str, content: &str) -> String {
 fn import_loads_a_module_file() {
     let path = temp_file(
         "helper.mita",
-        "(module helper (export double) (sada ((double (muhe (x) (celi x x))))))",
+        "(tigasada helper (valomovo double) (sada ((double (muhe (x) (celi x x))))))",
     );
-    let source = format!("(import \"{}\")\n(helper/double 4)", path);
+    let source = format!("(movoin \"{}\")\n(helper/double 4)", path);
     assert_eq!(eval_vm(&source), "8");
 }
 
@@ -157,7 +157,7 @@ fn import_loads_a_module_file() {
 fn import_is_cached() {
     let path = temp_file("count.mita", "(movo count (celi count 1))");
     let source = format!(
-        "(movo count 0)\n(import \"{}\")\n(import \"{}\")\ncount",
+        "(movo count 0)\n(movoin \"{}\")\n(movoin \"{}\")\ncount",
         path, path
     );
     assert_eq!(eval_vm(&source), "1");
@@ -166,15 +166,15 @@ fn import_is_cached() {
 #[test]
 fn import_inside_a_module_uses_the_module_context() {
     let path = temp_file("lib.mita", "(sada ((f (muhe () 42))))");
-    let source = format!("(module m (import \"{}\"))\n(m/f)", path);
+    let source = format!("(tigasada m (movoin \"{}\"))\n(m/f)", path);
     assert_eq!(eval_vm(&source), "42");
 }
 
 #[test]
 fn missing_import_is_a_clean_error() {
-    let err = eval_vm_result("(import \"/definitely/missing/mita-file.mita\")")
-        .expect_err("expected import error");
-    assert!(err.contains("import"), "unexpected: {err}");
+    let err = eval_vm_result("(movoin \"/definitely/missing/mita-file.mita\")")
+        .expect_err("expected movoin error");
+    assert!(err.contains("movoin"), "unexpected: {err}");
     assert!(err.contains("searched"), "unexpected: {err}");
 }
 
@@ -213,13 +213,13 @@ fn run_cli(cwd: &Path, search: Option<&Path>, script: &str) -> String {
 fn import_searches_mita_path() {
     let (lib_dir, _) = temp_dir_with(
         "lib.mita",
-        "(module lib (sada ((f (muhe () 9)))))",
+        "(tigasada lib (sada ((f (muhe () 9)))))",
     );
     let cwd = std::env::temp_dir();
     let out = run_cli(
         &cwd,
         Some(&lib_dir),
-        "(import \"lib.mita\")
+        "(movoin \"lib.mita\")
 (lib/f)",
     );
     assert_eq!(out.trim(), "9");
@@ -230,16 +230,16 @@ fn import_searches_mita_path() {
 fn cwd_import_wins_over_mita_path() {
     let (cwd_dir, _) = temp_dir_with(
         "local.mita",
-        "(module local (sada ((value (muhe () 1)))))",
+        "(tigasada local (sada ((value (muhe () 1)))))",
     );
     let (search_dir, _) = temp_dir_with(
         "local.mita",
-        "(module local (sada ((value (muhe () 2)))))",
+        "(tigasada local (sada ((value (muhe () 2)))))",
     );
     let out = run_cli(
         &cwd_dir,
         Some(&search_dir),
-        "(import \"local.mita\")
+        "(movoin \"local.mita\")
 (local/value)",
     );
     assert_eq!(out.trim(), "1");
@@ -252,8 +252,8 @@ fn import_cache_uses_the_canonical_path() {
     let (cwd_dir, path) = temp_dir_with("count.mita", "(movo count (celi count 1))");
     let script = format!(
         "(movo count 0)
-(import \"count.mita\")
-(import \"{}\")
+(movoin \"count.mita\")
+(movoin \"{}\")
 count",
         path.display()
     );

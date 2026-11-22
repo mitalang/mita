@@ -205,14 +205,14 @@
         (in z result)))))
 ))
 
-; VM-only macros. The tree interpreter ignores defmacro and keeps using the
+; VM-only macros. The tree interpreter ignores samasada and keeps using the
 ; function definitions above for compatibility.
-(defmacro kasi (cond body) `(ka ,cond ,body nye))
-(defmacro nyekasi (cond body) `(ka ,cond nye ,body))
+(samasada kasi (cond body) `(ka ,cond ,body nye))
+(samasada nyekasi (cond body) `(ka ,cond nye ,body))
 
 ; Short-circuit macros for and/or. The function definitions above are kept
 ; for tree compatibility and for use as first-class values.
-(defmacro kuzitomo args
+(samasada kuzitomo args
   (zido ((build (muhe (xs)
     (dala ((shato xs nya) 'da)
           ((shato (kucha xs) nya) (lawa xs))
@@ -221,7 +221,7 @@
                    (ka ,v ,(build (kucha xs)) ,v))))))))
     (build args)))
 
-(defmacro todo args
+(samasada todo args
   (zido ((build (muhe (xs)
     (dala ((shato xs nya) 'nye)
           ((shato (kucha xs) nya) (lawa xs))

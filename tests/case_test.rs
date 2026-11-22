@@ -57,40 +57,40 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 #[test]
 fn numeric_case_and_multiple_datums() {
     assert_eq!(
-        eval_vm("(case 2 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
+        eval_vm("(dalasi 2 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
         "two-or-three"
     );
     assert_eq!(
-        eval_vm("(case 3 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
+        eval_vm("(dalasi 3 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
         "two-or-three"
     );
     assert_eq!(
-        eval_vm("(case 9 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
+        eval_vm("(dalasi 9 ((1) 'one) ((2 3) 'two-or-three) (else 'other))"),
         "other"
     );
 }
 
 #[test]
 fn case_works_for_atom_types() {
-    assert_eq!(eval_vm("(case \"b\" ((\"a\") 1) ((\"b\") 2) (else 3))"), "2");
-    assert_eq!(eval_vm("(case #\\a ((#\\a) 'a) ((#\\b) 'b))"), "a");
-    assert_eq!(eval_vm("(case 'foo ((foo) 1) (else 2))"), "1");
-    assert_eq!(eval_vm("(case da ((da) 1) ((nye) 2))"), "1");
-    assert_eq!(eval_vm("(case nil ((nil) 1) (else 2))"), "1");
-    assert_eq!(eval_vm("(case 1.5 ((1.5) 'float) (else 'other))"), "float");
+    assert_eq!(eval_vm("(dalasi \"b\" ((\"a\") 1) ((\"b\") 2) (else 3))"), "2");
+    assert_eq!(eval_vm("(dalasi #\\a ((#\\a) 'a) ((#\\b) 'b))"), "a");
+    assert_eq!(eval_vm("(dalasi 'foo ((foo) 1) (else 2))"), "1");
+    assert_eq!(eval_vm("(dalasi da ((da) 1) ((nye) 2))"), "1");
+    assert_eq!(eval_vm("(dalasi nil ((nil) 1) (else 2))"), "1");
+    assert_eq!(eval_vm("(dalasi 1.5 ((1.5) 'float) (else 'other))"), "float");
 }
 
 #[test]
 fn case_else_forms_and_no_match() {
-    assert_eq!(eval_vm("(case 9 ((1) 'one) 'fallback)"), "fallback");
-    assert_eq!(eval_vm("(case 9 ((1) 'one) (else 'other))"), "other");
-    assert_eq!(eval_vm("(case 9 ((1) 'one) ((2) 'two))"), "nil");
+    assert_eq!(eval_vm("(dalasi 9 ((1) 'one) 'fallback)"), "fallback");
+    assert_eq!(eval_vm("(dalasi 9 ((1) 'one) (else 'other))"), "other");
+    assert_eq!(eval_vm("(dalasi 9 ((1) 'one) ((2) 'two))"), "nil");
 }
 
 #[test]
 fn case_evaluates_key_once() {
     let source = "(movo n 0)
-      (case (in (movo n (celi n 1)) n)
+      (dalasi (in (movo n (celi n 1)) n)
         ((1) 'one)
         (else 'other))
       n";
@@ -101,7 +101,7 @@ fn case_evaluates_key_once() {
 fn case_clause_bodies_can_use_locals_and_functions() {
     let source = "(sada ((twice (muhe (x) (kuzi x 2)))))
       (zido ((k 2))
-        (case k
+        (dalasi k
           ((1) 10)
           ((2) (twice k))
           (else 0)))";
@@ -110,7 +110,7 @@ fn case_clause_bodies_can_use_locals_and_functions() {
 
 #[test]
 fn case_keeps_clean_runtime_errors() {
-    let err = eval_vm_result("(case (gusha 1 0) ((1) 1) (else 2))")
+    let err = eval_vm_result("(dalasi (gusha 1 0) ((1) 1) (else 2))")
         .expect_err("expected division error");
     assert!(err.contains("division-by-zero"), "unexpected: {err}");
 }

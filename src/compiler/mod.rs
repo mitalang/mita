@@ -117,7 +117,7 @@ impl Compiler {
         for (i, expr) in exprs.iter().enumerate() {
             if let Expr::Cons { lawa, kucha } = expr.as_ref() {
                 if let Some(tok) = lawa.get_atom() {
-                    let head = crate::keywords::canonical(&tok.text);
+                    let head = tok.text.as_str();
                     if head == "sada" {
                         let _ = compiler
                             .macros
@@ -191,7 +191,7 @@ impl Compiler {
             let Some(head) = form.lawa().get_atom() else {
                 continue;
             };
-            match crate::keywords::canonical(&head.text) {
+            match head.text.as_str() {
                 "sada" => {
                     let mut current = form.kucha().lawa();
                     while !current.is_nil() {
@@ -241,7 +241,7 @@ impl Compiler {
             .map(|candidate| candidate.display().to_string())
             .collect::<Vec<_>>()
             .join(", ");
-        panic!("import: failed to find '{}' (searched: {})", path, searched);
+        panic!("movoin: failed to find '{}' (searched: {})", path, searched);
     }
 
     fn import_file(&mut self, args: Rc<Expr>, globals: &mut HashMap<String, Value>) {
@@ -249,7 +249,7 @@ impl Compiler {
             .lawa()
             .get_atom()
             .filter(|tok| tok.typ == crate::token::TokenType::String)
-            .unwrap_or_else(|| panic!("import: expected a string path"))
+            .unwrap_or_else(|| panic!("movoin: expected a string path"))
             .text
             .clone();
         let resolved = Self::resolve_import(&path);
@@ -258,7 +258,7 @@ impl Compiler {
             return;
         }
         let source = std::fs::read_to_string(&resolved)
-            .unwrap_or_else(|err| panic!("import: failed to read {}: {}", resolved.display(), err));
+            .unwrap_or_else(|err| panic!("movoin: failed to read {}: {}", resolved.display(), err));
         let exprs = Self::parse_source(&source);
         let mut body = Rc::new(Expr::Nil);
         for expr in exprs.into_iter().rev() {
@@ -312,7 +312,7 @@ impl Compiler {
             .unwrap_or_else(|| panic!("module: expected a proper body"));
         for form in forms {
             if let Some(head) = form.lawa().get_atom() {
-                match crate::keywords::canonical(&head.text) {
+                match head.text.as_str() {
                     "sada" => {
                         Self::compile_muhe_into(self, form.kucha(), globals);
                         self.next_reg = X18;
@@ -574,8 +574,7 @@ impl Compiler {
             Expr::Cons { lawa, kucha } => {
                 if let Some(op_tok) = lawa.get_atom() {
                     if op_tok.typ == TokenType::Tiga {
-                    let op_name = crate::keywords::canonical(&op_tok.text);
-                    match op_name {
+                    match op_tok.text.as_str() {
                         "plata" => {
                             let quoted = kucha.lawa();
                             let val = Self::expr_to_value(&quoted);
@@ -1560,7 +1559,7 @@ impl Compiler {
 
     fn is_reserved_form(name: &str) -> bool {
         matches!(
-            crate::keywords::canonical(name),
+            name,
             "plata"
                 | "platashato"
                 | "nyeplata"

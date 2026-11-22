@@ -138,26 +138,14 @@ fn hilichurlian_macro_keywords() {
 }
 
 #[test]
-fn legacy_english_aliases_still_work() {
-    let source = "(letrec ((f (muhe (n)
-          (ka (shato n 0) 1 (kuzi n (f (lata n 1)))))))
-        (f 5))";
-     assert_eq!(eval_vm(source), "120");
-     assert_eq!(
-        eval_vm("(while nye 1)"),
-        "nil"
-    );
-     assert_eq!(
-        eval_vm("(case 1 ((1) 'one) (else 'other))"),
-        "one"
-    );
-     assert_eq!(
-        eval_vm("(guard (muhe (e) e) (raise 3))"),
-        "3"
-    );
+fn legacy_english_names_are_not_keywords() {
+    let err = eval_vm_result("(while nye 1)").expect_err("expected undefined function");
+    assert!(err.contains("undefined"), "unexpected: {err}");
+
+    // Old names are ordinary identifiers and can be defined like any macro.
     assert_eq!(
-        eval_vm("(module m (sada ((f (muhe () 1))))) (m/f)"),
-        "1"
+        eval_vm("(samasada while (x) 42) (while 1)"),
+        "42"
     );
 }
 

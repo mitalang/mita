@@ -60,12 +60,12 @@ fn pkg_run_uses_manifest_paths_and_main() {
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     std::fs::write(
         dir.join("lib/helper.mita"),
-        "(module helper (sada ((value (muhe () 7)))))",
+        "(tigasada helper (sada ((value (muhe () 7)))))",
     )
     .unwrap();
     std::fs::write(
         dir.join("app.mita"),
-        "(import \"helper.mita\")\n(helper/value)",
+        "(movoin \"helper.mita\")\n(helper/value)",
     )
     .unwrap();
     std::fs::write(dir.join("mita.pkg"), "path lib\nmain app.mita\n").unwrap();

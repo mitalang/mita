@@ -62,7 +62,7 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | `beru` | builtin | 说/做 |
 | `todo` | any | 任一/或 |
 
-旧英文关键字（`quasiquote`、`unquote`、`unquote-splicing`、`letrec`、`while`、`case`、`guard`、`unwind-protect`/`unwind_protect`、`raise`、`module`、`import`、`export`、`defmacro`）保留为兼容别名；新代码使用上表的丘丘语名字。
+旧英文关键字不再作为关键字或别名；语言 surface 只接受上表的丘丘语名字。
 
 `sama` 有两种形状：
 

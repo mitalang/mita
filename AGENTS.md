@@ -86,7 +86,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`); `Value::Char(char)` holds char literals (`TokenType::Char`, `#\a`). Mixed arithmetic/comparison promotes ints to float; native rejects float and char literals for now
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
-- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `dalasi` (case), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Legacy English spellings remain as aliases
+- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `dalasi` (case), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **Panics for normal control flow**: Parse errors, undefined symbols, stack overflow all panic rather than return errors
@@ -179,7 +179,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Calling convention**: Args in X10+, result in caller-specified rd, saved regs X18+ restored on return
 - **Tail call optimization**: Reuses current frame for tail calls
 - **Closures**: `FuncObject.upvalues` stores `Local(reg)` / `Upvalue(idx)` descriptors. `MAKE_CLOSURE` snapshots locals into `Rc<RefCell<Value>>` cells; `GETUPVAL` reads them. Named locals are stored in `CallFrame.cells`; closures share the same `Rc<RefCell<Value>>` cells. `movo` uses STORECELL or SETUPVAL, so the defining frame, sibling closures, and nested closures all see updates. Tree and native do not support capturing closures yet.
-- **Conditions**: `raise` stores a `Value` in a thread-local slot and panics with `MitaRaise`; core VM/builtin errors panic with `RuntimeError { kind, message }`. `guard` catches only `RuntimeError`/`mita::Error`/`MitaRaise` and builds an `(error kind "message")` list for the handler; internal Rust panics are rethrown. `guard`/`unwind-protect` (and the `unwind_protect` alias) swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
+- **Conditions**: `upano` stores a `Value` in a thread-local slot and panics with `MitaRaise`; core VM/builtin errors panic with `RuntimeError { kind, message }`. `platasi` catches only `RuntimeError`/`mita::Error`/`MitaRaise` and builds an `(error kind "message")` list for the handler; internal Rust panics are rethrown. `platasi`/`plataunta` swap out the caller frame stack to run thunks in isolation, then restore frames/registers/stack and call the handler/cleanup. `main.rs` prints caught errors and resets VM transient state.
 - **Source spans / stack traces**: `FuncObject.spans` is parallel to bytecode; `CallFrame.pc` tracks the current instruction. `run_top` catches an uncaught error, appends `stack_trace()` (function names + `line:col`), and re-panics. Token positions come from the lexer (`line`/`col` on `Token`).
 
 ## COMPILER
@@ -189,8 +189,8 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Cond compilation**: Unified result register, branch to end after each clause
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
-- **Modules**: top-level `(module name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.
-- **Macros**: `MacroEnv` stores `defmacro` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
+- **Modules**: top-level `(tigasada name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.
+- **Macros**: `MacroEnv` stores `samasada` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
 
 ## LIBRARY FUNCTIONS (odomu.mita)
 All library functions use Hilichurlian (丘丘语) names aligned with their meanings:

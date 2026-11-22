@@ -58,22 +58,22 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 fn top_level_while_sum() {
     let source = "(movo i 0)
       (movo acc 0)
-      (while (aba i 5) (in (movo acc (celi acc i)) (movo i (celi i 1))))
+      (domusi (aba i 5) (in (movo acc (celi acc i)) (movo i (celi i 1))))
       acc";
     assert_eq!(eval_vm(source), "10");
 }
 
 #[test]
 fn while_false_returns_nil_without_running() {
-    assert_eq!(eval_vm("(while nye 1)"), "nil");
-    assert_eq!(eval_vm("(while 3 1)"), "nil");
-    assert_eq!(eval_vm("(while \"x\" 1)"), "nil");
+    assert_eq!(eval_vm("(domusi nye 1)"), "nil");
+    assert_eq!(eval_vm("(domusi 3 1)"), "nil");
+    assert_eq!(eval_vm("(domusi \"x\" 1)"), "nil");
 }
 
 #[test]
 fn while_uses_enclosing_zido_cells() {
     let source = "(zido ((i 0) (acc 0))
-      (in (while (aba i 3)
+      (in (domusi (aba i 3)
             (in (movo acc (celi acc 1))
                 (movo i (celi i 1))))
           acc))";
@@ -83,9 +83,9 @@ fn while_uses_enclosing_zido_cells() {
 #[test]
 fn nested_while_loops() {
     let source = "(zido ((i 0) (total 0))
-      (in (while (aba i 3)
+      (in (domusi (aba i 3)
             (in (zido ((j 0))
-                  (while (aba j 2)
+                  (domusi (aba j 2)
                     (in (movo total (celi total 1))
                         (movo j (celi j 1)))))
                 (movo i (celi i 1))))
@@ -95,6 +95,6 @@ fn nested_while_loops() {
 
 #[test]
 fn while_body_can_raise_clean_errors() {
-    let err = eval_vm_result("(while da (gusha 1 0))").expect_err("expected division error");
+    let err = eval_vm_result("(domusi da (gusha 1 0))").expect_err("expected division error");
     assert!(err.contains("division-by-zero"), "unexpected: {err}");
 }

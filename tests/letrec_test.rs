@@ -56,7 +56,7 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 
 #[test]
 fn letrec_factorial() {
-    let source = "(letrec ((fact (muhe (n)
+    let source = "(zidokuzi ((fact (muhe (n)
         (ka (shato n 0) 1 (kuzi n (fact (lata n 1)))))))
       (fact 5))";
     assert_eq!(eval_vm(source), "120");
@@ -64,7 +64,7 @@ fn letrec_factorial() {
 
 #[test]
 fn letrec_mutual_recursion() {
-    let source = "(letrec (
+    let source = "(zidokuzi (
         (myeven (muhe (n) (ka (shato n 0) da (myodd (lata n 1)))))
         (myodd (muhe (n) (ka (shato n 0) nye (myeven (lata n 1))))))
       (myeven 10))";
@@ -73,8 +73,8 @@ fn letrec_mutual_recursion() {
 
 #[test]
 fn letrec_init_order_and_forward_references() {
-    assert_eq!(eval_vm("(letrec ((a 1) (b (celi a 1))) b)"), "2");
-    let source = "(letrec (
+    assert_eq!(eval_vm("(zidokuzi ((a 1) (b (celi a 1))) b)"), "2");
+    let source = "(zidokuzi (
         (f (muhe (x) (g x)))
         (g (muhe (x) (celi x 1))))
       (f 4))";
@@ -104,7 +104,7 @@ fn named_let_zero_bindings_and_outer_capture() {
 #[test]
 fn letrec_captures_recursive_cells() {
     let source = "(zido ((counter
-        (letrec ((n 0)
+        (zidokuzi ((n 0)
                  (inc (muhe () (in (movo n (celi n 1)) n))))
           inc)))
       (in (counter) (counter)))";
@@ -113,7 +113,7 @@ fn letrec_captures_recursive_cells() {
 
 #[test]
 fn letrec_undefined_name_is_a_clean_error() {
-    let err = eval_vm_result("(letrec ((a missing)) a)").expect_err("expected undefined error");
+    let err = eval_vm_result("(zidokuzi ((a missing)) a)").expect_err("expected undefined error");
     assert!(
         err.contains("undefined") || err.contains("variable"),
         "unexpected: {err}"

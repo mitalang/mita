@@ -102,44 +102,39 @@ string?
 
 - `'x` is `(plata x)`; `` `x `` is `(platashato x)`; `,x` is
   `(nyeplata x)`; `,@x` is `(nyeplatatomo x)`.
-- Old English spellings (`quasiquote`, `unquote`, `unquote-splicing`,
-  `letrec`, `while`, `case`, `guard`, `raise`, `unwind-protect`, `module`,
-  `import`, `export`, `defmacro`) remain as compatibility aliases; canonical
-  Hilichurlian names are shown in the table below.
 - String escapes: `\n`, `\t`, `\r`, `\0`, `\\`, and `\"`.
 - `#| ... |#` block comments, nested.
 - `;` starts a line comment.
 
 ### Keywords (Hilichurlian)
 
-| Keyword | Legacy alias | Meaning |
-|---|---|---|
-| `plata` | — | quote |
-| `platashato` | `quasiquote` | quasi-quote |
-| `nyeplata` | `unquote` | unquote |
-| `nyeplatatomo` | `unquote-splicing` | unquote-splicing |
-| `ka` | — | if |
-| `dala` | — | cond |
-| `in` | — | progn |
-| `zido` | — | let / named let |
-| `zidokuzi` | `letrec` | recursive let |
-| `domusi` | `while` | loop |
-| `dalasi` | `case` | case dispatch |
-| `movo` | — | setq |
-| `muhe` | — | lambda |
-| `muhemovo` | — | call a function value (`funcall` concept) |
-| `sada` | — | defun / internal definition block |
-| `sama` | — | type hint / declaration |
-| `samasada` | `defmacro` | macro definition |
-| `platasi` | `guard` | guard |
-| `plataunta` | `unwind-protect`, `unwind_protect` | cleanup protection |
-| `upano` | `raise` | raise a value |
-| `tigasada` | `module` | module namespace |
-| `movoin` | `import` | import a file |
-| `valomovo` | `export` | export declaration |
+| Keyword | Meaning |
+|---|---|
+| `plata` | quote |
+| `platashato` | quasi-quote |
+| `nyeplata` | unquote |
+| `nyeplatatomo` | unquote-splicing |
+| `ka` | if |
+| `dala` | cond |
+| `in` | progn |
+| `zido` | let / named let |
+| `zidokuzi` | recursive let |
+| `domusi` | loop |
+| `dalasi` | case dispatch |
+| `movo` | setq |
+| `muhe` | lambda |
+| `muhemovo` | call a function value |
+| `sada` | defun / internal definition block |
+| `sama` | type hint / declaration |
+| `samasada` | macro definition |
+| `platasi` | guard |
+| `plataunta` | cleanup protection |
+| `upano` | raise a value |
+| `tigasada` | module namespace |
+| `movoin` | import a file |
+| `valomovo` | export declaration |
 
-Legacy English spellings are accepted for compatibility, but new code should
-use the Hilichurlian names.
+These are the only accepted spellings; the old English names are not keywords.
 
 ### Numbers and floats (VM)
 
@@ -632,8 +627,6 @@ returns the syntax tree to compile.
   the one-argument closure `handler` with the error value.
 - `plataunta` runs `cleanup` whether `body` succeeds or fails. Cleanup's
   value is ignored; a cleanup error overrides the body error.
-- The legacy `guard` / `raise` / `unwind-protect` spellings are accepted as
-  aliases.
 - Core VM/builtin errors are delivered to `platasi` as tagged lists:
   `(error <kind> "<message>")`, e.g. `(error division-by-zero "div 0")`.
   Inspect them with `lawa`/`kucha`. Explicit `upano` values keep their original

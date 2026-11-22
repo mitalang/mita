@@ -76,7 +76,7 @@ fn identifiers_accept_lisp_punctuation() {
 #[test]
 fn identifiers_allow_operator_names_and_hyphenated_forms() {
     let source = "(sada ((- (muhe (a b) (lata a b))))) \
-                  (in (- 5 2) (guard (muhe (e) 0) (unwind-protect 42 1)))";
+                  (in (- 5 2) (platasi (muhe (e) 0) (plataunta 42 1)))";
     assert_eq!(eval_vm(source), "42");
 }
 

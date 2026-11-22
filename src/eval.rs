@@ -303,7 +303,7 @@ impl Context {
             return self.get(tiga);
         }
         if let Some(ref tiga) = e.lawa().get_atom() {
-            match crate::keywords::canonical(&tiga.text) {
+            match tiga.text.as_str() {
                 "plata" => return e.kucha().lawa(),
                 "dala" => return self.eval_condition(e.kucha()),
                 "muhe" => return e.clone(),
@@ -350,7 +350,7 @@ impl Context {
             Expr::Cons { lawa, kucha } => {
                 if let Some(tok) = lawa.get_atom() {
                     if tok.typ == TokenType::Tiga {
-                        match crate::keywords::canonical(&tok.text) {
+                        match tok.text.as_str() {
                         "nyeplata" => {
                             let arg = Self::one_form_arg(kucha.as_ref(), "nyeplata");
                             if depth == 1 {
@@ -411,7 +411,7 @@ impl Context {
                                 let arg = Self::one_form_arg(elem.kucha().as_ref(), "nyeplatatomo");
                                 let value = self.eval_non_tail(arg);
                                 let elements = type_hint::proper_list(&value).unwrap_or_else(|| {
-                                    errorf("unquote-splicing: expected list", "")
+                                    errorf("nyeplatatomo: expected list", "")
                                 });
                                 items.extend(elements);
                             } else {
@@ -444,13 +444,9 @@ impl Context {
     }
 
     fn is_form(expr: &Expr, name: &str) -> bool {
-        let expected = crate::keywords::canonical(name);
         expr.lawa()
             .get_atom()
-            .map(|tok| {
-                tok.typ == TokenType::Tiga
-                    && crate::keywords::canonical(&tok.text) == expected
-            })
+            .map(|tok| tok.typ == TokenType::Tiga && tok.text == name)
             .unwrap_or(false)
     }
 

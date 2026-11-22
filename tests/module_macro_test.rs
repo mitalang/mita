@@ -56,8 +56,8 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 
 #[test]
 fn module_macro_expands_inside_its_module() {
-    let source = "(module m
-        (defmacro twice (x) `(celi ,x ,x))
+    let source = "(tigasada m
+        (samasada twice (x) `(celi ,x ,x))
         (sada ((f (muhe (n) (twice n))))))
       (m/f 5)";
     assert_eq!(eval_vm(source), "10");
@@ -65,11 +65,11 @@ fn module_macro_expands_inside_its_module() {
 
 #[test]
 fn same_short_macro_name_does_not_collide() {
-    let source = "(module a
-        (defmacro tag () 1)
+    let source = "(tigasada a
+        (samasada tag () 1)
         (sada ((f (muhe () (tag))))))
-      (module b
-        (defmacro tag () 2)
+      (tigasada b
+        (samasada tag () 2)
         (sada ((f (muhe () (tag))))))
       (celi (a/f) (b/f))";
     assert_eq!(eval_vm(source), "3");
@@ -77,16 +77,16 @@ fn same_short_macro_name_does_not_collide() {
 
 #[test]
 fn qualified_module_macros_work_outside() {
-    let source = "(module m
-        (defmacro twice (x) `(celi ,x ,x)))
+    let source = "(tigasada m
+        (samasada twice (x) `(celi ,x ,x)))
       (m/twice 3)";
     assert_eq!(eval_vm(source), "6");
 }
 
 #[test]
 fn module_macros_are_not_visible_unqualified_outside() {
-    let source = "(module m
-        (defmacro twice (x) `(celi ,x ,x)))
+    let source = "(tigasada m
+        (samasada twice (x) `(celi ,x ,x)))
       (twice 3)";
     let err = eval_vm_result(source).expect_err("expected undefined function");
     assert!(err.contains("undefined"), "unexpected: {err}");
@@ -94,9 +94,9 @@ fn module_macros_are_not_visible_unqualified_outside() {
 
 #[test]
 fn module_macros_do_not_leak_into_other_modules() {
-    let source = "(module a
-        (defmacro tag () 1))
-      (module b
+    let source = "(tigasada a
+        (samasada tag () 1))
+      (tigasada b
         (sada ((f (muhe () (tag))))))
       (b/f)";
     let err = eval_vm_result(source).expect_err("expected undefined function");
@@ -105,9 +105,9 @@ fn module_macros_do_not_leak_into_other_modules() {
 
 #[test]
 fn qualified_module_macros_work_inside_other_modules() {
-    let source = "(module a
-        (defmacro twice (x) `(celi ,x ,x)))
-      (module b
+    let source = "(tigasada a
+        (samasada twice (x) `(celi ,x ,x)))
+      (tigasada b
         (sada ((g (muhe (x) (a/twice x))))))
       (b/g 4)";
     assert_eq!(eval_vm(source), "8");
@@ -115,8 +115,8 @@ fn qualified_module_macros_work_inside_other_modules() {
 
 #[test]
 fn global_macros_still_work_inside_modules() {
-    let source = "(defmacro twice (x) `(celi ,x ,x))
-      (module m
+    let source = "(samasada twice (x) `(celi ,x ,x))
+      (tigasada m
         (sada ((f (muhe (n) (twice n))))))
       (m/f 4)";
     assert_eq!(eval_vm(source), "8");

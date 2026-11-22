@@ -18,9 +18,9 @@ and the roadmap, write it down here, and continue.
 - Module syntax: `(module name form...)`, top-level only.
 - Definitions are stored as `name/binding` globals.
 - Module-local unqualified resolution wins over globals/builtins.
-- `import` path is a string; relative paths resolve from the process CWD.
+- `movoin` path is a string; relative paths resolve from the process CWD.
 - Import cache key is the path string as written.
-- `export` is currently an accepted declaration; visibility enforcement is
+- `valomovo` is currently an accepted declaration; visibility enforcement is
   deferred to R3.2.
 - Nested modules are rejected.
 - Macros are still global; module-scoped macros are deferred.
@@ -59,14 +59,14 @@ and the roadmap, write it down here, and continue.
   structural equality. Byte values are validated to 0..255.
 - Structs are mutable named records with positional fields, identity equality,
   and `#<name ...>` printing. No inheritance or named field access yet.
-- `letrec` follows Scheme semantics: all cells allocated before inits run.
-  Named `zido` desugars to `letrec` plus an immediate call.
+- `zidokuzi` follows Scheme semantics: all cells allocated before inits run.
+  Named `zido` desugars to `zidokuzi` plus an immediate call.
 - Variadic formals support fixed params plus a dotted rest (`(a b . rest)`).
   `num_params` is the minimum arity; `num_fixed` is the number of fixed slots.
-- `while` is a special form, returns `nil`, and uses the standard truthiness
-  rule (only `da`/`Bool(true)`). Native `while` is deferred.
-- `case` evaluates its key once, compares datums with `shato` semantics, and
-  returns `nil` when nothing matches and there is no `else`. Native `case` is
+- `domusi` is a special form, returns `nil`, and uses the standard truthiness
+  rule (only `da`/`Bool(true)`). Native `domusi` is deferred.
+- `dalasi` evaluates its key once, compares datums with `shato` semantics, and
+  returns `nil` when nothing matches and there is no `else`. Native `dalasi` is
   deferred.
 - Filesystem helpers use Rust `std::fs`, return booleans for predictably
   fallible mutations, and raise clean `io` errors for inspection failures.
@@ -93,7 +93,7 @@ and the roadmap, write it down here, and continue.
 - Deferred phases are recorded in `docs/NEXT.md`; they must not silently
   change VM semantics when they resume.
 - Internal defines are `(sada ...)` blocks inside `in`; they desugar to
-  `letrec` over the remaining forms and never leak out of that `in` scope.
+  `zidokuzi` over the remaining forms and never leak out of that `in` scope.
 - `muhemovo` evaluates the target before arguments. `read` parses one datum
   from a string and unwraps `plata` quote sugar; ports are deferred.
 - `--dump-bytecode` is a developer aid: disassembly goes to stdout and does not
@@ -111,8 +111,8 @@ and the roadmap, write it down here, and continue.
   unchanged in the VM.
 - Canonical keywords are Hilichurlian: `platashato`/`nyeplata`/`nyeplatatomo`,
   `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`, `upano`, `tigasada`,
-  `movoin`, `valomovo`, `samasada`, `muhemovo`. Legacy English spellings remain
-  as compatibility aliases; new code and docs use the Hilichurlian names.
+  `movoin`, `valomovo`, `samasada`, `muhemovo`. Old English spellings are not
+  keywords and receive no compatibility aliasing.
 - Native `muhemovo` follows VM evaluation order (target first) and uses
   `mita_call`; no native tail-call guarantee for `muhemovo`.
 - Internal defines and `apply`/`eval`/`read` remain deferred.

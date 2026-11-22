@@ -105,7 +105,7 @@ fn internal_definitions_do_not_leak_outside() {
     assert_eq!(eval_vm(source), "100");
 
     let source = "(movo seen (in (sada ((f (muhe () 2)))) (f)))
-      (guard (muhe (e) seen) (f))";
+      (platasi (muhe (e) seen) (f))";
     assert_eq!(eval_vm(source), "2");
 }
 
