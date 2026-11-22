@@ -275,13 +275,13 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/internal_define_test.rs`
 - [x] full `cargo test` green, commit with R7.8
 
-## R6.6a — funcall (complete)
+## R6.6a — muhemovo (complete)
 
-- [x] `(funcall f arg ...)` evaluates target then arguments
+- [x] `(muhemovo f arg ...)` evaluates target then arguments
 - [x] closures, builtin values, and global functions are callable
-- [x] tail-position funcall reuses the frame
+- [x] tail-position muhemovo reuses the frame
 - [x] left-to-right evaluation and clean type/arity/limit errors
-- [x] permanent tests in `tests/funcall_test.rs`
+- [x] permanent tests in `tests/muhemovo_test.rs`
 - [x] full `cargo test` green, commit with R6.6a
 
 ## R6.6b — read (complete)
@@ -340,9 +340,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native rest/recursion/dynamic/too-few tests; all native tests green
 - [x] full `cargo test` green, commit with R9.1
 
-## R9.2 — native funcall (complete)
+## R9.2 — native muhemovo (complete)
 
-- [x] `(funcall f arg ...)` evaluates the target first, then arguments
+- [x] `(muhemovo f arg ...)` evaluates the target first, then arguments
 - [x] calls through `mita_call`, including variadic closures
 - [x] works for lambdas, `sada` functions, and function arguments
 - [x] native fixed/variadic tests all stay green

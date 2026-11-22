@@ -32,6 +32,7 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | <= / >= | `abashato` / `untashato` | |
 | not | `biat` | hate/negate |
 | print | `beru` | speak |
+| funcall | `muhemovo` | `muhe`（愿望/函数）+ `movo`（移动/执行），执行一个函数值 |
 | type hint / declaration | `sama` | 萨满/辨识；给编译器看，运行时擦除 |
 
 ### 类型标签（`sama`）

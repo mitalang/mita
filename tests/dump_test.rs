@@ -26,7 +26,7 @@ fn dumps_named_and_nested_functions() {
     let out = run(&[
         "--dump-bytecode",
         "-e",
-        "(sada ((outer (muhe () (muhe () 5))))) (funcall (outer))",
+        "(sada ((outer (muhe () (muhe () 5))))) (muhemovo (outer))",
     ]);
     assert!(out.status.success());
     let text = stdout(&out);

@@ -378,15 +378,18 @@ forms:
 
 ### Calling function values (VM)
 
+`muhemovo` is the Hilichurlian name for Common Lisp's `funcall`
+(`muhe` = function/wish, `movo` = move/execute).
+
 ```lisp
-(funcall (muhe (x) (celi x 1)) 2)   ; => 3
-(funcall celi 1 2)                  ; => 3
-(funcall (lawa (upa (muhe () 5) '())))   ; => 5
+(muhemovo (muhe (x) (celi x 1)) 2)   ; => 3
+(muhemovo celi 1 2)                  ; => 3
+(muhemovo (lawa (upa (muhe () 5) '())))   ; => 5
 ```
 
-- `(funcall f arg ...)` evaluates `f` first, then the arguments left to right.
+- `(muhemovo f arg ...)` evaluates `f` first, then the arguments left to right.
 - `f` may be a closure, builtin value, or global function name.
-- Tail-position `funcall` calls reuse the frame.
+- Tail-position `muhemovo` calls reuse the frame.
 - Non-callable targets and arity mismatches are clean runtime errors.
 - `apply`/`eval`/`read` are still deferred.
 

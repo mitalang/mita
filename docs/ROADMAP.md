@@ -71,7 +71,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R6.4: structs/records (named positional fields)
 - [x] R6 core complete (mutable pairs, `apply`/`eval`/`read`, libraries deferred)
 - [ ] R6.5: mutable pairs or a clear immutable policy (deferred)
-- [x] R6.6a: `funcall`
+- [x] R6.6a: `muhemovo`
 - [x] R6.6b: `read`
 - [ ] R6.6c: `apply` / `eval` (deferred)
 - [ ] R6.7: sequence and hash-table libraries (deferred)
@@ -107,7 +107,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R9.1: variadic lambdas (fixed+rest and pure rest), runtime rest packing
 - [x] TCO (covered by deep recursion tests)
-- [x] R9.2: native `funcall`
+- [x] R9.2: native `muhemovo`
 - [ ] R9.3: native `while`/`case` (deferred)
 - [ ] Closure environments / upvalues (deferred)
 - [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)

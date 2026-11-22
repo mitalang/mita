@@ -55,55 +55,55 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 }
 
 #[test]
-fn funcall_calls_lambdas_and_builtins() {
-    assert_eq!(eval_vm("(funcall (muhe (x) (celi x 1)) 2)"), "3");
-    assert_eq!(eval_vm("(funcall celi 1 2)"), "3");
-    assert_eq!(eval_vm("(funcall lawa (upa 1 2))"), "1");
+fn muhemovo_calls_lambdas_and_builtins() {
+    assert_eq!(eval_vm("(muhemovo (muhe (x) (celi x 1)) 2)"), "3");
+    assert_eq!(eval_vm("(muhemovo celi 1 2)"), "3");
+    assert_eq!(eval_vm("(muhemovo lawa (upa 1 2))"), "1");
     assert_eq!(
-        eval_vm("(funcall (lawa (upa (muhe () 5) '())))"),
+        eval_vm("(muhemovo (lawa (upa (muhe () 5) '())))"),
         "5"
     );
 }
 
 #[test]
-fn funcall_works_on_global_functions_and_arguments() {
+fn muhemovo_works_on_global_functions_and_arguments() {
     let source = "(sada ((inc (muhe (x) (celi x 1)))))
-      (funcall inc 4)";
+      (muhemovo inc 4)";
     assert_eq!(eval_vm(source), "5");
 
-    let source = "(zido ((apply1 (muhe (f x) (funcall f x))))
+    let source = "(zido ((apply1 (muhe (f x) (muhemovo f x))))
       (apply1 (muhe (y) (celi y 1)) 4))";
     assert_eq!(eval_vm(source), "5");
 }
 
 #[test]
-fn funcall_tail_calls_reuse_the_frame() {
+fn muhemovo_tail_calls_reuse_the_frame() {
     let source = "(sada ((loop (muhe (f n acc)
-        (ka (shato n 0) acc (funcall f f (lata n 1) (celi acc n)))))))
+        (ka (shato n 0) acc (muhemovo f f (lata n 1) (celi acc n)))))))
       (loop loop 5000 0)";
     assert_eq!(eval_vm(source), "12502500");
 }
 
 #[test]
-fn funcall_evaluates_target_then_arguments() {
+fn muhemovo_evaluates_target_then_arguments() {
     let source = "(movo order '())
-      (funcall (in (movo order (upa 'f order)) (muhe (x) x))
+      (muhemovo (in (movo order (upa 'f order)) (muhe (x) x))
                (in (movo order (upa 'a order)) 1))
       order";
     assert_eq!(eval_vm(source), "(a f)");
 }
 
 #[test]
-fn funcall_errors_are_clean() {
-    let err = eval_vm_result("(funcall 1 2)").expect_err("expected type error");
+fn muhemovo_errors_are_clean() {
+    let err = eval_vm_result("(muhemovo 1 2)").expect_err("expected type error");
     assert!(err.contains("type"), "unexpected: {err}");
-    let err = eval_vm_result("(funcall (muhe (x) x))").expect_err("expected arity error");
+    let err = eval_vm_result("(muhemovo (muhe (x) x))").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
-    let err = eval_vm_result("(funcall)").expect_err("expected target error");
-    assert!(err.contains("funcall"), "unexpected: {err}");
+    let err = eval_vm_result("(muhemovo)").expect_err("expected target error");
+    assert!(err.contains("muhemovo"), "unexpected: {err}");
 
     let args = std::iter::repeat("1").take(60).collect::<Vec<_>>().join(" ");
-    let err = eval_vm_result(&format!("(funcall (muhe args args) {})", args))
+    let err = eval_vm_result(&format!("(muhemovo (muhe args args) {})", args))
         .expect_err("expected argument limit error");
     assert!(err.contains("54"), "unexpected: {err}");
 }

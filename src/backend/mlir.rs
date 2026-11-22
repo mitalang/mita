@@ -684,11 +684,11 @@ impl<'a> FnCtx<'a> {
                     Err(msg) => return Err(format!("type hint: {}", msg)),
                 }
             }
-            "funcall" => {
+            "muhemovo" => {
                 if args.is_empty() {
-                    return Err("funcall expects a target".to_string());
+                    return Err("muhemovo expects a target".to_string());
                 }
-                return self.gen_funcall(args[0].clone(), &args[1..]);
+                return self.gen_muhemovo(args[0].clone(), &args[1..]);
             }
             "muhe" => {
                 if args.len() < 2 {
@@ -769,8 +769,8 @@ impl<'a> FnCtx<'a> {
         Ok(result)
     }
 
-    /// `(funcall f arg ...)`: target first, then arguments, via `mita_call`.
-    fn gen_funcall(&mut self, target: Rc<Expr>, args: &[Rc<Expr>]) -> Result<String, String> {
+    /// `(muhemovo f arg ...)`: target first, then arguments, via `mita_call`.
+    fn gen_muhemovo(&mut self, target: Rc<Expr>, args: &[Rc<Expr>]) -> Result<String, String> {
         let fn_val = self.gen_expr(&target)?;
 
         let mut vals = Vec::with_capacity(args.len());
@@ -1204,7 +1204,7 @@ enum Builtin {
 fn is_special_form(name: &str) -> bool {
     matches!(
         name,
-        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama" | "funcall"
+        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama" | "muhemovo"
     )
 }
 

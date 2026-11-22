@@ -610,8 +610,8 @@ impl Compiler {
                         "case" => {
                             self.compile_case(kucha.clone(), is_tail)
                         }
-                        "funcall" => {
-                            self.compile_funcall(kucha.clone(), is_tail)
+                        "muhemovo" => {
+                            self.compile_muhemovo(kucha.clone(), is_tail)
                         }
                         "in" => {
                             self.compile_progn(kucha.clone(), is_tail)
@@ -1391,9 +1391,9 @@ impl Compiler {
         }
     }
 
-    fn compile_funcall(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
+    fn compile_muhemovo(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
         if args.is_nil() {
-            panic!("funcall: expected a target expression");
+            panic!("muhemovo: expected a target expression");
         }
         let target_expr = args.lawa();
         let call_args = args.kucha();
@@ -1568,7 +1568,7 @@ impl Compiler {
                 | "letrec"
                 | "while"
                 | "case"
-                | "funcall"
+                | "muhemovo"
                 | "muhe"
                 | "sama"
                 | "sada"
