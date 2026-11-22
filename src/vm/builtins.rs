@@ -178,12 +178,12 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("regex-find", builtin_regex_find);
     vm.register_builtin("regex-replace", builtin_regex_replace);
     vm.register_builtin("regex-split", builtin_regex_split);
-    vm.register_builtin("gc", builtin_gc);
-    vm.register_builtin("gc-count", builtin_gc_count);
-    vm.register_builtin("gc-start", builtin_gc_start);
-    vm.register_builtin("gc-step", builtin_gc_step);
-    vm.register_builtin("gc-finish", builtin_gc_finish);
-    vm.register_builtin("gc-parallel", builtin_gc_parallel);
+    vm.register_builtin("pupu", builtin_gc);
+    vm.register_builtin("pupumani", builtin_gc_count);
+    vm.register_builtin("pupumovo", builtin_gc_start);
+    vm.register_builtin("pupueleka", builtin_gc_step);
+    vm.register_builtin("pupusada", builtin_gc_finish);
+    vm.register_builtin("pupukuzi", builtin_gc_parallel);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3350,49 +3350,49 @@ fn builtin_regex_split(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_gc(vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
-        arity_error("gc", "no arguments", args.len());
+        arity_error("pupu", "no arguments", args.len());
     }
     Value::Number(vm.gc() as i64)
 }
 
 fn builtin_gc_count(vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
-        arity_error("gc-count", "no arguments", args.len());
+        arity_error("pupumani", "no arguments", args.len());
     }
     Value::Number(vm.gc_count() as i64)
 }
 
 fn builtin_gc_start(vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
-        arity_error("gc-start", "no arguments", args.len());
+        arity_error("pupumovo", "no arguments", args.len());
     }
     Value::Number(vm.gc_start() as i64)
 }
 
 fn builtin_gc_step(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
-        arity_error("gc-step", "exactly 1 argument", args.len());
+        arity_error("pupueleka", "exactly 1 argument", args.len());
     }
-    let limit = expect_index("gc-step", &args[0]);
+    let limit = expect_index("pupueleka", &args[0]);
     if limit < 0 {
-        runtime_error("range", "gc-step: negative step");
+        runtime_error("range", "pupueleka: negative step");
     }
     Value::Number(vm.gc_step(limit as usize) as i64)
 }
 
 fn builtin_gc_finish(vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
-        arity_error("gc-finish", "no arguments", args.len());
+        arity_error("pupusada", "no arguments", args.len());
     }
     Value::Number(vm.gc_finish() as i64)
 }
 
 fn builtin_gc_parallel(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() > 1 {
-        arity_error("gc-parallel", "0 or 1 arguments", args.len());
+        arity_error("pupukuzi", "0 or 1 arguments", args.len());
     }
     let threads = match args.first() {
-        Some(value) => expect_index("gc-parallel", value).max(1) as usize,
+        Some(value) => expect_index("pupukuzi", value).max(1) as usize,
         None => std::thread::available_parallelism()
             .map(|count| count.get())
             .unwrap_or(1),

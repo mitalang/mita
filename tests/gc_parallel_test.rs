@@ -59,7 +59,7 @@ fn parallel_marking_collects_cycles() {
     let source = "(movo v (vector 1 2))
       (vector-set! v 0 v)
       (movo v 0)
-      (movo cleared (gc-parallel 2))
+      (movo cleared (pupukuzi 2))
       (aba 0 cleared)";
     assert_eq!(eval_vm(source), "da");
 }
@@ -67,7 +67,7 @@ fn parallel_marking_collects_cycles() {
 #[test]
 fn parallel_marking_keeps_live_values() {
     let source = "(movo v (vector 1 2))
-      (gc-parallel 1)
+      (pupukuzi 1)
       (vector-ref v 0)";
     assert_eq!(eval_vm(source), "1");
 }
@@ -75,9 +75,9 @@ fn parallel_marking_keeps_live_values() {
 #[test]
 fn parallel_gc_defaults_and_errors() {
     let source = "(movo v (vector 1))
-      (gc-parallel)
+      (pupukuzi)
       (vector-ref v 0)";
     assert_eq!(eval_vm(source), "1");
-    let err = eval_vm_result("(gc-parallel 1 2)").expect_err("expected arity error");
+    let err = eval_vm_result("(pupukuzi 1 2)").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }

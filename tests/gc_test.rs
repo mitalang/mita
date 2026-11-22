@@ -56,10 +56,10 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 
 fn cycle_result(setup: &str) -> String {
     let source = format!(
-        "{}\n(movo before (gc-count))
+        "{}\n(movo before (pupumani))
          (movo root 0)
-         (movo cleared (gc))
-         (movo after (gc-count))
+         (movo cleared (pupu))
+         (movo after (pupumani))
          (vector (aba 0 cleared) (aba after before))",
         setup
     );
@@ -107,17 +107,17 @@ fn closure_and_cell_cycles_are_collected() {
 #[test]
 fn reachable_values_survive_gc() {
     let source = "(movo v (vector 1 2))
-      (movo before (gc-count))
-      (movo cleared (gc))
-      (movo after (gc-count))
+      (movo before (pupumani))
+      (movo cleared (pupu))
+      (movo after (pupumani))
       (vector (vector-ref v 0) (aba 0 before) (aba 0 after))";
     assert_eq!(eval_vm(source), "#(1 da da)");
 }
 
 #[test]
 fn gc_arity_errors_are_clean() {
-    let err = eval_vm_result("(gc 1)").expect_err("expected arity error");
+    let err = eval_vm_result("(pupu 1)").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
-    let err = eval_vm_result("(gc-count 1)").expect_err("expected arity error");
+    let err = eval_vm_result("(pupumani 1)").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }

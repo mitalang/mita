@@ -48,6 +48,12 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | optional params | `&kucha` | `kucha`（small/remaining），可省略的尾参数 |
 | rest params | `&tiga` | `tiga`（bundle），把剩余参数捆起来 |
 | keyword params | `&sama` | `sama`（classify），按名字分类的参数（预留） |
+| GC collect | `pupu` | 清理/收走无用之物 |
+| GC count | `pupumani` | `pupu` + `mani`（手/数） |
+| GC start | `pupumovo` | `pupu` + `movo`（移动） |
+| GC step | `pupueleka` | `pupu` + `eleka`（现在/推进） |
+| GC finish | `pupusada` | `pupu` + `sada`（做实） |
+| parallel GC | `pupukuzi` | `pupu` + `kuzi`（增强/并行） |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
@@ -157,7 +163,7 @@ kuzi  -> kuzitomo
 
 - `tido`（旧 let）→ `zido`
 - `plama`（旧 setq）→ `movo`
-- `pupu`（旧 flatten）→ `tigakundala`
+- `pupu`（旧 flatten）→ `tigakundala`；该词现重用于 GC 清理
 - `celida`（旧 *）→ `kuzi`
 - `movoda`（旧 /）→ `gusha`
 - `null` / `consp` / `atom` → `nyasi` / `upasi` / `unusi`

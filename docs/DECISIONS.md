@@ -76,7 +76,7 @@ and the roadmap, write it down here, and continue.
   against literal datums. Both share VM semantics for the supported subset.
 - GC phases: (1) non-moving cycle collector over `Rc`; (2) strong arena +
   non-moving mark-sweep; (3) incremental tri-color marking with write barriers.
-  `gc-parallel` uses a stop-the-world snapshot and worker threads for parallel
+  `pupukuzi` uses a stop-the-world snapshot and worker threads for parallel
   marking; mutator-concurrent marking remains future work because the VM is
   single-threaded and `Value` is `!Send`. JVM
   G1/ZGC/Shenandoah are rejected because they require moving or colored-pointer

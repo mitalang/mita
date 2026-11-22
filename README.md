@@ -613,16 +613,16 @@ catches pathological slowdowns without being timing-flaky.
 Phase 1 is a non-moving cycle collector:
 
 ```lisp
-(gc)        ; clear unreachable cycles, returns the number of cleared nodes
-(gc-count)  ; number of live tracked nodes
+(pupu)        ; clear unreachable cycles, returns the number of cleared nodes
+(pupumani)  ; number of live tracked nodes
 ```
 
 - Phase 1: cycle collection.
-- Phase 2: the registry is a strong arena; `(gc)` marks from VM roots and
+- Phase 2: the registry is a strong arena; `(pupu)` marks from VM roots and
   sweeps every unmarked tracked node, not only cycles.
 - Phase 3: incremental tri-color marking with write barriers:
-  `(gc-start)`, `(gc-step n)`, `(gc-finish)`.
-- `(gc-parallel [threads])` builds a graph snapshot, marks it with multiple
+  `(pupumovo)`, `(pupueleka n)`, `(pupusada)`.
+- `(pupukuzi [threads])` builds a graph snapshot, marks it with multiple
   worker threads, then sweeps. The mutator is stopped during the snapshot and
   marking phases.
 - Tracks vectors, hash tables, structs, and closure/local cells.

@@ -106,10 +106,10 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R8.1: temporary reuse after calls/`in`/cond/let; clean 64-register error
 - [x] `odomu.mita` now fits (max function 42 registers, was 105)
 - [ ] R8.2: register spilling for deeply nested expressions (deferred)
-- [x] R8.2a: non-moving cycle collector (`gc`, `gc-count`, `DROPCELL`)
+- [x] R8.2a: non-moving cycle collector (`pupu`, `pupumani`, `DROPCELL`)
 - [x] R8.2b: strong arena + non-moving mark-sweep
 - [x] R8.2c: incremental tri-color marking + write barriers
-- [x] R8.2d: stop-the-world parallel marker threads (`gc-parallel`)
+- [x] R8.2d: stop-the-world parallel marker threads (`pupukuzi`)
 - [ ] R8.2e: mutator-concurrent marking (requires a threaded runtime)
 - [ ] Memory model for native runtime (deferred)
 - [x] Benchmark smoke tests and 30s regression thresholds

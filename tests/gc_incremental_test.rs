@@ -57,11 +57,11 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 #[test]
 fn incremental_marking_keeps_new_allocations_alive() {
     let source = "(movo v (vector 1 2))
-      (movo started (gc-start))
-      (movo remaining (gc-step 100))
+      (movo started (pupumovo))
+      (movo remaining (pupueleka 100))
       (movo w (vector 3 4))
       (vector-set! w 0 5)
-      (movo finished (gc-finish))
+      (movo finished (pupusada))
       (vector (aba 0 started) (aba 0 remaining)
               (vector-ref w 0) (vector-ref v 0))";
     assert_eq!(eval_vm(source), "#(da da 5 1)");
@@ -69,22 +69,22 @@ fn incremental_marking_keeps_new_allocations_alive() {
 
 #[test]
 fn new_cycles_survive_until_the_next_collection() {
-    let source = "(gc-start)
+    let source = "(pupumovo)
       (movo c (vector 0))
       (vector-set! c 0 c)
       (movo c 0)
-      (movo first (gc-finish))
-      (movo second (gc))
+      (movo first (pupusada))
+      (movo second (pupu))
       (vector (aba 0 first) (aba 0 second))";
     assert_eq!(eval_vm(source), "#(nye da)");
 }
 
 #[test]
 fn incremental_api_errors_are_clean() {
-    let err = eval_vm_result("(gc-step (lata 1))").expect_err("expected range error");
+    let err = eval_vm_result("(pupueleka (lata 1))").expect_err("expected range error");
     assert!(err.contains("range"), "unexpected: {err}");
-    let err = eval_vm_result("(gc-step 1.5)").expect_err("expected type error");
+    let err = eval_vm_result("(pupueleka 1.5)").expect_err("expected type error");
     assert!(err.contains("type"), "unexpected: {err}");
-    let err = eval_vm_result("(gc-start 1)").expect_err("expected arity error");
+    let err = eval_vm_result("(pupumovo 1)").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }

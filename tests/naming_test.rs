@@ -134,7 +134,7 @@ fn removed_names_are_gone_from_rust_strings() {
     ];
     for file in files {
         let source = std::fs::read_to_string(root.join(file)).unwrap();
-        for name in ["tido", "plama", "pupu", "celida", "movoda"] {
+        for name in ["tido", "plama", "celida", "movoda"] {
             let quoted = format!("\"{}\"", name);
             assert!(
                 !source.contains(&quoted),

@@ -1576,12 +1576,12 @@ impl Compiler {
             "regex-find" => Some(165),
             "regex-replace" => Some(166),
             "regex-split" => Some(167),
-            "gc" => Some(168),
-            "gc-count" => Some(169),
-            "gc-start" => Some(170),
-            "gc-step" => Some(171),
-            "gc-finish" => Some(172),
-            "gc-parallel" => Some(173),
+            "pupu" => Some(168),
+            "pupumani" => Some(169),
+            "pupumovo" => Some(170),
+            "pupueleka" => Some(171),
+            "pupusada" => Some(172),
+            "pupukuzi" => Some(173),
             _ => None,
         }
     }

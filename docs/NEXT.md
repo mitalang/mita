@@ -529,15 +529,15 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] mark from VM registers/frames/cells/globals/stack
 - [x] clear unreachable cycle children; non-moving and FFI-safe
 - [x] `DROPCELL` releases out-of-scope cells; top-level temps are cleared
-- [x] `gc` / `gc-count` builtins
+- [x] `pupu` / `pupumani` builtins
 - [x] permanent tests in `tests/gc_test.rs`
 - [x] full `cargo test` green (521 tests)
 
 ## R8.2b/c — arena and incremental tri-color (complete)
 
 - [x] strong arena keeps tracked containers/cells until sweep
-- [x] `(gc)` marks VM roots and sweeps all unmarked tracked nodes
-- [x] `(gc-start)` / `(gc-step n)` / `(gc-finish)` incremental marking
+- [x] `(pupu)` marks VM roots and sweeps all unmarked tracked nodes
+- [x] `(pupumovo)` / `(pupueleka n)` / `(pupusada)` incremental marking
 - [x] write barriers on vector/hash/struct/cell/global stores
 - [x] new allocations during marking are shaded
 - [x] permanent tests in `tests/gc_test.rs` and `tests/gc_incremental_test.rs`
@@ -546,7 +546,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R8.2d — parallel marker threads (complete)
 
-- [x] `(gc-parallel [threads])` snapshot marking
+- [x] `(pupukuzi [threads])` snapshot marking
 - [x] worker threads mark an address graph with atomic flags
 - [x] main thread sweeps the arena
 - [x] live values and cycles covered by tests
