@@ -498,6 +498,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/repl_test.rs`
 - [x] full `cargo test` green (512 tests)
 
+## R10.6 — profiler (complete)
+
+- [x] `--profile` counts closure calls
+- [x] counts calls through `muhemovo`, `apply`, and tail calls
+- [x] sorted stderr summary; no-call message
+- [x] permanent tests in `tests/profile_test.rs`
+- [x] full `cargo test` green (515 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -507,6 +515,6 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R8.2: register spilling; cycle-collecting GC; native memory model
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros
-- R10: completion/paren matching, debugger/profiler, LSP, formatter
+- R10: completion/paren matching, debugger, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

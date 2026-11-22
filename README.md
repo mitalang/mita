@@ -67,6 +67,8 @@ mita pkg run myproj            # run the manifest main
   creation with a clean `sandbox` error. Pure language features keep working.
 - `--dump-bytecode` prints the compiled top-level function and nested closures
   before running.
+- `--profile` counts closure calls (including calls through `muhemovo`/`apply`)
+  and prints a summary to stderr.
 - `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
   path and `main <file>` selects the entry (default `main.mita`). `pkg run`
   prepends manifest paths to `MITA_PATH` and exits after the program. There is

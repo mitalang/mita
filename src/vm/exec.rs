@@ -27,6 +27,8 @@ pub struct VM {
     pub script_args: Vec<String>,
     pub trace_calls: bool,
     pub sandboxed: bool,
+    pub profile: bool,
+    profile_counts: HashMap<String, u64>,
     builtin_names: Vec<String>,
 }
 
@@ -53,6 +55,8 @@ impl VM {
             script_args: Vec::new(),
             trace_calls: false,
             sandboxed: false,
+            profile: false,
+            profile_counts: HashMap::new(),
             builtin_names: Vec::new(),
         }
     }
@@ -107,6 +111,7 @@ impl VM {
             }
             Value::Closure(closure) => {
                 check_arity(&closure, args.len());
+                self.profile_enter(&closure.func.name);
                 let caller_frames = std::mem::take(&mut self.frames);
                 let saved_regs = self.regs.clone();
                 let saved_stack = self.stack.clone();
@@ -137,6 +142,22 @@ impl VM {
                 "type",
                 format!("call: expected function, got {}", other.type_name()),
             ),
+        }
+    }
+
+    pub fn profile_counts(&self) -> Vec<(String, u64)> {
+        let mut counts: Vec<(String, u64)> = self
+            .profile_counts
+            .iter()
+            .map(|(name, count)| (name.clone(), *count))
+            .collect();
+        counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        counts
+    }
+
+    fn profile_enter(&mut self, name: &str) {
+        if self.profile {
+            *self.profile_counts.entry(name.to_string()).or_insert(0) += 1;
         }
     }
 
@@ -426,6 +447,7 @@ impl VM {
                     match func_val {
                         Value::Closure(closure) => {
                             check_arity(&closure, argc);
+                            self.profile_enter(&closure.func.name);
                             self.trace_enter(&closure, argc);
                             self.fill_missing_optionals(&closure, argc);
                             if closure.func.variadic {
@@ -475,6 +497,7 @@ impl VM {
                                 match global {
                                     Value::Closure(closure) => {
                                         check_arity(&closure, argc);
+                                        self.profile_enter(&closure.func.name);
                                         self.trace_enter(&closure, argc);
                                         self.fill_missing_optionals(&closure, argc);
                                         if closure.func.variadic {
@@ -838,6 +861,7 @@ impl VM {
 
     fn enter_closure(&mut self, closure: Rc<Closure>, return_pc: usize, result_reg: u8, argc: usize) {
         check_arity(&closure, argc);
+        self.profile_enter(&closure.func.name);
         self.trace_enter(&closure, argc);
         self.fill_missing_optionals(&closure, argc);
         if closure.func.variadic {

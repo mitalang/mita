@@ -36,6 +36,7 @@ fn main() {
     let mut trace_calls = false;
     let mut sandboxed = false;
     let mut dump_bytecode = false;
+    let mut profile = false;
     let mut do_prompt = true;
     let mut prompt_str = "> ".to_string();
     let mut actions = Vec::new();
@@ -57,6 +58,7 @@ fn main() {
                 "-trace" | "--trace" => trace_calls = true,
                 "-sandbox" | "--sandbox" => sandboxed = true,
                 "-dump-bytecode" | "--dump-bytecode" => dump_bytecode = true,
+                "-profile" | "--profile" => profile = true,
                 "-doprompt" => {
                     i += 1;
                     if i < args.len() {
@@ -110,6 +112,7 @@ fn main() {
     mita::vm::builtins::register_all(&mut vm);
     vm.trace_calls = trace_calls;
     vm.sandboxed = sandboxed;
+    vm.profile = profile;
     vm.script_args = script_args;
     let macros = std::rc::Rc::new(std::cell::RefCell::new(
         mita::compiler::MacroEnv::new(),
@@ -123,6 +126,18 @@ fn main() {
         if let Err(payload) = result {
             report_error(payload, &mut vm);
             std::process::exit(1);
+        }
+    }
+
+    if profile {
+        let counts = vm.profile_counts();
+        if counts.is_empty() {
+            eprintln!("profile: no closure calls");
+        } else {
+            eprintln!("profile:");
+            for (name, count) in counts {
+                eprintln!("  {} {}", count, name);
+            }
         }
     }
 
@@ -259,6 +274,7 @@ fn print_usage() {
          \x20 --trace           trace closure calls and returns on stderr\n\
          \x20 --sandbox         disable FFI, shell, filesystem, and sockets\n\
          \x20 --dump-bytecode   print compiled bytecode before running\n\
+         \x20 --profile         count closure calls and print a summary\n\
          \n\
          subcommands:\n\
          \x20 pkg init [dir]    create mita.pkg and main.mita\n\

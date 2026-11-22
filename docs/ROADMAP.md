@@ -131,7 +131,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R10.5a: multi-line REPL buffering
 - [x] R10.5b: REPL history (`!!`, `!n`)
 - [ ] R10.5c: completion and paren matching
-- [ ] Debugger / profiler
+- [x] R10.6: call-count profiler (`--profile`)
+- [ ] Debugger
 - [ ] LSP
 - [ ] Formatter
 - [x] In-language test framework (`test.mita`)
