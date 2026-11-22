@@ -523,12 +523,23 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] naming/library tests scan all odomu files
 - [x] full `cargo test` green (516 tests)
 
+## R8.2a — cycle collector (complete)
+
+- [x] tracked vectors, hash tables, structs, and cells
+- [x] mark from VM registers/frames/cells/globals/stack
+- [x] clear unreachable cycle children; non-moving and FFI-safe
+- [x] `DROPCELL` releases out-of-scope cells; top-level temps are cleared
+- [x] `gc` / `gc-count` builtins
+- [x] permanent tests in `tests/gc_test.rs`
+- [x] full `cargo test` green (521 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
-- R8.2: register spilling; cycle-collecting GC; native memory model
+- R8.2b/c: arena mark-sweep and concurrent tri-color GC
+- R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,

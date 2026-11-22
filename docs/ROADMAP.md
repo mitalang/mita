@@ -106,7 +106,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R8.1: temporary reuse after calls/`in`/cond/let; clean 64-register error
 - [x] `odomu.mita` now fits (max function 42 registers, was 105)
 - [ ] R8.2: register spilling for deeply nested expressions (deferred)
-- [ ] Garbage collection / cycle collector (deferred)
+- [x] R8.2a: non-moving cycle collector (`gc`, `gc-count`, `DROPCELL`)
+- [ ] R8.2b: arena + non-moving mark-sweep
+- [ ] R8.2c: Go-style concurrent tri-color mark-sweep
 - [ ] Memory model for native runtime (deferred)
 - [x] Benchmark smoke tests and 30s regression thresholds
 

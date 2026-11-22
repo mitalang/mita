@@ -153,6 +153,12 @@ impl Compiler {
             let result_reg = compiler.compile_expr(expr.clone(), is_last);
             if is_last {
                 compiler.emit_ret(result_reg);
+            } else {
+                // Clear discarded top-level temporaries so they cannot keep
+                // otherwise-dead values alive across GC-safe points.
+                for reg in X3..64 {
+                    compiler.emit_mv(reg, X0);
+                }
             }
             // Reclaim temporaries between top-level forms: their results are
             // discarded, and registers are encoded in 6 bits (0-63).
@@ -913,6 +919,7 @@ impl Compiler {
         let body = args.kucha().lawa();
 
         let mut saved = Vec::new();
+        let mut allocated = Vec::new();
         let base = self.next_reg;
         let mut current = bindings;
         while !current.is_nil() {
@@ -921,13 +928,16 @@ impl Compiler {
             let val_expr = binding.kucha().lawa();
 
             let val_reg = self.compile_expr(val_expr, false);
-            self.bind_pattern(&pattern, val_reg, &mut saved);
+            self.bind_pattern(&pattern, val_reg, &mut saved, &mut allocated);
             self.next_reg = base;
 
             current = current.kucha();
         }
 
         let result = self.compile_expr(body, is_tail);
+        for slot in allocated {
+            self.emit_dropcell(slot);
+        }
 
         for (name, previous) in saved.into_iter().rev() {
             match previous {
@@ -967,6 +977,7 @@ impl Compiler {
             current = current.kucha();
         }
 
+        let slots: Vec<u16> = inits.iter().map(|(slot, _)| *slot).collect();
         for (slot, init) in inits {
             let value = self.compile_expr(init, false);
             self.emit_storecell(slot, value);
@@ -974,6 +985,9 @@ impl Compiler {
         }
 
         let result = self.compile_expr(body, is_tail);
+        for slot in slots {
+            self.emit_dropcell(slot);
+        }
 
         for (name, previous) in saved.into_iter().rev() {
             match previous {
@@ -1067,22 +1081,24 @@ impl Compiler {
         pattern: &Rc<Expr>,
         value_reg: u8,
         saved: &mut Vec<(String, Option<u16>)>,
+        allocated: &mut Vec<u16>,
     ) {
         match pattern.as_ref() {
             Expr::Nil => {}
             Expr::Atom(tok) if tok.typ == TokenType::Tiga => {
                 let slot = self.alloc_local();
                 self.emit_storecell(slot, value_reg);
+                allocated.push(slot);
                 let previous = self.locals.insert(tok.text.clone(), slot);
                 saved.push((tok.text.clone(), previous));
             }
             Expr::Cons { lawa, kucha } => {
                 let car_reg = self.alloc_temp();
                 self.emit_car(car_reg, value_reg);
-                self.bind_pattern(lawa, car_reg, saved);
+                self.bind_pattern(lawa, car_reg, saved, allocated);
                 let cdr_reg = self.alloc_temp();
                 self.emit_cdr(cdr_reg, value_reg);
-                self.bind_pattern(kucha, cdr_reg, saved);
+                self.bind_pattern(kucha, cdr_reg, saved, allocated);
             }
             _ => panic!("zido: invalid binding pattern"),
         }
@@ -1095,6 +1111,7 @@ impl Compiler {
         let base = self.next_reg;
         let mut saved = Vec::new();
         let mut steps = Vec::new();
+        let mut allocated = Vec::new();
 
         let mut current = bindings;
         while !current.is_nil() {
@@ -1113,6 +1130,7 @@ impl Compiler {
             let init_reg = self.compile_expr(init, false);
             let slot = self.alloc_local();
             self.emit_storecell(slot, init_reg);
+            allocated.push(slot);
             let previous = self.locals.insert(var_tok.text.clone(), slot);
             saved.push((var_tok.text.clone(), previous));
             steps.push((slot, step));
@@ -1156,6 +1174,9 @@ impl Compiler {
         } else {
             self.compile_progn(test_clause.kucha(), is_tail)
         };
+        for slot in allocated {
+            self.emit_dropcell(slot);
+        }
 
         for (name, previous) in saved.into_iter().rev() {
             match previous {
@@ -1555,6 +1576,8 @@ impl Compiler {
             "regex-find" => Some(165),
             "regex-replace" => Some(166),
             "regex-split" => Some(167),
+            "gc" => Some(168),
+            "gc-count" => Some(169),
             _ => None,
         }
     }
@@ -2013,6 +2036,10 @@ impl Compiler {
 
     fn emit_car(&mut self, rd: u8, rs1: u8) {
         self.push_inst(encode_r(OP_CAR, rd, rs1, X0, 0));
+    }
+
+    fn emit_dropcell(&mut self, slot: u16) {
+        self.push_inst(encode_u(OP_DROPCELL, X0, slot as u32));
     }
 
     fn emit_cdr(&mut self, rd: u8, rs1: u8) {

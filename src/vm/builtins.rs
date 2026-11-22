@@ -178,6 +178,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("regex-find", builtin_regex_find);
     vm.register_builtin("regex-replace", builtin_regex_replace);
     vm.register_builtin("regex-split", builtin_regex_split);
+    vm.register_builtin("gc", builtin_gc);
+    vm.register_builtin("gc-count", builtin_gc_count);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1674,7 +1676,7 @@ fn expect_vector<'a>(name: &str, value: &'a Value) -> &'a Rc<RefCell<Vec<Value>>
 }
 
 fn builtin_vector(_vm: &mut VM, args: &[Value]) -> Value {
-    Value::Vector(Rc::new(RefCell::new(args.to_vec())))
+    Value::new_vector(args.to_vec())
 }
 
 fn builtin_make_vector(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1686,7 +1688,7 @@ fn builtin_make_vector(_vm: &mut VM, args: &[Value]) -> Value {
         runtime_error("index", "make-vector: negative length");
     }
     let fill = args.get(1).cloned().unwrap_or(Value::Nil);
-    Value::Vector(Rc::new(RefCell::new(vec![fill; len as usize])))
+    Value::new_vector(vec![fill; len as usize])
 }
 
 fn builtin_vector_p(_vm: &mut VM, args: &[Value]) -> Value {
@@ -1782,7 +1784,7 @@ fn builtin_list_to_vector(_vm: &mut VM, args: &[Value]) -> Value {
             ),
         }
     }
-    Value::Vector(Rc::new(RefCell::new(items)))
+    Value::new_vector(items)
 }
 
 fn expect_hash_table<'a>(
@@ -1815,7 +1817,7 @@ fn builtin_make_hash_table(_vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
         arity_error("make-hash-table", "no arguments", args.len());
     }
-    Value::HashTable(Rc::new(RefCell::new(std::collections::HashMap::new())))
+    Value::new_hash_table(std::collections::HashMap::new())
 }
 
 fn builtin_hash_p(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2071,10 +2073,7 @@ fn builtin_make_struct(_vm: &mut VM, args: &[Value]) -> Value {
             format!("make-struct: expected symbol name, got {}", other.type_name()),
         ),
     };
-    Value::Struct(Rc::new(RefCell::new(StructValue {
-        name,
-        fields: args[1..].to_vec(),
-    })))
+    Value::new_struct(name, args[1..].to_vec())
 }
 
 fn builtin_struct_p(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2870,14 +2869,14 @@ fn builtin_utc_time(_vm: &mut VM, args: &[Value]) -> Value {
     if !ok {
         runtime_error("io", "sys_utc_time: gmtime_r failed");
     }
-    Value::Vector(Rc::new(RefCell::new(vec![
+    Value::new_vector(vec![
         Value::Number((tm.tm_year + 1900) as i64),
         Value::Number((tm.tm_mon + 1) as i64),
         Value::Number(tm.tm_mday as i64),
         Value::Number(tm.tm_hour as i64),
         Value::Number(tm.tm_min as i64),
         Value::Number(tm.tm_sec as i64),
-    ])))
+    ])
 }
 
 struct JsonParser<'a> {
@@ -3046,7 +3045,7 @@ impl<'a> JsonParser<'a> {
         let mut items = Vec::new();
         if self.peek() == Some(']') {
             self.pos += 1;
-            return Value::Vector(Rc::new(RefCell::new(items)));
+            return Value::new_vector(items);
         }
         loop {
             items.push(self.parse_value(depth));
@@ -3057,7 +3056,7 @@ impl<'a> JsonParser<'a> {
                 _ => self.error("expected ',' or ']'"),
             }
         }
-        Value::Vector(Rc::new(RefCell::new(items)))
+        Value::new_vector(items)
     }
 
     fn parse_object(&mut self, depth: usize) -> Value {
@@ -3066,7 +3065,7 @@ impl<'a> JsonParser<'a> {
         let mut map = std::collections::HashMap::new();
         if self.peek() == Some('}') {
             self.pos += 1;
-            return Value::HashTable(Rc::new(RefCell::new(map)));
+            return Value::new_hash_table(map);
         }
         loop {
             self.skip_ws();
@@ -3086,7 +3085,7 @@ impl<'a> JsonParser<'a> {
             }
         }
         let _ = self.text;
-        Value::HashTable(Rc::new(RefCell::new(map)))
+        Value::new_hash_table(map)
     }
 }
 
@@ -3337,7 +3336,21 @@ fn builtin_regex_split(_vm: &mut VM, args: &[Value]) -> Value {
         }
     }
     pieces.push(String::from_utf8_lossy(&bytes[copied..]).into_owned());
-    Value::Vector(Rc::new(RefCell::new(
+    Value::new_vector(
         pieces.into_iter().map(|piece| Value::String(piece.into())).collect(),
-    )))
+    )
+}
+
+fn builtin_gc(vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("gc", "no arguments", args.len());
+    }
+    Value::Number(vm.gc() as i64)
+}
+
+fn builtin_gc_count(vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("gc-count", "no arguments", args.len());
+    }
+    Value::Number(vm.gc_count() as i64)
 }

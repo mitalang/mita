@@ -608,6 +608,23 @@ Load `odomu.mita` and `test.mita`, then use:
 Each must finish under a deliberately generous 30-second threshold so CI
 catches pathological slowdowns without being timing-flaky.
 
+### Garbage collection (VM)
+
+Phase 1 is a non-moving cycle collector:
+
+```lisp
+(gc)        ; clear unreachable cycles, returns the number of cleared nodes
+(gc-count)  ; number of live tracked nodes
+```
+
+- Tracks vectors, hash tables, structs, and closure/local cells.
+- Marks from VM registers, frames, cells, globals, and the value stack.
+- Clears children of unreachable tracked nodes, breaking `Rc` cycles.
+- Does not move objects, so FFI pointers and sockets are unaffected.
+- Top-level forms clear discarded temporaries, and `zido`/`letrec`/`zidodomu`
+  drop out-of-scope cells so they cannot pin garbage.
+- Arena mark-sweep and concurrent tri-color phases are still future work.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

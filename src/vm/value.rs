@@ -116,6 +116,24 @@ pub enum UpvalueDesc {
 }
 
 impl Value {
+    pub fn new_vector(items: Vec<Value>) -> Value {
+        let rc = Rc::new(RefCell::new(items));
+        crate::vm::gc::register_vector(&rc);
+        Value::Vector(rc)
+    }
+
+    pub fn new_hash_table(map: HashMap<HashKey, Value>) -> Value {
+        let rc = Rc::new(RefCell::new(map));
+        crate::vm::gc::register_hash_table(&rc);
+        Value::HashTable(rc)
+    }
+
+    pub fn new_struct(name: Rc<str>, fields: Vec<Value>) -> Value {
+        let rc = Rc::new(RefCell::new(StructValue { name, fields }));
+        crate::vm::gc::register_struct(&rc);
+        Value::Struct(rc)
+    }
+
     pub fn is_truthy(&self) -> bool {
         match self {
             Value::Bool(false) | Value::Nil => false,

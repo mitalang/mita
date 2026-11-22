@@ -74,6 +74,10 @@ and the roadmap, write it down here, and continue.
   tables; object key order is unspecified.
 - Native `domusi` compiles to loop blocks; native `dalasi` uses `mita_eq`
   against literal datums. Both share VM semantics for the supported subset.
+- GC phase 1 is a non-moving cycle collector over `Rc`; phase 2 is an arena +
+  non-moving mark-sweep, and phase 3 is a Go-style concurrent tri-color
+  mark-sweep. JVM G1/ZGC/Shenandoah are rejected because they require moving or
+  colored-pointer heaps that conflict with `Rc`/FFI.
 - `--profile` is a call-count profiler, not a sampling/time profiler; output
   goes to stderr and does not change execution.
 - Benchmark thresholds are intentionally generous (30s) smoke limits, not

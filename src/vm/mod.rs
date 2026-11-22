@@ -1,4 +1,5 @@
 pub mod value;
+pub mod gc;
 pub mod isa;
 pub mod exec;
 pub mod builtins;

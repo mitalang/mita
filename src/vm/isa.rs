@@ -42,6 +42,7 @@ pub const OP_UNWIND_PROTECT: u8 = 0x25;
 pub const OP_SETUPVAL: u8 = 0x26;
 pub const OP_LOADCELL: u8 = 0x27;
 pub const OP_STORECELL: u8 = 0x28;
+pub const OP_DROPCELL: u8 = 0x29;
 
 // Register indices (RISC-V style)
 pub const X0: u8 = 0;   // zero
@@ -226,6 +227,7 @@ pub fn disasm(inst: Inst, _pc: usize, const_pool: &[crate::vm::value::Value]) ->
         }
         OP_LOADCELL => format!("LOADCELL x{}, {}", decode_rd(inst), decode_imm18(inst)),
         OP_STORECELL => format!("STORECELL x{}, {}", decode_rd(inst), decode_imm18(inst)),
+        OP_DROPCELL => format!("DROPCELL {}", decode_imm18(inst)),
         OP_RAISE => format!("RAISE x{}", decode_rs1(inst)),
         OP_GUARD => format!(
             "GUARD x{}, x{}, x{}",

@@ -145,6 +145,26 @@ impl VM {
         }
     }
 
+    pub fn gc(&mut self) -> usize {
+        let mut roots = Vec::new();
+        roots.extend(self.regs.iter().cloned());
+        roots.extend(self.stack.iter().cloned());
+        roots.extend(self.globals.values().cloned());
+        for frame in &self.frames {
+            roots.extend(frame.saved_regs.iter().cloned());
+            for cell in &frame.cells {
+                roots.push(cell.borrow().clone());
+            }
+            roots.extend(frame.closure.upvalues.iter().map(|cell| cell.borrow().clone()));
+            roots.extend(frame.closure.func.const_pool.iter().cloned());
+        }
+        crate::vm::gc::collect_cycles(&roots)
+    }
+
+    pub fn gc_count(&self) -> usize {
+        crate::vm::gc::tracked_count()
+    }
+
     pub fn profile_counts(&self) -> Vec<(String, u64)> {
         let mut counts: Vec<(String, u64)> = self
             .profile_counts
@@ -673,6 +693,12 @@ impl VM {
                     let cell = self.frame().cells[slot].clone();
                     *cell.borrow_mut() = val;
                 }
+                OP_DROPCELL => {
+                    let slot = decode_imm18(inst) as usize;
+                    let fresh = Rc::new(RefCell::new(Value::Nil));
+                    crate::vm::gc::register_cell(&fresh);
+                    self.frames.last_mut().unwrap().cells[slot] = fresh;
+                }
                 OP_RAISE => {
                     let val = self.reg(decode_rs1(inst)).clone();
                     raise_value(val);
@@ -895,7 +921,11 @@ impl VM {
 
 fn new_cells(count: u16) -> Vec<Rc<RefCell<Value>>> {
     (0..count)
-        .map(|_| Rc::new(RefCell::new(Value::Nil)))
+        .map(|_| {
+            let cell = Rc::new(RefCell::new(Value::Nil));
+            crate::vm::gc::register_cell(&cell);
+            cell
+        })
         .collect()
 }
 
