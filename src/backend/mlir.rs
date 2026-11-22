@@ -222,6 +222,12 @@ fn parse_formals(formals: &Rc<Expr>) -> Result<(Vec<String>, Option<String>), St
                 let tok = lawa
                     .get_atom()
                     .ok_or_else(|| "lambda: expected parameter name".to_string())?;
+                if tok.text.starts_with('&') {
+                    return Err(format!(
+                        "native backend does not support {} formals",
+                        tok.text
+                    ));
+                }
                 params.push(tok.text.clone());
                 f = kucha.clone();
             }

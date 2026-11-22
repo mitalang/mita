@@ -92,3 +92,41 @@ fn rest_is_captured_by_nested_closures() {
       ((f 1 2 3)))";
     assert_eq!(eval_vm(source), "(2 3)");
 }
+
+#[test]
+fn optional_parameters_default_to_nil() {
+    assert_eq!(
+        eval_vm("((muhe (a &kucha b c) (vector a b c)) 1)"),
+        "#(1 nil nil)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &kucha b c) (vector a b c)) 1 2)"),
+        "#(1 2 nil)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &kucha b c) (vector a b c)) 1 2 3)"),
+        "#(1 2 3)"
+    );
+}
+
+#[test]
+fn optional_parameters_combine_with_tiga_rest() {
+    assert_eq!(
+        eval_vm("((muhe (a &kucha b . rest) (vector a b rest)) 1)"),
+        "#(1 nil nil)"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &kucha b . rest) (vector a b rest)) 1 2 3 4)"),
+        "#(1 2 (3 4))"
+    );
+    assert_eq!(
+        eval_vm("((muhe (a &tiga rest) (vector a rest)) 1 2 3)"),
+        "#(1 (2 3))"
+    );
+}
+
+#[test]
+fn optional_parameters_enforce_the_upper_bound() {
+    let err = eval_vm_result("((muhe (a &kucha b) a) 1 2 3)").expect_err("expected arity error");
+    assert!(err.contains("1 to 2"), "unexpected: {err}");
+}

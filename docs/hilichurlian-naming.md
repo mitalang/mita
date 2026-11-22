@@ -45,6 +45,9 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | alist → hash | `tigamito` | `tiga`（bundle）+ `mito`（know） |
 | assert equal | `mitodada` | `mito`（know）+ `dada`（good），确认相等 |
 | run tests | `dadasada` | `dada`（good）+ `sada`（solidify），固化测试结果 |
+| optional params | `&kucha` | `kucha`（small/remaining），可省略的尾参数 |
+| rest params | `&tiga` | `tiga`（bundle），把剩余参数捆起来 |
+| keyword params | `&sama` | `sama`（classify），按名字分类的参数（预留） |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |

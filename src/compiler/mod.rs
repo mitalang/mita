@@ -441,6 +441,7 @@ impl Compiler {
         } else {
             upa(tiga_expr(make_tiga("in")), Self::expr_list(body_forms))
         };
+        let mut required = 0usize;
         let mut num_fixed = 0usize;
         let mut variadic = false;
         if formals.is_atom() {
@@ -454,29 +455,59 @@ impl Compiler {
             variadic = true;
         } else {
             let mut f = formals;
+            let mut optional = false;
+            let mut explicit_rest = false;
             while matches!(f.as_ref(), Expr::Cons { .. }) {
                 let tok = f
                     .lawa()
                     .get_atom()
                     .filter(|tok| tok.typ == TokenType::Tiga)
                     .expect("lambda: expected param");
+                match tok.text.as_str() {
+                    "&kucha" => {
+                        optional = true;
+                        f = f.kucha();
+                        continue;
+                    }
+                    "&key" => panic!("lambda: &key is not supported yet"),
+                    "&tiga" => {
+                        let rest = f
+                            .kucha()
+                            .lawa()
+                            .get_atom()
+                            .filter(|tok| tok.typ == TokenType::Tiga)
+                            .expect("lambda: &tiga needs a name");
+                        let slot = compiler.alloc_local();
+                        compiler.emit_storecell(slot, X10 + num_fixed as u8);
+                        compiler.locals.insert(rest.text.clone(), slot);
+                        variadic = true;
+                        explicit_rest = true;
+                        break;
+                    }
+                    _ => {}
+                }
                 let slot = compiler.alloc_local();
                 compiler.emit_storecell(slot, X10 + num_fixed as u8);
                 compiler.locals.insert(tok.text.clone(), slot);
                 num_fixed += 1;
+                if !optional {
+                    required += 1;
+                }
                 f = f.kucha();
             }
-            if let Some(tok) = f.get_atom().filter(|tok| tok.typ == TokenType::Tiga) {
-                let slot = compiler.alloc_local();
-                compiler.emit_storecell(slot, X10 + num_fixed as u8);
-                compiler.locals.insert(tok.text.clone(), slot);
-                variadic = true;
-            } else if !f.is_nil() {
-                panic!("lambda: expected parameter or dotted rest");
+            if !explicit_rest {
+                if let Some(tok) = f.get_atom().filter(|tok| tok.typ == TokenType::Tiga) {
+                    let slot = compiler.alloc_local();
+                    compiler.emit_storecell(slot, X10 + num_fixed as u8);
+                    compiler.locals.insert(tok.text.clone(), slot);
+                    variadic = true;
+                } else if !f.is_nil() {
+                    panic!("lambda: expected parameter or dotted rest");
+                }
             }
         }
         compiler.func.variadic = variadic;
-        compiler.func.num_params = num_fixed as u8;
+        compiler.func.num_params = required as u8;
         compiler.func.num_fixed = num_fixed as u8;
         compiler.next_reg = X18;
 

@@ -114,6 +114,7 @@ impl VM {
                 for (i, arg) in args.iter().enumerate() {
                     self.regs[X10 as usize + i] = arg.clone();
                 }
+                self.fill_missing_optionals(&closure, args.len());
                 if closure.func.variadic {
                     let fixed = closure.func.num_fixed as usize;
                     let mut list = Value::Nil;
@@ -426,6 +427,7 @@ impl VM {
                         Value::Closure(closure) => {
                             check_arity(&closure, argc);
                             self.trace_enter(&closure, argc);
+                            self.fill_missing_optionals(&closure, argc);
                             if closure.func.variadic {
                                 let fixed = closure.func.num_fixed as usize;
                                 let mut list = Value::Nil;
@@ -474,6 +476,7 @@ impl VM {
                                     Value::Closure(closure) => {
                                         check_arity(&closure, argc);
                                         self.trace_enter(&closure, argc);
+                                        self.fill_missing_optionals(&closure, argc);
                                         if closure.func.variadic {
                                             let fixed = closure.func.num_fixed as usize;
                                             let mut list = Value::Nil;
@@ -797,6 +800,13 @@ impl VM {
         (self.builtins[idx])(self, args)
     }
 
+    fn fill_missing_optionals(&mut self, closure: &Closure, argc: usize) {
+        let max_fixed = closure.func.num_fixed as usize;
+        for i in argc..max_fixed {
+            self.regs[X10 as usize + i] = Value::Nil;
+        }
+    }
+
     fn trace_enter(&self, closure: &Closure, argc: usize) {
         if self.trace_calls {
             eprintln!(
@@ -829,6 +839,7 @@ impl VM {
     fn enter_closure(&mut self, closure: Rc<Closure>, return_pc: usize, result_reg: u8, argc: usize) {
         check_arity(&closure, argc);
         self.trace_enter(&closure, argc);
+        self.fill_missing_optionals(&closure, argc);
         if closure.func.variadic {
             let fixed = closure.func.num_fixed as usize;
             let mut list = Value::Nil;
@@ -878,14 +889,17 @@ fn error_value(kind: &str, message: &str) -> Value {
 
 fn check_arity(closure: &Closure, argc: usize) {
     let expected = closure.func.num_params as usize;
+    let max_fixed = closure.func.num_fixed as usize;
     let valid = if closure.func.variadic {
         argc >= expected
     } else {
-        argc == expected
+        argc >= expected && argc <= max_fixed
     };
     if !valid {
         let expectation = if closure.func.variadic {
             format!("at least {}", expected)
+        } else if max_fixed > expected {
+            format!("{} to {}", expected, max_fixed)
         } else {
             format!("{}", expected)
         };

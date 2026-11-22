@@ -67,6 +67,9 @@ and the roadmap, write it down here, and continue.
   rule (only `da`/`Bool(true)`). Native `domusi` is deferred.
 - Cons pairs are immutable. Mutable state uses vectors, structs, or hash tables;
   no `set-car!`/`set-cdr!` will be added to the core.
+- Optional parameters use `&kucha`; `&tiga` is the explicit rest marker.
+  Keyword parameters (`&sama`) are reserved but not implemented. Missing
+  optionals bind to nil, and non-variadic arity is a closed range.
 - `apply`/`eval` are builtins; `eval` compiles with a fresh macro environment
   and shares the current VM's globals. `VM::call_value` isolates caller frames,
   registers, and the explicit stack while the callee runs.

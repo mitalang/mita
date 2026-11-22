@@ -264,7 +264,7 @@ impl<'a> Lexer<'a> {
                     }
                     return make_token_at(TokenType::Unquote, ",", line, col);
                 }
-                '_' | 'a'..='z' | 'A'..='Z' | '?' | '!' | '*' | '/' | '<' | '>' | '=' => {
+                '_' | '&' | 'a'..='z' | 'A'..='Z' | '?' | '!' | '*' | '/' | '<' | '>' | '=' => {
                     return self.alphanum(TokenType::Tiga, r, line, col)
                 }
                 '"' => return self.string_token(r, line, col),
@@ -439,6 +439,7 @@ fn is_alpha_number(r: char) -> bool {
 
 fn is_symbol_char(r: char) -> bool {
     r == '_'
+        || r == '&'
         || r == '-'
         || r == '?'
         || r == '!'

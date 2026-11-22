@@ -330,12 +330,23 @@ p                     ; => #<point 1 9>
 ((muhe (a . rest) rest) 1 2 3)      ; => (2 3)
 ((muhe (a b . rest) rest) 1 2)      ; => nil
 ((muhe args args) 1 2)              ; => (1 2)
+
+((muhe (a &kucha b) (vector a b)) 1) ; => #(1 nil)
+((muhe (a &kucha b . rest) (vector a b rest)) 1 2 3)
+; => #(1 2 (3))
+((muhe (a &tiga rest) (vector a rest)) 1 2 3)
+; => #(1 (2 3))
 ```
 
 - Dotted formals bind fixed parameters from the left and collect the remaining
   arguments into a list.
 - Pure-rest `(muhe args ...)` binds the entire argument list (minimum arity 0).
 - Callers must supply at least the fixed parameters; there is no upper bound.
+- `&kucha` marks optional parameters; missing optionals bind to `nil`.
+- `&tiga name` binds the remaining arguments as a list, equivalent to dotted
+  rest syntax.
+- Optional parameters must precede the rest marker; too many arguments is an
+  arity error.
 - `rest` is a normal shared cell, so nested closures can capture it.
 
 ### Loops (VM)

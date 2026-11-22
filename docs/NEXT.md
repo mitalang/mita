@@ -433,12 +433,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/test_framework_test.rs`
 - [x] full `cargo test` green (489 tests)
 
+## R7.9a — &kucha optional parameters (complete)
+
+- [x] `&kucha` marks optional parameters; missing values bind to nil
+- [x] optional parameters combine with dotted rest and `&tiga`
+- [x] arity range checks (`required` to `required + optional`)
+- [x] permanent tests in `tests/arity_test.rs`
+- [x] full `cargo test` green (492 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
-- R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `match`,
-  JSON/regex/date-time
+- R7.9b-R7.13: `&sama` keyword parameters, multiple values/destructuring,
+  `match`, JSON/regex/date-time
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix
