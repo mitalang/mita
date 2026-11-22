@@ -179,6 +179,12 @@ impl VM {
         crate::vm::gc::finish_marking()
     }
 
+    pub fn gc_parallel(&mut self, threads: usize) -> usize {
+        let roots = self.gc_roots();
+        crate::vm::gc::finish_marking();
+        crate::vm::gc::collect_parallel(&roots, threads)
+    }
+
     pub fn gc_count(&self) -> usize {
         crate::vm::gc::tracked_count()
     }

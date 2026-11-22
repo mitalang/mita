@@ -1581,6 +1581,7 @@ impl Compiler {
             "gc-start" => Some(170),
             "gc-step" => Some(171),
             "gc-finish" => Some(172),
+            "gc-parallel" => Some(173),
             _ => None,
         }
     }

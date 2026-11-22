@@ -622,6 +622,9 @@ Phase 1 is a non-moving cycle collector:
   sweeps every unmarked tracked node, not only cycles.
 - Phase 3: incremental tri-color marking with write barriers:
   `(gc-start)`, `(gc-step n)`, `(gc-finish)`.
+- `(gc-parallel [threads])` builds a graph snapshot, marks it with multiple
+  worker threads, then sweeps. The mutator is stopped during the snapshot and
+  marking phases.
 - Tracks vectors, hash tables, structs, and closure/local cells.
 - Does not move objects, so FFI pointers and sockets are unaffected.
 - Top-level forms clear discarded temporaries, and `zido`/`letrec`/`zidodomu`

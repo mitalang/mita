@@ -544,12 +544,21 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green (524 tests)
 - [ ] R8.2d: run marker work on parallel threads
 
+## R8.2d — parallel marker threads (complete)
+
+- [x] `(gc-parallel [threads])` snapshot marking
+- [x] worker threads mark an address graph with atomic flags
+- [x] main thread sweeps the arena
+- [x] live values and cycles covered by tests
+- [x] full `cargo test` green (527 tests)
+- [ ] R8.2e: mutator-concurrent marking on a threaded runtime
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
-- R8.2d: parallel marker threads
+- R8.2e: mutator-concurrent marking
 - R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter

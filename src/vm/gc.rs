@@ -237,3 +237,180 @@ pub fn collect_cycles(roots: &[Value]) -> usize {
 
     sweep(&marked)
 }
+
+struct GraphBuilder {
+    index: HashMap<usize, usize>,
+    addresses: Vec<usize>,
+    adjacency: Vec<Vec<usize>>,
+}
+
+impl GraphBuilder {
+    fn new() -> Self {
+        GraphBuilder {
+            index: HashMap::new(),
+            addresses: Vec::new(),
+            adjacency: Vec::new(),
+        }
+    }
+
+    fn node(&mut self, address: usize) -> Option<usize> {
+        if let Some(&index) = self.index.get(&address) {
+            return Some(index);
+        }
+        let index = self.adjacency.len();
+        self.addresses.push(address);
+        self.adjacency.push(Vec::new());
+        self.index.insert(address, index);
+        Some(index)
+    }
+
+    fn add_cell(&mut self, cell: &Rc<RefCell<Value>>) -> usize {
+        let address = Rc::as_ptr(cell) as usize;
+        let index = self.node(address).unwrap();
+        if self.adjacency[index].is_empty() {
+            let value = cell.borrow().clone();
+            if let Some(child) = self.add_value(&value) {
+                self.adjacency[index].push(child);
+            }
+        }
+        index
+    }
+
+    fn add_value(&mut self, value: &Value) -> Option<usize> {
+        match value {
+            Value::Cons(pair) => {
+                let address = Rc::as_ptr(pair) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    if let Some(child) = self.add_value(&pair.0) {
+                        children.push(child);
+                    }
+                    if let Some(child) = self.add_value(&pair.1) {
+                        children.push(child);
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            Value::Vector(items) => {
+                let address = Rc::as_ptr(items) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    for item in items.borrow().iter() {
+                        if let Some(child) = self.add_value(item) {
+                            children.push(child);
+                        }
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            Value::HashTable(table) => {
+                let address = Rc::as_ptr(table) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    for value in table.borrow().values() {
+                        if let Some(child) = self.add_value(value) {
+                            children.push(child);
+                        }
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            Value::Struct(record) => {
+                let address = Rc::as_ptr(record) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    for field in record.borrow().fields.iter() {
+                        if let Some(child) = self.add_value(field) {
+                            children.push(child);
+                        }
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            Value::Closure(closure) => {
+                let address = Rc::as_ptr(closure) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    for cell in &closure.upvalues {
+                        children.push(self.add_cell(cell));
+                    }
+                    for value in &closure.func.const_pool {
+                        if let Some(child) = self.add_value(value) {
+                            children.push(child);
+                        }
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Stop-the-world parallel marking over a graph snapshot. The mutator is
+/// paused by construction (this is called from a builtin), so the snapshot is
+/// safe to mark from worker threads without sharing `Rc` values across them.
+pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
+    let mut builder = GraphBuilder::new();
+    let mut root_ids = Vec::new();
+    for root in roots {
+        if let Some(index) = builder.add_value(root) {
+            root_ids.push(index);
+        }
+    }
+
+    let nodes = builder.adjacency.len();
+    let addresses = builder.addresses.clone();
+    let adjacency = std::sync::Arc::new(builder.adjacency);
+    let marked: std::sync::Arc<Vec<std::sync::atomic::AtomicBool>> = std::sync::Arc::new(
+        (0..nodes)
+            .map(|_| std::sync::atomic::AtomicBool::new(false))
+            .collect(),
+    );
+    let roots = std::sync::Arc::new(root_ids);
+    let thread_count = thread_limit.max(1).min(roots.len().max(1));
+
+    std::thread::scope(|scope| {
+        for worker in 0..thread_count {
+            let adjacency = adjacency.clone();
+            let marked = marked.clone();
+            let roots = roots.clone();
+            scope.spawn(move || {
+                use std::sync::atomic::Ordering;
+                let mut stack = Vec::new();
+                for index in (worker..roots.len()).step_by(thread_count) {
+                    let root = roots[index];
+                    if !marked[root].swap(true, Ordering::AcqRel) {
+                        stack.push(root);
+                    }
+                }
+                while let Some(node) = stack.pop() {
+                    for &child in &adjacency[node] {
+                        if !marked[child].swap(true, Ordering::AcqRel) {
+                            stack.push(child);
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    use std::sync::atomic::Ordering;
+    let marked_set: HashSet<usize> = marked
+        .iter()
+        .enumerate()
+        .filter(|(_, flag)| flag.load(Ordering::Acquire))
+        .map(|(index, _)| addresses[index])
+        .collect();
+    sweep(&marked_set)
+}

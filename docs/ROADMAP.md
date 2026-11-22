@@ -109,7 +109,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R8.2a: non-moving cycle collector (`gc`, `gc-count`, `DROPCELL`)
 - [x] R8.2b: strong arena + non-moving mark-sweep
 - [x] R8.2c: incremental tri-color marking + write barriers
-- [ ] R8.2d: parallel/concurrent marker threads
+- [x] R8.2d: stop-the-world parallel marker threads (`gc-parallel`)
+- [ ] R8.2e: mutator-concurrent marking (requires a threaded runtime)
 - [ ] Memory model for native runtime (deferred)
 - [x] Benchmark smoke tests and 30s regression thresholds
 
