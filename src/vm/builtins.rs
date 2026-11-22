@@ -168,6 +168,10 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("apply", builtin_apply);
     vm.register_builtin("eval", builtin_eval);
     vm.register_builtin("values", builtin_values);
+    vm.register_builtin("sys_unix_time", builtin_unix_time);
+    vm.register_builtin("sys_unix_time_ms", builtin_unix_time_ms);
+    vm.register_builtin("sys_sleep_ms", builtin_sleep_ms);
+    vm.register_builtin("sys_utc_time", builtin_utc_time);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2811,4 +2815,61 @@ fn builtin_values(_vm: &mut VM, args: &[Value]) -> Value {
         list = Value::Cons(Rc::new((arg.clone(), list)));
     }
     list
+}
+
+fn builtin_unix_time(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("sys_unix_time", "no arguments", args.len());
+    }
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    Value::Number(seconds as i64)
+}
+
+fn builtin_unix_time_ms(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("sys_unix_time_ms", "no arguments", args.len());
+    }
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    Value::Number(millis as i64)
+}
+
+fn builtin_sleep_ms(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_sleep_ms", "exactly 1 argument", args.len());
+    }
+    let millis = expect_index("sys_sleep_ms", &args[0]);
+    if millis < 0 {
+        runtime_error("range", "sys_sleep_ms: negative duration");
+    }
+    std::thread::sleep(std::time::Duration::from_millis(millis as u64));
+    Value::Nil
+}
+
+fn builtin_utc_time(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("sys_utc_time", "no arguments", args.len());
+    }
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    let ok = unsafe { !libc::gmtime_r(&seconds, &mut tm).is_null() };
+    if !ok {
+        runtime_error("io", "sys_utc_time: gmtime_r failed");
+    }
+    Value::Vector(Rc::new(RefCell::new(vec![
+        Value::Number((tm.tm_year + 1900) as i64),
+        Value::Number((tm.tm_mon + 1) as i64),
+        Value::Number(tm.tm_mday as i64),
+        Value::Number(tm.tm_hour as i64),
+        Value::Number(tm.tm_min as i64),
+        Value::Number(tm.tm_sec as i64),
+    ])))
 }

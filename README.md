@@ -402,6 +402,10 @@ p                     ; => #<point 1 9>
 (sys_setenv "MITA_MODE" "test")
 (sys_system "exit 7")                ; => 7
 (sys_stdin_read_line)                ; one line or nil at EOF
+(sys_unix_time)                      ; seconds since epoch
+(sys_unix_time_ms)                   ; milliseconds since epoch
+(sys_sleep_ms 10)                    ; sleep 10 ms
+(sys_utc_time)                       ; => #(year month day hour minute second)
 ```
 
 - Filesystem: `sys_write_file`, `sys_append_file`, `sys_delete_file`,

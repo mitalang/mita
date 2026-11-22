@@ -148,3 +148,48 @@ fn stdin_read_line_from_a_program() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn time_builtins_report_utc_and_epoch_values() {
+    let seconds = eval_vm("(sys_unix_time)");
+    assert!(
+        seconds.parse::<i64>().unwrap() > 1_700_000_000,
+        "timestamp: {seconds}"
+    );
+    let millis = eval_vm("(sys_unix_time_ms)");
+    assert!(
+        millis.parse::<i64>().unwrap() > 1_700_000_000_000,
+        "timestamp: {millis}"
+    );
+
+    let parts = eval_vm("(sys_utc_time)");
+    assert!(parts.starts_with("#("), "parts: {parts}");
+    assert_eq!(parts.matches(' ').count(), 5, "parts: {parts}");
+    let year: i64 = parts
+        .trim_start_matches("#(")
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(year >= 2024, "year: {year}");
+}
+
+#[test]
+fn sleep_and_time_errors_are_clean() {
+    let before = eval_vm("(sys_unix_time_ms)")
+        .parse::<i64>()
+        .unwrap();
+    assert_eq!(eval_vm("(sys_sleep_ms 5)"), "nil");
+    let after = eval_vm("(sys_unix_time_ms)")
+        .parse::<i64>()
+        .unwrap();
+    assert!(after >= before, "before: {before}, after: {after}");
+
+    let err = eval_vm_result("(sys_sleep_ms (lata 1))").expect_err("expected range error");
+    assert!(err.contains("range"), "unexpected: {err}");
+    let err = eval_vm_result("(sys_sleep_ms 1.5)").expect_err("expected type error");
+    assert!(err.contains("type"), "unexpected: {err}");
+    let err = eval_vm_result("(sys_unix_time 1)").expect_err("expected arity error");
+    assert!(err.contains("arity"), "unexpected: {err}");
+}

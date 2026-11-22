@@ -1542,6 +1542,10 @@ impl Compiler {
             "apply" => Some(155),
             "eval" => Some(156),
             "values" => Some(157),
+            "sys_unix_time" => Some(158),
+            "sys_unix_time_ms" => Some(159),
+            "sys_sleep_ms" => Some(160),
+            "sys_utc_time" => Some(161),
             _ => None,
         }
     }
