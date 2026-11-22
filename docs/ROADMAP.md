@@ -77,7 +77,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R6.6a: `muhemovo`
 - [x] R6.6b: `read`
 - [ ] R6.6c: `apply` / `eval` (deferred)
-- [ ] R6.7: sequence and hash-table libraries (deferred)
+- [x] R6.7: sequence helpers, `tigadada` sort, hash ⇄ alist conversions
 
 ### R7. Control flow and standard library
 
@@ -95,7 +95,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] R7.10: multiple values and destructuring
 - [x] R7.11: `zidodomu` loop and `tigadomu` list macro
 - [ ] R7.12: `match`
-- [ ] R7.13: sort, JSON, regex, date/time
+- [x] R7.13a: `tigadada` sort
+- [ ] R7.13b: JSON, regex, date/time
 
 ### R8. Runtime scalability
 

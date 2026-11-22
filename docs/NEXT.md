@@ -392,15 +392,22 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/port_test.rs`
 - [x] full `cargo test` green (472 tests)
 
+## R6.7/R7.13a — sequence and hash libraries (complete)
+
+- [x] `tigadada` merge sort with optional comparator
+- [x] `tigadomu` list iteration macro
+- [x] `mitotiga` hash → alist and `tigamito` alist → hash
+- [x] sort/hash conversion tests in `tests/odomu_extra_test.rs`
+- [x] full `cargo test` green (475 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
 - R6.5: mutable pairs or immutable-pair policy
 - R6.6c: `apply` / `eval`
-- R6.7: sequence and hash-table libraries
 - R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `match`,
-  sort/JSON/regex/date-time
+  JSON/regex/date-time
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix

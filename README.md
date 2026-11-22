@@ -486,6 +486,21 @@ forms:
 - A lone string body is a normal result, not a docstring.
 - Native multi-form bodies/docstrings are deferred.
 
+### Sequence and hash libraries (odomu.mita)
+
+```lisp
+(tigadada '(3 1 2))                         ; => (1 2 3)
+(tigadada '(3 1 2) (muhe (a b) (unta a b))) ; => (3 2 1)
+(tigadomu x '(1 2 3) (beru x))              ; iterate a list
+(mitotiga h)                                ; hash -> ((key . value) ...)
+(tigamito '((a . 1) (b . 2)))               ; alist -> hash
+```
+
+- `tigadada` is merge sort; the optional comparator returns truthy when its
+  first argument should come first.
+- `tigadomu` iterates a proper list.
+- `mitotiga` / `tigamito` convert between hash tables and association lists.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

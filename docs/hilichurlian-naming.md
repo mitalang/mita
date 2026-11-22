@@ -40,6 +40,9 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | while | `domusi` | `domu`（dance/turn）+ `si`（thing），循环/反复 |
 | do loop | `zidodomu` | `zido`（let）+ `domu`（dance/turn），带绑定的循环 |
 | for-each | `tigadomu` | `tiga`（bundle）+ `domu`（dance），遍历一捆 |
+| sort | `tigadada` | `tiga`（bundle）+ `dada`（good），把一捆排好 |
+| hash → alist | `mitotiga` | `mito`（know）+ `tiga`（bundle） |
+| alist → hash | `tigamito` | `tiga`（bundle）+ `mito`（know） |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
