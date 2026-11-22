@@ -425,6 +425,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] regression tests in `tests/immutable_pair_test.rs`
 - [x] full `cargo test` green
 
+## R10 test framework (complete)
+
+- [x] `test.mita` with `mitodada` assertions and `dadasada` runner
+- [x] pass/fail counts and readable assertion values
+- [x] runtime errors counted as failures
+- [x] permanent tests in `tests/test_framework_test.rs`
+- [x] full `cargo test` green (489 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -434,7 +442,6 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix
-- R10: history/completion/paren matching, debugger/profiler, LSP, formatter,
-  in-language test framework
+- R10: history/completion/paren matching, debugger/profiler, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

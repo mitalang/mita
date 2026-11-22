@@ -1,0 +1,19 @@
+; test.mita — small in-language test helpers
+; Load after odomu.mita (uses tiga and tigadomu).
+
+(sada (
+  ; mitodada: assert that two values are structurally equal
+  (mitodada (muhe (expected actual)
+    (ka (shato expected actual)
+        da
+        (upano (tiga 'assertion-failed expected actual)))))
+
+  ; dadasada: run a list of zero-argument thunks; returns (passed . failed)
+  (dadasada (muhe (tests)
+    (zido ((passed 0) (failed 0))
+      (in (tigadomu test tests
+            (platasi (muhe (e) (movo failed (celi failed 1)))
+                     (in (test) (movo passed (celi passed 1)))))
+          (beru passed failed)
+          (upa passed failed)))))
+))

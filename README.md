@@ -526,6 +526,24 @@ mutators. Use vectors (`vector-set!`), structs (`struct-set!`), or hash tables
 (`hash-set!`) when mutable state is needed. Pairs still compare structurally
 with `shato`.
 
+### In-language tests (`test.mita`)
+
+Load `odomu.mita` and `test.mita`, then use:
+
+```lisp
+(mitodada expected actual)   ; returns da or raises (assertion-failed ...)
+(dadasada (tiga
+  (muhe () (mitodada 1 1))
+  (muhe () (mitodada 1 2))))
+; prints: 1 1
+; => (1 . 1)
+```
+
+- `mitodada` compares with `shato` and raises `(assertion-failed expected actual)`.
+- `dadasada` runs a list of zero-argument thunks, catches failures, prints
+  `passed failed`, and returns `(passed . failed)`.
+- Runtime errors in a test count as failures.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

@@ -130,7 +130,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [ ] Debugger / profiler
 - [ ] LSP
 - [ ] Formatter
-- [ ] In-language test framework
+- [x] In-language test framework (`test.mita`)
 - [x] Function metadata: `function?`, `function-name`, `function-arity`
 
 ### R11. Ecosystem and platform
