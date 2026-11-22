@@ -653,11 +653,22 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/repl_test.rs` and `tests/lsp_test.rs`
 - [x] full `cargo test` green (576 tests)
 
+## R10 — bytecode debugger (complete)
+
+- [x] `VM.debug` hook called before each instruction
+- [x] source-line breakpoints via `--break <line>`
+- [x] entry pause, single-instruction `step`, and `continue`
+- [x] stack trace, registers, cells, and current disassembly on pause
+- [x] interactive `b`/`d` breakpoint commands and `bt`/`i`/`h`/`q`
+- [x] debug prompt and output use stderr so program stdout is unchanged
+- [x] clean errors for missing/invalid breakpoint arguments
+- [x] permanent tests in `tests/debug_test.rs`
+- [x] full `cargo test` green (581 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
 - R9: FFI/socket/string parity; conditions/macros
-- R10: debugger
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

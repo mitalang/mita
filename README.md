@@ -50,6 +50,8 @@ mita --version
 mita -e "(celi 1 2)"          # prints 3 and exits
 mita program.mita              # load then enter the REPL
 mita program.mita -- arg1 arg2 # script args via sys_args
+mita --debug app.mita          # pause at entry; use c/s/bt/q
+mita --debug --break 12 app.mita
 mita lsp                       # Language Server Protocol on stdin/stdout
 mita fmt app.mita              # print formatted source
 mita fmt --check app.mita      # exit 1 if formatting differs
@@ -70,6 +72,10 @@ mita pkg run myproj            # run the manifest main
 - `mita lsp` speaks JSON-RPC over stdio: initialize/shutdown, full document
   sync, parser/paren diagnostics, and completion items for keywords and
   builtins.
+- `--debug` starts the bytecode debugger and pauses at the first instruction.
+  `--break <line>` adds a source-line breakpoint. Debugger commands: `c`/`continue`,
+  `s`/`step`, `b <line>`, `d <line>`, `bt`, `i`, `h`, and `q`. Debug output and
+  the prompt use stderr; the program's stdout is unchanged.
 - `--trace` prints closure calls and returns to stderr (stdout and results are
   unchanged). Tail calls print the new entry and reuse the frame.
 - `--sandbox` blocks FFI, shell, filesystem, environment writes, and socket

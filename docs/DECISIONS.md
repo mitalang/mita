@@ -112,6 +112,11 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- The debugger is bytecode-oriented and source-line based. Breakpoints match
+  `FuncObject.spans` line numbers, not file identities, so multi-file programs
+  share line breakpoints. Stepping pauses before each instruction; there is no
+  step-over/step-out or named-local view yet, but registers and cells are
+  printed. Commands use stdin and diagnostics use stderr to keep stdout clean.
 - The LSP server is intentionally minimal and dependency-free: JSON-RPC over
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental

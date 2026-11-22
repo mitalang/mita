@@ -7,5 +7,5 @@ pub mod signal;
 pub mod error;
 
 pub use value::{Value, Closure, FuncObject, UpvalueDesc};
-pub use exec::VM;
+pub use exec::{DebugHook, DebugInfo, VM};
 pub use error::{MitaRaise, RuntimeError};

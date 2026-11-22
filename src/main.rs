@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::env;
 use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
@@ -57,6 +58,8 @@ fn main() {
     let mut sandboxed = false;
     let mut dump_bytecode = false;
     let mut profile = false;
+    let mut debug = false;
+    let mut debug_breaks = Vec::new();
     let mut do_prompt = true;
     let mut prompt_str = "> ".to_string();
     let mut actions = Vec::new();
@@ -79,6 +82,21 @@ fn main() {
                 "-sandbox" | "--sandbox" => sandboxed = true,
                 "-dump-bytecode" | "--dump-bytecode" => dump_bytecode = true,
                 "-profile" | "--profile" => profile = true,
+                "--debug" | "-debug" => debug = true,
+                "--break" | "-break" => {
+                    i += 1;
+                    if i >= args.len() {
+                        eprintln!("mita: --break requires a line number");
+                        std::process::exit(2);
+                    }
+                    match args[i].parse::<usize>() {
+                        Ok(line) => debug_breaks.push(line),
+                        Err(_) => {
+                            eprintln!("mita: invalid breakpoint line '{}'", args[i]);
+                            std::process::exit(2);
+                        }
+                    }
+                }
                 "-doprompt" => {
                     i += 1;
                     if i < args.len() {
@@ -133,6 +151,9 @@ fn main() {
     vm.trace_calls = trace_calls;
     vm.sandboxed = sandboxed;
     vm.profile = profile;
+    if debug {
+        vm.debug = Some(Box::new(CliDebugger::new(debug_breaks)));
+    }
     vm.script_args = script_args;
     let macros = std::rc::Rc::new(std::cell::RefCell::new(
         mita::compiler::MacroEnv::new(),
@@ -315,6 +336,8 @@ fn print_usage() {
          \x20 --sandbox         disable FFI, shell, filesystem, and sockets\n\
          \x20 --dump-bytecode   print compiled bytecode before running\n\
          \x20 --profile         count closure calls and print a summary\n\
+         \x20 --debug           pause in the bytecode debugger\n\
+         \x20 --break <line>    add a source-line breakpoint (repeatable)\n\
          \n\
          subcommands:\n\
          \x20 lsp                run the language server on stdin/stdout\n\
@@ -326,6 +349,143 @@ fn print_usage() {
          \x20 -h, --help       show this help\n\
          \x20 -V, --version    show the version"
     );
+}
+
+struct CliDebugger {
+    breakpoints: HashSet<usize>,
+    step: bool,
+    started: bool,
+    suspended: Option<(String, usize)>,
+}
+
+impl CliDebugger {
+    fn new(breakpoints: Vec<usize>) -> Self {
+        CliDebugger {
+            breakpoints: breakpoints.into_iter().collect(),
+            step: false,
+            started: false,
+            suspended: None,
+        }
+    }
+
+    fn suspend_here(&mut self, info: &mita::vm::DebugInfo) {
+        self.step = false;
+        self.suspended = Some((info.function.clone(), info.line));
+    }
+
+    fn print_info(&self, info: &mita::vm::DebugInfo) {
+        eprintln!(
+            "break at {}:{} in {} (pc={})",
+            info.line, info.col, info.function, info.pc
+        );
+        eprintln!("  {}", info.instruction);
+        eprintln!("{}", info.stack);
+        if !info.registers.is_empty() {
+            eprintln!("registers:");
+            for (index, value) in &info.registers {
+                eprintln!("  x{} = {}", index, value);
+            }
+        }
+        if !info.cells.is_empty() {
+            eprintln!("cells:");
+            for (index, value) in &info.cells {
+                eprintln!("  [{}] = {}", index, value);
+            }
+        }
+    }
+
+    fn print_breaks(&self) {
+        if self.breakpoints.is_empty() {
+            eprintln!("no breakpoints");
+        } else {
+            let mut lines: Vec<_> = self.breakpoints.iter().copied().collect();
+            lines.sort_unstable();
+            eprintln!(
+                "breakpoints: {}",
+                lines
+                    .iter()
+                    .map(|line| line.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+}
+
+impl mita::vm::DebugHook for CliDebugger {
+    fn should_pause(&mut self, function: &str, _pc: usize, line: usize) -> bool {
+        if !self.started {
+            self.started = true;
+            return true;
+        }
+        if self.step {
+            return true;
+        }
+        if let Some((suspended_function, suspended_line)) = &self.suspended {
+            if suspended_function == function && *suspended_line == line {
+                return false;
+            }
+            self.suspended = None;
+        }
+        self.breakpoints.contains(&line)
+    }
+
+    fn on_pause(&mut self, info: &mita::vm::DebugInfo) {
+        self.print_info(info);
+        loop {
+            eprint!("(debug) ");
+            let _ = io::stderr().flush();
+            let mut command = String::new();
+            if io::stdin().read_line(&mut command).unwrap_or(0) == 0 {
+                self.suspend_here(info);
+                return;
+            }
+            let command = command.trim();
+            match command {
+                "" | "c" | "continue" => {
+                    self.suspend_here(info);
+                    return;
+                }
+                "s" | "step" => {
+                    self.step = true;
+                    self.suspended = None;
+                    return;
+                }
+                "q" | "quit" | "exit" => std::process::exit(0),
+                "bt" | "backtrace" => eprintln!("{}", info.stack),
+                "i" | "info" => self.print_info(info),
+                "b" | "break" => self.print_breaks(),
+                "d" | "delete" => self.print_breaks(),
+                "h" | "help" | "?" => {
+                    eprintln!(
+                        "commands: c/continue, s/step, b <line>, d <line>, bt, i, q"
+                    );
+                }
+                other => {
+                    let (verb, arg) = other.split_once(' ').unwrap_or((other, ""));
+                    match verb {
+                        "b" | "break" => {
+                            if let Ok(line) = arg.trim().parse::<usize>() {
+                                self.breakpoints.insert(line);
+                                eprintln!("breakpoint added at line {}", line);
+                            } else {
+                                eprintln!("usage: b <line>");
+                            }
+                        }
+                        "d" | "delete" => {
+                            if let Ok(line) = arg.trim().parse::<usize>() {
+                                self.breakpoints.remove(&line);
+                                eprintln!("breakpoint removed at line {}", line);
+                            } else {
+                                eprintln!("usage: d <line>");
+                            }
+                        }
+                        _ => eprintln!("unknown command '{}'; type h for help", other),
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn handle_fmt(args: &[String]) -> Result<i32, String> {

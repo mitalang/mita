@@ -15,6 +15,25 @@ pub enum Socket {
     Stream(std::net::TcpStream),
 }
 
+pub struct DebugInfo {
+    pub function: String,
+    pub pc: usize,
+    pub line: usize,
+    pub col: usize,
+    pub instruction: String,
+    pub stack: String,
+    pub registers: Vec<(u8, String)>,
+    pub cells: Vec<(usize, String)>,
+}
+
+pub trait DebugHook {
+    /// Return true when execution should pause before this instruction.
+    fn should_pause(&mut self, function: &str, pc: usize, line: usize) -> bool;
+    /// Called after `should_pause` returns true. The hook owns the command
+    /// loop and may update its breakpoint/step state.
+    fn on_pause(&mut self, info: &DebugInfo);
+}
+
 pub struct VM {
     regs: [Value; 64],
     stack: Vec<Value>,
@@ -30,6 +49,7 @@ pub struct VM {
     pub profile: bool,
     profile_counts: HashMap<String, u64>,
     builtin_names: Vec<String>,
+    pub debug: Option<Box<dyn DebugHook>>,
 }
 
 struct CallFrame {
@@ -58,6 +78,7 @@ impl VM {
             profile: false,
             profile_counts: HashMap::new(),
             builtin_names: Vec::new(),
+            debug: None,
         }
     }
 
@@ -291,6 +312,30 @@ impl VM {
                 frame.pc = pc;
             }
             let inst = self.frame().closure.func.bytecode[pc];
+            if self.debug.is_some() {
+                let (name, line) = {
+                    let frame = self.frames.last().unwrap();
+                    let span = frame
+                        .closure
+                        .func
+                        .spans
+                        .get(pc)
+                        .copied()
+                        .unwrap_or((0, 0));
+                    (frame.closure.func.name.clone(), span.0)
+                };
+                let pause = self
+                    .debug
+                    .as_mut()
+                    .unwrap()
+                    .should_pause(&name, pc, line);
+                if pause {
+                    let info = self.debug_info(pc, inst);
+                    if let Some(debug) = self.debug.as_mut() {
+                        debug.on_pause(&info);
+                    }
+                }
+            }
             pc += 1;
 
             match decode_op(inst) {
@@ -757,6 +802,31 @@ impl VM {
                 }
                 _ => panic!("unknown opcode: 0x{:02X} at pc={}", decode_op(inst), pc - 1),
             }
+        }
+    }
+
+    fn debug_info(&self, pc: usize, inst: u32) -> DebugInfo {
+        let frame = self.frames.last().unwrap();
+        let func = &frame.closure.func;
+        let span = func.spans.get(pc).copied().unwrap_or((0, 0));
+        let mut registers = Vec::new();
+        let start = X18.min(func.used_regs);
+        for index in start..func.used_regs {
+            registers.push((index, format!("{}", self.regs[index as usize])));
+        }
+        let mut cells = Vec::new();
+        for (index, cell) in frame.cells.iter().enumerate() {
+            cells.push((index, format!("{}", cell.borrow())));
+        }
+        DebugInfo {
+            function: func.name.clone(),
+            pc,
+            line: span.0,
+            col: span.1,
+            instruction: crate::vm::isa::disasm(inst, pc, &func.const_pool),
+            stack: self.stack_trace(),
+            registers,
+            cells,
         }
     }
 
