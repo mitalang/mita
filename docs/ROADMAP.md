@@ -73,7 +73,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R6.3: bytevectors (`#u8(...)`, ref/set, list conversions)
 - [x] R6.4: structs/records (named positional fields)
 - [x] R6 core complete (mutable pairs, `apply`/`eval`/`read`, libraries deferred)
-- [ ] R6.5: mutable pairs or a clear immutable policy (deferred)
+- [x] R6.5: immutable pair policy (mutable state via vectors/structs/hashes)
 - [x] R6.6a: `muhemovo`
 - [x] R6.6b: `read`
 - [x] R6.6c: `apply` / `eval`

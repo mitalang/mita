@@ -519,6 +519,13 @@ forms:
 - `tigadomu` iterates a proper list.
 - `mitotiga` / `tigamito` convert between hash tables and association lists.
 
+### Pairs are immutable
+
+`upa` creates immutable cons pairs. There are no `set-car!`/`set-cdr!`
+mutators. Use vectors (`vector-set!`), structs (`struct-set!`), or hash tables
+(`hash-set!`) when mutable state is needed. Pairs still compare structurally
+with `shato`.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

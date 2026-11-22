@@ -417,11 +417,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/apply_eval_test.rs`
 - [x] full `cargo test` green (484 tests)
 
+## R6.5 — immutable pair policy (complete)
+
+- [x] cons pairs are read-only; no `set-car!`/`set-cdr!`
+- [x] mutable state uses vectors, structs, or hash tables
+- [x] structural pair equality remains
+- [x] regression tests in `tests/immutable_pair_test.rs`
+- [x] full `cargo test` green
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
-- R6.5: mutable pairs or immutable-pair policy
 - R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `match`,
   JSON/regex/date-time
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
