@@ -261,8 +261,9 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 ## NETWORKING & WEB SERVER
 - **Network library** (`net.mita`): `net_listen`, `net_accept`, `net_read`, `net_write`, `net_close`
 - Non-blocking helpers: `sys_set_nonblocking`, `sys_wait_readable`, `sys_read_http_timeout`; `run_server_nonblock` uses poll + bounded request reads
-- **HTTP library** (`http.mita`): `http_ok`, `http_not_found`, `url_decode`, `handle_connection`, `serve_loop`, `run_server`, plus `handle_connection_timeout`, `serve_loop_nonblock`, `run_server_nonblock`
-- **Load order**: `odomu.mita` → `net.mita` → `http.mita`
+- **HTTP library** (`http.mita`): `http_ok`, `http_not_found`, `url_decode`, `handle_connection`, `serve_loop`, `run_server`
+- **Non-blocking HTTP** (`http_nonblock.mita`): `handle_connection_timeout`, `serve_loop_nonblock`, `run_server_nonblock`
+- **Load order**: `odomu.mita` → `net.mita` → `http.mita`; load `http_nonblock.mita` for poll-based helpers
 - **Web server examples**: `examples/web_server.mita`, `web_server_test.mita`, `web_server_test2.mita`
 - **VM `print` builtin**: index 15, prints values to stdout
 

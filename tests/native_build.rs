@@ -775,6 +775,94 @@ fn native_gc_keeps_captured_closures_alive() {
 }
 
 #[test]
+fn native_http_examples_serve_requests() {
+    if !tools_available() {
+        return;
+    }
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let http = root.join("http.mita");
+
+    fn free_port() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    }
+
+    fn wait_request(port: u16, path: &str) -> String {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut stream = loop {
+            match TcpStream::connect(("127.0.0.1", port)) {
+                Ok(stream) => break stream,
+                Err(_) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(err) => panic!("native server did not start: {}", err),
+            }
+        };
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        write!(
+            stream,
+            "GET {} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            path
+        )
+        .unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        response
+    }
+
+    for (example, args, needle) in [
+        ("web_server.mita", Vec::<String>::new(), "Mosi mita!"),
+        (
+            "fileserver.mita",
+            vec!["examples/public".to_string()],
+            "MITA File Server",
+        ),
+    ] {
+        let port = free_port();
+        let src = root.join("examples").join(example);
+        let dir = tempdir();
+        let exe = dir.join("server");
+        build_files(
+            &[http.display().to_string(), src.display().to_string()],
+            &BuildOptions {
+                target: "x86_64-unknown-linux-gnu".into(),
+                output: exe.clone(),
+                emit_mlir: None,
+                keep_temps: false,
+            },
+        )
+        .unwrap();
+        let mut command = Command::new(&exe);
+        command.current_dir(&root);
+        command.arg(port.to_string());
+        for arg in args {
+            command.arg(arg);
+        }
+        let mut child = command
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let response = wait_request(port, "/");
+        assert!(
+            response.starts_with("HTTP/1.1 200"),
+            "{}: {}",
+            example,
+            response
+        );
+        assert!(response.contains(needle), "{}: {}", example, response);
+        let _ = child.kill();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

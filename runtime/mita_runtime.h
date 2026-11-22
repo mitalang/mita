@@ -155,6 +155,15 @@ mita_value mita_sys_write(mita_value fd, mita_value data);
 mita_value mita_sys_close(mita_value fd);
 mita_value mita_sys_peer_addr(mita_value fd);
 
+/* Files and string search. */
+mita_value mita_read_file(mita_value path);
+mita_value mita_file_exists(mita_value path);
+mita_value mita_string_find(mita_value text, mita_value needle);
+
+/* Process arguments. */
+void mita_set_args(int argc, char **argv);
+mita_value mita_sys_args(void);
+
 /* FFI: call a C function from a shared library with 0-2 int/string args.
  * The int variant returns a number; the str variant wraps a char* result. */
 mita_value mita_ffi_int(mita_value lib, mita_value name, mita_value *args,

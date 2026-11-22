@@ -1,6 +1,8 @@
 ; fileserver.mita — static file server written in MITA
 ; Usage:
-;   mita odomu.mita http.mita examples/fileserver.mita -- [port] [root]
+;   VM:     mita odomu.mita http.mita examples/fileserver.mita -- [port] [root]
+;   Native: mita build http.mita examples/fileserver.mita -o fileserver
+;           ./fileserver [port] [root]
 ; Defaults: port 8080, root examples/public
 ; Text files only; binary files are served as lossy UTF-8.
 
@@ -34,8 +36,8 @@
   ; handler: method/path checks, then serve_file
   (handler (muhe (req)
     (zido ((method (lawa req))
-           (path (url_decode (lawakucha req)))
-           (root (lawakucha (sys_args))))
+           (path (url_decode (lawa (kucha req))))
+           (root (lawa (kucha (sys_args)))))
       (dala
         ((nyeshato method "GET")
           (http_status 405 "405 Method Not Allowed" "text/html; charset=utf-8"))

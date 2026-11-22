@@ -686,7 +686,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `sys_read_http_timeout` bounds request reads and honors Content-Length
 - [x] `sys_accept` returns -1 instead of erroring on `EAGAIN`
 - [x] `handle_connection_timeout`, `serve_loop_nonblock`, and
-      `run_server_nonblock` in `http.mita`
+      `run_server_nonblock` in `http_nonblock.mita`
 - [x] idle/slow clients are closed instead of blocking the accept loop
 - [x] `examples/nonblock_server.mita`
 - [x] permanent tests in `tests/http_nonblock_test.rs`

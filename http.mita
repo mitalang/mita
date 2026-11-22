@@ -20,7 +20,7 @@
   (access_log (muhe (peer response req)
     (sys_access_log peer
       (lawa req)
-      (lawakucha req)
+      (lawa (kucha req))
       (lawa (kucha (kucha req)))
       (lawa (kucha (kucha (kucha req))))
       response)))
@@ -55,42 +55,4 @@
           (sys_log (sys_string_concat "Failed to bind " host ":" port))
           nye))))))
 
-  ; Non-blocking server: poll for a readable listener, then give each client
-  ; a bounded window to send its request. Idle or slow clients are closed
-  ; instead of blocking the accept loop.
-  (handle_connection_timeout (muhe (listen_fd handler wait)
-    (zido ((client_fd (sys_accept listen_fd)))
-      (dala ((aba client_fd 0) nye)
-        (da (in
-          (zido ((raw (sys_read_http_timeout client_fd wait)))
-            (dala ((nyasi raw) nye)
-              (else
-                (zido ((parsed (sys_http_parse_request raw)))
-                  (zido ((response (handler parsed))
-                         (peer (sys_peer_addr client_fd)))
-                    (in
-                      (sys_write client_fd response)
-                      (access_log peer response parsed)))))))
-          (sys_close client_fd)
-          da))))))
-
-  (serve_loop_nonblock (muhe (listen_fd handler wait)
-    (in
-      (dala ((sys_wait_readable listen_fd wait)
-              (handle_connection_timeout listen_fd handler wait))
-            (else nye))
-      (serve_loop_nonblock listen_fd handler wait))))
-
-  (run_server_nonblock (muhe (host port handler &kucha wait)
-    (zido ((timeout (dala ((nyasi wait) 1000) (else wait))))
-      (zido ((fd (sys_listen port host)))
-        (dala ((aba fd 0) nye)
-          (da (in
-            (sys_set_nonblocking fd da)
-            (sys_log (sys_string_concat "Server listening on " host ":" port))
-            (serve_loop_nonblock fd handler timeout)
-            nye))
-          (da (in
-            (sys_log (sys_string_concat "Failed to bind " host ":" port))
-            nye)))))))
 ))

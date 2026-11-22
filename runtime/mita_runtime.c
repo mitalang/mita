@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/syscall.h>
+#include <sys/stat.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -516,6 +517,61 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
         mita_panic("call: arity mismatch");
     }
     return c->fn(c->env, args, argc);
+}
+
+static const struct mita_string *text_value(mita_value value, const char *what);
+
+mita_value mita_read_file(mita_value path) {
+    const struct mita_string *name = text_value(path, "sys_read_file");
+    FILE *file = fopen(name->data, "rb");
+    if (!file) {
+        return mita_nil();
+    }
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    if (size < 0) {
+        fclose(file);
+        return mita_nil();
+    }
+    char *buffer = (char *)xmalloc((size_t)size + 1);
+    size_t read = fread(buffer, 1, (size_t)size, file);
+    fclose(file);
+    mita_value result = mita_string(buffer, (int64_t)read);
+    free(buffer);
+    return result;
+}
+
+mita_value mita_file_exists(mita_value path) {
+    const struct mita_string *name = text_value(path, "sys_file_exists");
+    struct stat info;
+    return mita_bool(stat(name->data, &info) == 0 && S_ISREG(info.st_mode));
+}
+
+mita_value mita_string_find(mita_value text, mita_value needle) {
+    const struct mita_string *haystack = text_value(text, "sys_string_find");
+    const struct mita_string *pattern = text_value(needle, "sys_string_find");
+    const char *found = strstr(haystack->data, pattern->data);
+    if (!found) {
+        return mita_int(-1);
+    }
+    return mita_int((int64_t)(found - haystack->data));
+}
+
+static int mita_argc = 0;
+static char **mita_argv = 0;
+
+void mita_set_args(int argc, char **argv) {
+    mita_argc = argc;
+    mita_argv = argv;
+}
+
+mita_value mita_sys_args(void) {
+    mita_value list = mita_nil();
+    for (int i = mita_argc - 1; i >= 1; i--) {
+        list = mita_cons(mita_string(mita_argv[i], (int64_t)strlen(mita_argv[i])), list);
+    }
+    return list;
 }
 
 static const struct mita_string *text_value(mita_value value, const char *what);

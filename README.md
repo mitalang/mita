@@ -515,7 +515,7 @@ p                     ; => #<point 1 9>
 
 ### Non-blocking HTTP (VM)
 
-`http.mita` includes `run_server_nonblock`, `serve_loop_nonblock`, and
+`http_nonblock.mita` includes `run_server_nonblock`, `serve_loop_nonblock`, and
 `handle_connection_timeout`. They use `sys_set_nonblocking`,
 `sys_wait_readable`, and `sys_read_http_timeout` to poll the listener and close
 idle or slow clients instead of blocking the accept loop.

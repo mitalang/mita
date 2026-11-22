@@ -1,9 +1,11 @@
 ; MITA Web Server Example
-; Usage: mita odomu.mita http.mita examples/web_server.mita -- [port]
+; Usage (VM):     mita odomu.mita http.mita examples/web_server.mita -- [port]
+; Usage (native): mita build http.mita examples/web_server.mita -o web_server
+;                 ./web_server [port]
 
 (sada (
   (my_handler (muhe (req)
-    (zido ((path (url_decode (lawakucha req))))
+    (zido ((path (url_decode (lawa (kucha req)))))
       (dala ((shato path "/")
         (http_ok "<html><head><title>MITA Server</title></head><body><h1>Mosi mita!</h1><p>Welcome.</p></body></html>"))
         ((shato path "/about")

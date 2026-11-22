@@ -16,6 +16,7 @@ fn start_server(port: u16) -> Child {
         .args([
             "odomu.mita",
             "http.mita",
+            "http_nonblock.mita",
             "examples/nonblock_server.mita",
             "--",
             &port_arg,

@@ -88,6 +88,11 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_throw(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_gc_collect() -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_gc_count() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_set_args(i32, !llvm.ptr)",
+    "llvm.func @mita_read_file(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_file_exists(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_string_find(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_args() -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -301,6 +306,9 @@ fn mlir_symbol(name: &str) -> String {
 /// (skipping `sada`), auto-prints the final result, and returns 0.
 fn compile_main(shared: &mut Shared, exprs: &[Rc<Expr>]) -> Result<String, String> {
     let mut ctx = FnCtx::new(shared);
+    ctx.body.push_str(
+        "    llvm.call @mita_set_args(%argc, %argv) : (i32, !llvm.ptr) -> ()\n",
+    );
 
     let mut last: Option<String> = None;
     for expr in exprs {
@@ -321,7 +329,7 @@ fn compile_main(shared: &mut Shared, exprs: &[Rc<Expr>]) -> Result<String, Strin
         .push_str(&format!("    llvm.return {} : i32\n", zero));
 
     let mut s = String::new();
-    s.push_str("  llvm.func @main() -> i32 {\n");
+    s.push_str("  llvm.func @main(%argc: i32, %argv: !llvm.ptr) -> i32 {\n");
     s.push_str(&ctx.prologue);
     s.push_str(&ctx.body);
     s.push_str("  }\n");
@@ -1852,6 +1860,13 @@ fn builtin_for(name: &str) -> Option<Builtin> {
             name: "mita_gc_count",
             arity: 0,
         },
+        "sys_args" => Builtin::Runtime {
+            name: "mita_sys_args",
+            arity: 0,
+        },
+        "sys_read_file" => Builtin::Unary("mita_read_file"),
+        "sys_file_exists" => Builtin::Unary("mita_file_exists"),
+        "sys_string_find" => Builtin::Binary("mita_string_find"),
         "sys_getpid" => Builtin::Runtime {
             name: "mita_getpid",
             arity: 0,
