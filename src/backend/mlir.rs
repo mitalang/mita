@@ -684,6 +684,12 @@ impl<'a> FnCtx<'a> {
                     Err(msg) => return Err(format!("type hint: {}", msg)),
                 }
             }
+            "funcall" => {
+                if args.is_empty() {
+                    return Err("funcall expects a target".to_string());
+                }
+                return self.gen_funcall(args[0].clone(), &args[1..]);
+            }
             "muhe" => {
                 if args.len() < 2 {
                     return Err("muhe expects formals and a body".to_string());
@@ -759,6 +765,29 @@ impl<'a> FnCtx<'a> {
             arr,
             argc,
             VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    /// `(funcall f arg ...)`: target first, then arguments, via `mita_call`.
+    fn gen_funcall(&mut self, target: Rc<Expr>, args: &[Rc<Expr>]) -> Result<String, String> {
+        let fn_val = self.gen_expr(&target)?;
+
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+
+        let arr = self.alloca_array(vals.len());
+        for (i, val) in vals.iter().enumerate() {
+            let gep = self.emit_gep(&arr, i);
+            self.emit_store(&gep, val);
+        }
+        let argc = self.emit_const_i64(vals.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_call({}, {}, {}) : ({}, !llvm.ptr, i64) -> {}\n",
+            result, fn_val, arr, argc, VALUE_TY, VALUE_TY
         ));
         Ok(result)
     }
@@ -1175,7 +1204,7 @@ enum Builtin {
 fn is_special_form(name: &str) -> bool {
     matches!(
         name,
-        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama"
+        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama" | "funcall"
     )
 }
 

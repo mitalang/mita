@@ -109,6 +109,8 @@ and the roadmap, write it down here, and continue.
   lists are packed by the C runtime, not by MLIR loops.
 - Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
   unchanged in the VM.
+- Native `funcall` follows VM evaluation order (target first) and uses
+  `mita_call`; no native tail-call guarantee for `funcall`.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

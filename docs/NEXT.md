@@ -340,23 +340,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native rest/recursion/dynamic/too-few tests; all native tests green
 - [x] full `cargo test` green, commit with R9.1
 
-## Next: R9.2 — native funcall
+## R9.2 — native funcall (complete)
 
-Support `(funcall f arg ...)` in the native backend.
-
-- Evaluate `f` first, then arguments left to right.
-- Call through `mita_call` so closures and variadic functions work.
-- `funcall` is a reserved special form and cannot be shadowed by locals.
-- Known direct functions still work when passed as values.
-- Non-callable targets/arity errors remain runtime errors.
-- Fixed and variadic native programs must stay green.
-
-Acceptance:
-- [ ] `(funcall (muhe (x) (celi x 1)) 2)` → `3`
-- [ ] `(funcall f 4)` works for a `sada` function `f`
-- [ ] `(funcall f 1 2 3)` works for a variadic `f`
-- [ ] evaluation order is target then arguments
-- [ ] permanent tests in `tests/native_build.rs`
-- [ ] full `cargo test` green, commit with R9.2
+- [x] `(funcall f arg ...)` evaluates the target first, then arguments
+- [x] calls through `mita_call`, including variadic closures
+- [x] works for lambdas, `sada` functions, and function arguments
+- [x] native fixed/variadic tests all stay green
+- [x] permanent tests in `tests/native_build.rs`
+- [x] full `cargo test` green, commit with R9.2
+- [x] R9 closure environments and native `while`/`case` remain deferred
 
 ## Deferred (documented, not blockers for this session)

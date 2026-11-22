@@ -595,3 +595,34 @@ fn native_variadic_rejects_too_few_args() {
     let err = result.expect_err("expected variadic arity error");
     assert!(err.contains("at least 2"), "unexpected error: {err}");
 }
+
+#[test]
+fn native_funcall_lambda_and_sada() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program("(funcall (muhe (x) (celi x 1)) 2)");
+    assert_eq!(out, "3\n");
+
+    let out = run_program("(sada ((f (muhe (x) (celi x 1))))) (funcall f 4)");
+    assert_eq!(out, "5\n");
+}
+
+#[test]
+fn native_funcall_variadic_and_dynamic() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(sada ((f (muhe (a b . rest) (celi a (celi b (lawa rest)))))))
+         (funcall f 1 2 3)",
+    );
+    assert_eq!(out, "6\n");
+
+    let out = run_program(
+        "(sada ((f (muhe (a b . rest) (celi a (celi b (lawa rest)))))
+          (call-it (muhe (fn) (funcall fn 1 2 3)))))
+         (call-it f)",
+    );
+    assert_eq!(out, "6\n");
+}
