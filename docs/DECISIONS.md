@@ -104,6 +104,13 @@ and the roadmap, write it down here, and continue.
 - `dalasi` evaluates its key once, compares datums with `shato` semantics, and
   returns `nil` when nothing matches and there is no `else`. Native `dalasi` is
   deferred.
+- `tigadala` is the pattern-matching form: `(tigadala key (pattern body ...)
+  ...)`. Patterns are `_`, literal atoms, unquoted binding symbols, `(plata
+  datum)` quoted literals, `(? name [subpattern])`, and recursive list/dotted
+  structures. `(else body ...)`, bare expressions, and top-level `(plata ...)`
+  clauses are defaults; a quoted literal is matched with a nested pattern such
+  as `((plata foo) body)`. Keys evaluate once, pattern bindings are
+  clause-local, and no match returns `nil`. Native `tigadala` is deferred.
 - Filesystem helpers use Rust `std::fs`, return booleans for predictably
   fallible mutations, and raise clean `io` errors for inspection failures.
   `sys_list_dir` sorts entry names.
@@ -158,7 +165,7 @@ and the roadmap, write it down here, and continue.
   `error-kind`, and `error-message` are the stable accessors. `handler-case`
   is sugar for `platasi`.
 - Canonical keywords are Hilichurlian: `platashato`/`nyeplata`/`nyeplatatomo`,
-  `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`, `upano`, `tigasada`,
+  `zidokuzi`, `domusi`, `dalasi`, `tigadala`, `platasi`, `plataunta`, `upano`, `tigasada`,
   `movoin`, `valomovo`, `samasada`, `muhemovo`. Old English spellings are not
   keywords and receive no compatibility aliasing.
 - Native `muhemovo` follows VM evaluation order (target first) and uses

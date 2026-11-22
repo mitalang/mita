@@ -87,7 +87,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
 - **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`); `Value::Char(char)` holds char literals (`TokenType::Char`, `#\a`). Mixed arithmetic/comparison promotes ints to float; native rejects float and char literals for now
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
-- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `zidodomu` (do loop), `dalasi` (case), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
+- **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `zidodomu` (do loop), `dalasi` (case), `tigadala` (pattern match), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **Panics for normal control flow**: Parse errors, undefined symbols, stack overflow all panic rather than return errors
@@ -189,6 +189,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Param mapping**: Lambda params → X18+ (saved registers); `&kucha` optional, `&tiga` rest, `&sama` keyword params (`kw-ref`)
 - **Arg evaluation**: Args evaluated before function loaded (prevents clobbering)
 - **Cond compilation**: Unified result register, branch to end after each clause
+- **Pattern matching**: `tigadala` compiles literal checks with `SEQ` and list patterns with `upasi`/`CAR`/`CDR`; bindings use clause-local cells dropped on success and failure
 - **Tail detection**: `is_tail && !is_toplevel` determines CALL vs TAIL vs RET
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
 - **Modules**: top-level `(tigasada name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.

@@ -127,6 +127,7 @@ string?
 | `domusi` | while loop |
 | `zidodomu` | C-style `do` loop |
 | `dalasi` | case dispatch |
+| `tigadala` | pattern match |
 | `movo` | setq |
 | `muhe` | lambda |
 | `muhemovo` | call a function value |
@@ -400,6 +401,33 @@ p                     ; => #<point 1 9>
 - A bare final expression or `(else expr)` is the default; no match returns
   `nil`.
 - VM-only; native `dalasi` is deferred.
+
+### Pattern matching (VM)
+
+```lisp
+(tigadala '(1 (2 3))
+  ((1 (? inner)) inner)     ; => (2 3)
+  (else 'other))
+
+(tigadala '(4 5)
+  (((? a) (? b)) (vector a b))   ; => #(4 5)
+  (else 'other))
+```
+
+- `(tigadala key (pattern body ...) ...)` evaluates `key` once and tries each
+  clause in order.
+- Patterns: `_` wildcard, literal atoms (`1`, `"x"`, `#\a`, `da`, `nil`),
+  variable names that bind, `(plata datum)` quoted literals, `(? name
+  [subpattern])` named bindings, and recursive list/dotted patterns.
+- `(else body ...)` is the default; a bare final expression or a top-level
+  `(plata ...)` clause also acts as a default. To match a quoted value, put the
+  quoted pattern inside a clause: `((plata foo) body)`. No match returns
+  `nil`.
+- Pattern bindings are clause-local and do not leak into later clauses or the
+  surrounding scope.
+- Clause bodies are in tail position, so recursive match loops use constant
+  stack space.
+- VM-only; native `tigadala` is deferred.
 
 ### OS helpers (VM)
 

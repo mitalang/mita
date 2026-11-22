@@ -584,10 +584,25 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/arity_test.rs`
 - [x] full `cargo test` green (537 tests)
 
+## R7.12 — tigadala pattern matching (complete)
+
+- [x] literal atoms, strings, chars, floats, booleans, and nil patterns
+- [x] `_` wildcard and bare-symbol variable bindings
+- [x] `(? name [subpattern])` named patterns
+- [x] recursive list and dotted patterns
+- [x] quoted literals via `(plata datum)`
+- [x] `else`, bare default expressions, and `(plata ...)` default clauses
+- [x] key evaluated once; no match returns nil
+- [x] clause-local bindings shadow and restore outer locals
+- [x] pattern bindings can be captured by closures
+- [x] clause bodies compile in tail position
+- [x] single-keyword name `tigadala` (no English alias)
+- [x] permanent tests in `tests/match_test.rs`
+- [x] full `cargo test` green (549 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
-- R7.12: `match`
 - R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter

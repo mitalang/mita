@@ -708,6 +708,9 @@ impl<'a> FnCtx<'a> {
                 }
                 return self.gen_case(expr.kucha());
             }
+            "tigadala" => {
+                return Err("tigadala is not supported by the native backend".to_string());
+            }
             "muhe" => {
                 if args.len() < 2 {
                     return Err("muhe expects formals and a body".to_string());
@@ -1360,6 +1363,7 @@ fn is_special_form(name: &str) -> bool {
             | "muhemovo"
             | "domusi"
             | "dalasi"
+            | "tigadala"
     )
 }
 

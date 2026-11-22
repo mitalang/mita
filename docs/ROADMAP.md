@@ -15,7 +15,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Reader hardening: Lisp punctuation in identifiers, string escapes,
       nested block comments, hyphenated cleanup keyword
 - [x] Hilichurlian keyword canonicalization; legacy English spellings removed
-      (`platashato`, `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`,
+      (`platashato`, `zidokuzi`, `domusi`, `dalasi`, `tigadala`, `platasi`, `plataunta`,
       `upano`, `tigasada`, `movoin`, `valomovo`, `samasada`, `muhemovo`)
 
 ## Remaining, in dependency order
@@ -95,7 +95,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R7.9b: `&sama` keyword parameters
 - [x] R7.10: `values` list plus `zido` list/dotted destructuring
 - [x] R7.11: `zidodomu` loop and `tigadomu` list macro
-- [ ] R7.12: `match`
+- [x] R7.12: `tigadala` pattern matching
 - [x] R7.13a: `tigadada` sort
 - [x] R7.13b: date/time primitives (`sys_unix_time`, `sys_sleep_ms`, `sys_utc_time`)
 - [x] R7.13c: JSON parse/stringify

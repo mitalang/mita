@@ -706,6 +706,9 @@ impl Compiler {
                         "dalasi" => {
                             self.compile_case(kucha.clone(), is_tail)
                         }
+                        "tigadala" => {
+                            self.compile_match(kucha.clone(), is_tail)
+                        }
                         "zidodomu" => {
                             self.compile_do(kucha.clone(), is_tail)
                         }
@@ -1157,6 +1160,206 @@ impl Compiler {
             }
             _ => panic!("zido: invalid binding pattern"),
         }
+    }
+
+    fn emit_builtin1(&mut self, name: &str, arg_reg: u8) -> u8 {
+        let idx = Self::builtin_index(name).expect("builtin for tigadala");
+        let func_reg = self.alloc_temp();
+        let func_idx = self.add_const(Value::Builtin(idx));
+        self.emit_li(func_reg, func_idx as u32);
+        self.emit_mv(X10, arg_reg);
+        let result = self.alloc_temp();
+        self.emit_call(result, func_reg, 1);
+        result
+    }
+
+    fn bind_match_var(
+        &mut self,
+        name: &str,
+        value_reg: u8,
+        saved: &mut Vec<(String, Option<u16>)>,
+        allocated: &mut Vec<u16>,
+    ) {
+        let slot = self.alloc_local();
+        self.emit_storecell(slot, value_reg);
+        allocated.push(slot);
+        let previous = self.locals.insert(name.to_string(), slot);
+        saved.push((name.to_string(), previous));
+    }
+
+    fn is_literal_match_symbol(name: &str) -> bool {
+        matches!(
+            name,
+            "da" | "nye" | "nil" | "nya" | "unu" | "du" | "unudu" | "dudu" | "mani"
+        )
+    }
+
+    fn emit_match_literal(&mut self, value: Value, value_reg: u8, fail_label: &str) {
+        let literal_reg = self.alloc_temp();
+        let idx = self.add_const(value);
+        self.emit_li(literal_reg, idx as u32);
+        let cmp = self.alloc_temp();
+        self.emit_seq(cmp, value_reg, literal_reg);
+        self.emit_branch_if_false(cmp, fail_label);
+    }
+
+    fn compile_match_pattern(
+        &mut self,
+        pattern: &Rc<Expr>,
+        value_reg: u8,
+        fail_label: &str,
+        saved: &mut Vec<(String, Option<u16>)>,
+        allocated: &mut Vec<u16>,
+    ) {
+        match pattern.as_ref() {
+            Expr::Nil => {
+                self.emit_match_literal(Value::Nil, value_reg, fail_label);
+            }
+            Expr::Atom(tok) => {
+                if tok.text == "_" {
+                    return;
+                }
+                let literal = match tok.typ {
+                    TokenType::Number | TokenType::Float | TokenType::Char | TokenType::String => {
+                        true
+                    }
+                    TokenType::Tiga => Self::is_literal_match_symbol(&tok.text),
+                    _ => true,
+                };
+                if !literal {
+                    self.bind_match_var(&tok.text, value_reg, saved, allocated);
+                    return;
+                }
+                let value = Self::expr_to_value(pattern);
+                self.emit_match_literal(value, value_reg, fail_label);
+            }
+            Expr::Cons { lawa, kucha } => {
+                if let Some(head) = lawa.get_atom() {
+                    if head.text == "plata" {
+                        let value = Self::expr_to_value(&kucha.lawa());
+                        self.emit_match_literal(value, value_reg, fail_label);
+                        return;
+                    }
+                    if head.text == "?" {
+                        let parts = type_hint::proper_list(pattern.as_ref())
+                            .unwrap_or_else(|| panic!("tigadala: malformed ? pattern"));
+                        if parts.len() < 2 || parts.len() > 3 {
+                            panic!("tigadala: ? expects a name and optional subpattern");
+                        }
+                        let name = parts[1]
+                            .get_atom()
+                            .filter(|tok| tok.typ == TokenType::Tiga)
+                            .expect("tigadala: ? name must be a symbol")
+                            .text
+                            .clone();
+                        self.bind_match_var(&name, value_reg, saved, allocated);
+                        if let Some(subpattern) = parts.get(2) {
+                            self.compile_match_pattern(
+                                subpattern,
+                                value_reg,
+                                fail_label,
+                                saved,
+                                allocated,
+                            );
+                        }
+                        return;
+                    }
+                }
+                let cons_check = self.emit_builtin1("upasi", value_reg);
+                self.emit_branch_if_false(cons_check, fail_label);
+                let car_reg = self.alloc_temp();
+                self.emit_car(car_reg, value_reg);
+                self.compile_match_pattern(lawa, car_reg, fail_label, saved, allocated);
+                let cdr_reg = self.alloc_temp();
+                self.emit_cdr(cdr_reg, value_reg);
+                self.compile_match_pattern(kucha, cdr_reg, fail_label, saved, allocated);
+            }
+        }
+    }
+
+    fn is_match_default_clause(clause: &Expr) -> bool {
+        match clause {
+            Expr::Atom(_) | Expr::Nil => true,
+            Expr::Cons { lawa, .. } => lawa
+                .get_atom()
+                .map(|tok| matches!(tok.text.as_str(), "else" | "plata"))
+                .unwrap_or(false),
+        }
+    }
+
+    fn compile_match(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
+        if args.is_nil() {
+            panic!("tigadala: expected a value expression");
+        }
+        let key_reg = self.compile_expr(args.lawa(), false);
+        let end_label = self.new_label();
+        let result = self.alloc_temp();
+        self.emit_mv(result, X0);
+        let clause_base = self.next_reg;
+
+        let mut current = args.kucha();
+        while !current.is_nil() {
+            self.next_reg = clause_base;
+            let clause = current.lawa();
+            let remaining = current.kucha();
+
+            if Self::is_match_default_clause(&clause) {
+                let head = clause.lawa();
+                let head_text = head.get_atom().map(|tok| tok.text.clone());
+                let value = match head_text.as_deref() {
+                    Some("else") => self.compile_progn(clause.kucha(), is_tail),
+                    Some("plata") => self.compile_expr(clause.clone(), is_tail),
+                    _ => self.compile_expr(clause.clone(), is_tail),
+                };
+                if value != result {
+                    self.emit_mv(result, value);
+                }
+                self.emit_j(&end_label);
+                break;
+            }
+
+            let pattern = clause.lawa();
+            let body = clause.kucha();
+            let fail_label = self.new_label();
+            let mut saved = Vec::new();
+            let mut allocated = Vec::new();
+            self.compile_match_pattern(
+                &pattern,
+                key_reg,
+                &fail_label,
+                &mut saved,
+                &mut allocated,
+            );
+            let value = self.compile_progn(body, is_tail);
+            for slot in &allocated {
+                self.emit_dropcell(*slot);
+            }
+            if value != result {
+                self.emit_mv(result, value);
+            }
+            self.emit_j(&end_label);
+
+            self.emit_label(&fail_label);
+            for slot in &allocated {
+                self.emit_dropcell(*slot);
+            }
+            // Pattern bindings are clause-local for the compiler as well as
+            // for the runtime cells dropped above.
+            for (name, previous) in saved.into_iter().rev() {
+                match previous {
+                    Some(slot) => {
+                        self.locals.insert(name, slot);
+                    }
+                    None => {
+                        self.locals.remove(&name);
+                    }
+                }
+            }
+            current = remaining;
+        }
+        self.emit_label(&end_label);
+        self.next_reg = result.saturating_add(1);
+        result
     }
 
     fn compile_do(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -1823,6 +2026,7 @@ impl Compiler {
                 | "movo"
                 | "domusi"
                 | "dalasi"
+                | "tigadala"
                 | "zidodomu"
                 | "muhemovo"
                 | "muhe"
