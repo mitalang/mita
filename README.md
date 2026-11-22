@@ -187,6 +187,23 @@ Exact rationals are constructed at runtime:
 - `mod` is integer/float only and rejects rationals.
 - Rationals are VM-only; the native backend does not construct them.
 
+Complex values are constructed from real and imaginary parts:
+
+```lisp
+(complex 1 2)           ; => 1+2i
+(celi (complex 1 2) (complex 3 4)) ; => 4+6i
+(kuzi (complex 1 2) (complex 3 4)) ; => -5+10i
+(abs (complex 3 4))     ; => 5.0
+(conjugate (complex 1 2)) ; => 1-2i
+```
+
+- `complex?`, `real-part`, `imag-part`, and `conjugate` inspect or transform
+  complex values.
+- Mixed int/rational/float operands promote to complex; complex ordering is
+  unsupported, so `aba`/`unta` return `nye`.
+- `sqrt`, `expt`, `mod`, and rounding reject complex operands.
+- Complex values are VM-only.
+
 Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 (`Value::Float(f64)`); integer literals stay exact `Number` values.
 

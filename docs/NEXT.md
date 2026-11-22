@@ -782,7 +782,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/rational_test.rs`
 - [x] full `cargo test` green (603 tests)
 
+## R4.7b — complex numbers (complete)
+
+- [x] `Value::Complex(f64, f64)`
+- [x] `complex`, `complex?`, `real-part`, `imag-part`, `conjugate` builtins
+- [x] complex +, -, *, / with mixed int/rational/float promotion
+- [x] numeric equality, `numberp`, `abs`, `zerop`, `number->string`
+- [x] complex hash-table keys and list/display formatting
+- [x] clean complex division-by-zero, mod, sqrt, expt, and rounding errors
+- [x] permanent tests in `tests/complex_test.rs`
+- [x] full `cargo test` green (608 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R4.7b: bignum; R4.7c: complex numbers
+- R4.7c: bignum
 - R11: cooperative tasks or threads; Windows/macOS support

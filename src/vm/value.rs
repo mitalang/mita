@@ -9,6 +9,7 @@ pub enum Value {
     Number(i64),
     Rational(i64, i64),
     Float(f64),
+    Complex(f64, f64),
     Char(char),
     Bool(bool),
     String(Rc<str>),
@@ -79,6 +80,7 @@ pub enum HashKey {
     Number(i64),
     Rational(i64, i64),
     Float(u64),
+    Complex(u64, u64),
     Char(char),
     String(Rc<str>),
     Symbol(Rc<str>),
@@ -92,6 +94,7 @@ impl HashKey {
             Value::Number(n) => Some(HashKey::Number(*n)),
             Value::Rational(n, d) => Some(HashKey::Rational(*n, *d)),
             Value::Float(n) => Some(HashKey::Float(n.to_bits())),
+            Value::Complex(re, im) => Some(HashKey::Complex(re.to_bits(), im.to_bits())),
             Value::Char(c) => Some(HashKey::Char(*c)),
             Value::String(s) => Some(HashKey::String(s.clone())),
             Value::Symbol(s) => Some(HashKey::Symbol(s.clone())),
@@ -106,6 +109,9 @@ impl HashKey {
             HashKey::Number(n) => Value::Number(*n),
             HashKey::Rational(n, d) => Value::Rational(*n, *d),
             HashKey::Float(bits) => Value::Float(f64::from_bits(*bits)),
+            HashKey::Complex(re, im) => {
+                Value::Complex(f64::from_bits(*re), f64::from_bits(*im))
+            }
             HashKey::Char(c) => Value::Char(*c),
             HashKey::String(s) => Value::String(s.clone()),
             HashKey::Symbol(s) => Value::Symbol(s.clone()),
@@ -181,7 +187,10 @@ impl Value {
     }
 
     pub fn is_numeric(&self) -> bool {
-        matches!(self, Value::Number(_) | Value::Rational(_, _) | Value::Float(_))
+        matches!(
+            self,
+            Value::Number(_) | Value::Rational(_, _) | Value::Float(_) | Value::Complex(_, _)
+        )
     }
 
     pub fn as_f64(&self) -> f64 {
@@ -189,6 +198,10 @@ impl Value {
             Value::Number(n) => *n as f64,
             Value::Rational(n, d) => *n as f64 / *d as f64,
             Value::Float(n) => *n,
+            Value::Complex(_, _) => crate::vm::error::runtime_error(
+                "type",
+                "expect real number, got complex",
+            ),
             Value::Nil => 0.0,
             _ => crate::vm::error::runtime_error(
                 "type",
@@ -203,6 +216,7 @@ impl Value {
             Value::Number(_) => "number",
             Value::Rational(_, _) => "rational",
             Value::Float(_) => "float",
+            Value::Complex(_, _) => "complex",
             Value::Char(_) => "char",
             Value::Bool(_) => "bool",
             Value::String(_) => "string",
@@ -232,6 +246,23 @@ impl fmt::Debug for Value {
                 }
             }
             Value::Float(n) => write!(f, "{:?}", n),
+            Value::Complex(re, im) => {
+                if *re == 0.0 {
+                    if *im == 1.0 {
+                        write!(f, "i")
+                    } else if *im == -1.0 {
+                        write!(f, "-i")
+                    } else {
+                        write!(f, "{}i", im)
+                    }
+                } else if *im == 0.0 {
+                    write!(f, "{}", re)
+                } else if *im > 0.0 {
+                    write!(f, "{}+{}i", re, im)
+                } else {
+                    write!(f, "{}{}i", re, im)
+                }
+            }
             Value::Char(c) => write!(f, "{}", crate::token::char_display(*c)),
             Value::Bool(b) => write!(f, "{}", if *b { "da" } else { "nye" }),
             Value::String(s) => write!(f, "\"{}\"", escape_string(s)),
@@ -331,9 +362,22 @@ pub enum NumericPair {
     Ints(i64, i64),
     Rationals(i64, i64, i64, i64),
     Floats(f64, f64),
+    Complexs(f64, f64, f64, f64),
+}
+
+pub fn as_complex(value: &Value) -> (f64, f64) {
+    match value {
+        Value::Complex(re, im) => (*re, *im),
+        other => (other.as_f64(), 0.0),
+    }
 }
 
 pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
+    if matches!(a, Value::Complex(_, _)) || matches!(b, Value::Complex(_, _)) {
+        let (ar, ai) = as_complex(a);
+        let (br, bi) = as_complex(b);
+        return NumericPair::Complexs(ar, ai, br, bi);
+    }
     if matches!(a, Value::Float(_)) || matches!(b, Value::Float(_)) {
         return NumericPair::Floats(a.as_f64(), b.as_f64());
     }
@@ -427,6 +471,7 @@ pub fn numeric_add(a: &Value, b: &Value) -> Value {
         NumericPair::Ints(a, b) => Value::Number(int_add(a, b)),
         NumericPair::Rationals(an, ad, bn, bd) => rational_add(an, ad, bn, bd),
         NumericPair::Floats(a, b) => Value::Float(a + b),
+        NumericPair::Complexs(ar, ai, br, bi) => Value::Complex(ar + br, ai + bi),
     }
 }
 
@@ -435,6 +480,7 @@ pub fn numeric_sub(a: &Value, b: &Value) -> Value {
         NumericPair::Ints(a, b) => Value::Number(int_sub(a, b)),
         NumericPair::Rationals(an, ad, bn, bd) => rational_sub(an, ad, bn, bd),
         NumericPair::Floats(a, b) => Value::Float(a - b),
+        NumericPair::Complexs(ar, ai, br, bi) => Value::Complex(ar - br, ai - bi),
     }
 }
 
@@ -443,6 +489,9 @@ pub fn numeric_mul(a: &Value, b: &Value) -> Value {
         NumericPair::Ints(a, b) => Value::Number(int_mul(a, b)),
         NumericPair::Rationals(an, ad, bn, bd) => rational_mul(an, ad, bn, bd),
         NumericPair::Floats(a, b) => Value::Float(a * b),
+        NumericPair::Complexs(ar, ai, br, bi) => {
+            Value::Complex(ar * br - ai * bi, ar * bi + ai * br)
+        }
     }
 }
 
@@ -460,6 +509,13 @@ pub fn numeric_div(a: &Value, b: &Value) -> Value {
                 crate::vm::error::runtime_error("division-by-zero", "div 0");
             }
             Value::Float(a / b)
+        }
+        NumericPair::Complexs(ar, ai, br, bi) => {
+            let denom = br * br + bi * bi;
+            if denom == 0.0 {
+                crate::vm::error::runtime_error("division-by-zero", "div 0");
+            }
+            Value::Complex((ar * br + ai * bi) / denom, (ai * br - ar * bi) / denom)
         }
     }
 }
@@ -484,6 +540,7 @@ pub fn numeric_cmp(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
         NumericPair::Ints(a, b) => Some(a.cmp(&b)),
         NumericPair::Rationals(an, ad, bn, bd) => Some(rational_cmp(an, ad, bn, bd)),
         NumericPair::Floats(a, b) => a.partial_cmp(&b),
+        NumericPair::Complexs(_, _, _, _) => None,
     }
 }
 
@@ -492,6 +549,7 @@ pub fn numeric_equal(a: &Value, b: &Value) -> bool {
         NumericPair::Ints(a, b) => a == b,
         NumericPair::Rationals(an, ad, bn, bd) => an == bn && ad == bd,
         NumericPair::Floats(a, b) => a == b,
+        NumericPair::Complexs(ar, ai, br, bi) => ar == br && ai == bi,
     }
 }
 

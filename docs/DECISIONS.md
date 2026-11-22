@@ -134,6 +134,11 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Complex numbers are a first-class `Value::Complex(f64, f64)`. Any operand
+  pair containing a complex promotes to complex (`(real, 0)` for real
+  operands); division uses the standard conjugate formula. Complex values are
+  unordered, so `aba`/`unta` comparisons return false. `abs` returns the real
+  magnitude; `sqrt`/`expt`/`mod`/rounding reject complex operands.
 - Rational numbers are a first-class `Value::Rational(i64, i64)` normalized
   by gcd with a positive denominator. Arithmetic uses checked `i128`
   intermediates and reports overflow rather than silently wrapping. Mixing

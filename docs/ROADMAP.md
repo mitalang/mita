@@ -55,8 +55,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R4.6: checked integer arithmetic with clean `overflow` errors
 - [x] R4 core complete (bignum/rational/complex deferred to a later phase)
 - [x] R4.7a: exact rational numbers
-- [ ] R4.7b: bignum
-- [ ] R4.7c: complex numbers
+- [x] R4.7b: complex numbers
+- [ ] R4.7c: bignum
 
 ### R5. Strings, chars, Unicode
 

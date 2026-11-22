@@ -1996,6 +1996,11 @@ impl Compiler {
             "rational?" => Some(180),
             "numerator" => Some(181),
             "denominator" => Some(182),
+            "complex" => Some(183),
+            "complex?" => Some(184),
+            "real-part" => Some(185),
+            "imag-part" => Some(186),
+            "conjugate" => Some(187),
             _ => None,
         }
     }

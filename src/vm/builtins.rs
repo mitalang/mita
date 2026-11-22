@@ -197,6 +197,11 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("rational?", builtin_rational_p);
     vm.register_builtin("numerator", builtin_numerator);
     vm.register_builtin("denominator", builtin_denominator);
+    vm.register_builtin("complex", builtin_complex);
+    vm.register_builtin("complex?", builtin_complex_p);
+    vm.register_builtin("real-part", builtin_real_part);
+    vm.register_builtin("imag-part", builtin_imag_part);
+    vm.register_builtin("conjugate", builtin_conjugate);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -475,7 +480,7 @@ fn builtin_div(_vm: &mut VM, args: &[Value]) -> Value {
         arity_error("gusha", "at least 1 argument", 0);
     }
     if args.len() == 1 {
-        if matches!(args[0], Value::Rational(_, _)) {
+        if matches!(args[0], Value::Rational(_, _) | Value::Complex(_, _)) {
             return numeric_div(&Value::Number(1), &args[0]);
         }
         let divisor = args[0].as_f64();
@@ -539,6 +544,16 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         }
         (Rational(a, b), Float(c)) | (Float(c), Rational(a, b)) => {
             *a as f64 / *b as f64 == *c
+        }
+        (Complex(ar, ai), Complex(br, bi)) => ar == br && ai == bi,
+        (Complex(ar, ai), Number(n)) | (Number(n), Complex(ar, ai)) => {
+            *ar == *n as f64 && *ai == 0.0
+        }
+        (Complex(ar, ai), Float(n)) | (Float(n), Complex(ar, ai)) => {
+            *ar == *n && *ai == 0.0
+        }
+        (Complex(ar, ai), Rational(n, d)) | (Rational(n, d), Complex(ar, ai)) => {
+            *ar == *n as f64 / *d as f64 && *ai == 0.0
         }
         (Char(a), Char(b)) => a == b,
         (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
@@ -1308,8 +1323,8 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
             }
             Value::Number(int_rem(a, b))
         }
-        NumericPair::Rationals(_, _, _, _) => {
-            runtime_error("type", "mod: rational remainder is not supported")
+        NumericPair::Rationals(_, _, _, _) | NumericPair::Complexs(_, _, _, _) => {
+            runtime_error("type", "mod: rational/complex remainder is not supported")
         }
         NumericPair::Floats(a, b) => {
             if b == 0.0 {
@@ -1325,6 +1340,7 @@ fn builtin_abs(_vm: &mut VM, args: &[Value]) -> Value {
         Value::Number(n) => Value::Number(int_abs(*n)),
         Value::Rational(n, d) => make_rational(int_abs(*n), *d),
         Value::Float(n) => Value::Float(n.abs()),
+        Value::Complex(re, im) => Value::Float(re.hypot(*im)),
         Value::Nil => Value::Number(0),
         other => Value::Number(int_abs(other.as_number())),
     }
@@ -1357,6 +1373,9 @@ fn round_builtin(value: &Value, int_identity: bool, f: fn(f64) -> f64) -> Value 
         }
         Value::Rational(n, d) => Value::Number(f(*n as f64 / *d as f64) as i64),
         Value::Float(n) => Value::Float(f(*n)),
+        Value::Complex(_, _) => {
+            runtime_error("type", "rounding: expected a real number")
+        }
         Value::Nil => Value::Number(0),
         other => Value::Number(f(other.as_number() as f64) as i64),
     }
@@ -1393,6 +1412,9 @@ fn builtin_expt(_vm: &mut VM, args: &[Value]) -> Value {
         NumericPair::Rationals(an, ad, bn, bd) => {
             Value::Float((an as f64 / ad as f64).powf(bn as f64 / bd as f64))
         }
+        NumericPair::Complexs(_, _, _, _) => {
+            runtime_error("type", "expt: complex exponents are not supported")
+        }
         NumericPair::Floats(base, exp) => Value::Float(base.powf(exp)),
     }
 }
@@ -1411,6 +1433,9 @@ fn builtin_sqrt(_vm: &mut VM, args: &[Value]) -> Value {
                 runtime_error("domain", "sqrt: negative number");
             }
             Value::Float(value.sqrt())
+        }
+        Value::Complex(_, _) => {
+            runtime_error("type", "sqrt: complex square roots are not supported")
         }
         Value::Float(n) => {
             if *n < 0.0 {
@@ -1447,6 +1472,13 @@ fn sign_matches(value: &Value, pred: fn(std::cmp::Ordering) -> bool) -> bool {
         Value::Number(n) => Some(n.cmp(&0)),
         Value::Rational(n, _) => Some(n.cmp(&0)),
         Value::Float(n) => n.partial_cmp(&0.0),
+        Value::Complex(re, im) => {
+            if *re == 0.0 && *im == 0.0 {
+                Some(std::cmp::Ordering::Equal)
+            } else {
+                None
+            }
+        }
         Value::Nil => Some(std::cmp::Ordering::Equal),
         other => Some(other.as_number().cmp(&0)),
     };
@@ -1651,6 +1683,7 @@ fn builtin_number_to_string(_vm: &mut VM, args: &[Value]) -> Value {
         Value::Number(n) => Value::String(n.to_string().into()),
         Value::Rational(n, d) => Value::String(format!("{}/{}", n, d).into()),
         Value::Float(n) => Value::String(format!("{:?}", n).into()),
+        Value::Complex(re, im) => Value::String(format!("{}{:+}i", re, im).into()),
         other => runtime_error(
             "type",
             format!("number->string: expected number, got {}", other.type_name()),
@@ -3479,6 +3512,38 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
         current = value_pair.1.clone();
     }
     Value::Nil
+}
+
+fn builtin_complex(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("complex", "exactly 2 arguments", args.len());
+    }
+    Value::Complex(args[0].as_f64(), args[1].as_f64())
+}
+
+fn builtin_complex_p(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(matches!(args[0], Value::Complex(_, _)))
+}
+
+fn builtin_real_part(_vm: &mut VM, args: &[Value]) -> Value {
+    match &args[0] {
+        Value::Complex(re, _) => Value::Float(*re),
+        other => Value::Float(other.as_f64()),
+    }
+}
+
+fn builtin_imag_part(_vm: &mut VM, args: &[Value]) -> Value {
+    match &args[0] {
+        Value::Complex(_, im) => Value::Float(*im),
+        _ => Value::Float(0.0),
+    }
+}
+
+fn builtin_conjugate(_vm: &mut VM, args: &[Value]) -> Value {
+    match &args[0] {
+        Value::Complex(re, im) => Value::Complex(*re, -*im),
+        other => Value::Complex(other.as_f64(), 0.0),
+    }
 }
 
 fn builtin_ratio(_vm: &mut VM, args: &[Value]) -> Value {
