@@ -360,3 +360,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green (460 tests)
 
 ## Deferred (documented, not blockers for this session)
+
+- R1: remaining syscall/FFI legacy panics; optional condition value type
+- R3.5b: split `odomu.mita` into importable modules
+- R4.7: bignum / rational / complex
+- R5.6: file and input ports
+- R6.5: mutable pairs or immutable-pair policy
+- R6.6c: `apply` / `eval`
+- R6.7: sequence and hash-table libraries
+- R7.9-R7.13: `&optional`/`&key`, multiple values/destructuring, `do`/`for`,
+  `match`, sort/JSON/regex/date-time
+- R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
+- R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
+  string parity; conditions/macros; parity matrix
+- R10: multi-line REPL, debugger/profiler, LSP, formatter, in-language test
+  framework, metadata
+- R11: package registry/download/version resolution, concurrency/async,
+  Windows/macOS support

@@ -50,7 +50,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R4.1: `Value::Float(f64)` and decimal literals (`1.5`)
 - [x] R4.2: mixed-type arithmetic, comparison, equality, int→float promotion
 - [x] R4.3: numeric builtins accept/promote floats (`mod`, `abs`, rounding, `sqrt`, ...)
-- [ ] R4.4: variadic arithmetic with identity values
+- [x] R4.4: variadic arithmetic with identity values
 - [x] R4.5: bitwise `logand`/`logior`/`logxor`/`lognot`/`ash`
 - [x] R4.6: checked integer arithmetic with clean `overflow` errors
 - [x] R4 core complete (bignum/rational/complex deferred to a later phase)
@@ -87,15 +87,15 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R7.4: `dalasi` dispatch
 - [x] R7.5: filesystem write/delete/dir helpers
 - [x] R7.6: environment, stdin, subprocess helpers
-- [ ] R7.7: TCP client
-- [ ] R7.8: internal defines
-- [ ] Rest args combined with fixed params; `&optional` / `&key`
-- [ ] Multiple values and destructuring
-- [ ] `do` / `domusi` / `for` or guaranteed native TCO
-- [ ] `dalasi` / `match`
-- [ ] sort, JSON, regex, date/time
+- [x] R7.7: TCP client
+- [x] R7.8: internal defines
 - [x] File write/delete/dir, environment, process spawning, stdin
-- [ ] TCP client (current net library is server-only)
+- [x] Guaranteed native TCO (deep recursion tests)
+- [ ] R7.9: `&optional` / `&key`
+- [ ] R7.10: multiple values and destructuring
+- [ ] R7.11: `do` / `for` loops
+- [ ] R7.12: `match`
+- [ ] R7.13: sort, JSON, regex, date/time
 
 ### R8. Runtime scalability
 
@@ -120,13 +120,16 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R10. Tooling
 
+- [x] R10.1: `-e`, `--version`, `--help`; `-e` exits without the REPL
+- [x] R10.2: call tracer (`--trace`)
+- [x] R10.3: bytecode dump (`--dump-bytecode`)
+- [x] R10.4: docstrings and multi-form lambda bodies
 - [ ] Multi-line REPL, history, completion, paren matching
-- [x] `-e`, `--version`, `--help`; `-e` mode exits without the REPL
-- [ ] R10.2: call tracer (`--trace`)
-- [ ] Debugger / profiler / LSP
-- [ ] LSP and formatter
+- [ ] Debugger / profiler
+- [ ] LSP
+- [ ] Formatter
 - [ ] In-language test framework
-- [ ] Docstrings / metadata
+- [ ] Metadata beyond docstrings
 
 ### R11. Ecosystem and platform
 
