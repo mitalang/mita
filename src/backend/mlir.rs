@@ -86,6 +86,8 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_guard(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_unwind_protect(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_throw(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_gc_collect() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_gc_count() -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -1841,6 +1843,14 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "sys_access_log" => Builtin::Runtime {
             name: "mita_sys_access_log",
             arity: 6,
+        },
+        "pupu" => Builtin::Runtime {
+            name: "mita_gc_collect",
+            arity: 0,
+        },
+        "pupumani" => Builtin::Runtime {
+            name: "mita_gc_count",
+            arity: 0,
         },
         "sys_getpid" => Builtin::Runtime {
             name: "mita_getpid",

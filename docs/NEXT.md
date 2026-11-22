@@ -759,8 +759,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native tests cover success, raise, runtime error, and cleanup ordering
 - [x] full `cargo test` green (595 tests)
 
+## Native memory model and GC (complete)
+
+- [x] tracked heap objects for strings/symbols, conses, closures, cells, and environments
+- [x] conservative roots from the C stack, saved registers, and the active handler value
+- [x] precise traversal of cons/cell/closure/env fields
+- [x] explicit `(pupu)` collection and `(pupumani)` live count
+- [x] live closures, captured cells, and values survive collection
+- [x] allocation loop test proves unreachable conses are reclaimed
+- [x] permanent tests in `tests/native_build.rs`
+- [x] full `cargo test` green (597 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
-- Native runtime memory model / GC
 - R11: cooperative tasks or threads; Windows/macOS support

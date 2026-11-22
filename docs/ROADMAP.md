@@ -112,7 +112,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R8.2d: stop-the-world parallel marker threads (`pupukuzi`)
 - [x] R8.2e: background marker thread (initial snapshot implementation)
 - [x] R8.2f: barrier-driven concurrent marking without final remark
-- [ ] Memory model for native runtime (deferred)
+- [x] Native memory model: conservative mark-sweep (`pupu`)
 - [x] Benchmark smoke tests and 30s regression thresholds
 
 ### R9. Native backend parity
@@ -128,7 +128,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.9: native HTTP helpers (`sys_read_http`, `sys_http_parse_request`, `sys_http_response`, URL/CLF helpers)
 - [x] R9.8: native macro expansion (`samasada`)
 - [x] R9.10: native conditions (`upano`/`platasi`/`plataunta`)
-- [ ] GC / memory management (deferred)
+- [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset
 
 ### R10. Tooling

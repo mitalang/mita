@@ -134,6 +134,12 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native memory uses a conservative, non-moving mark-sweep collector. Tracked
+  heap objects are strings/symbols, conses, closures, cells, and environment
+  arrays. Roots come from the C stack, `setjmp`-saved registers, and the active
+  handler value; false positives keep objects alive. Collection is explicit via
+  `(pupu)` (returns reclaimed objects) and `(pupumani)` (returns live objects).
+  There is no automatic allocation-triggered collection, compaction, or finalizer.
 - Native conditions use a fixed handler stack of `jmp_buf`s. `mita_throw`
   longjmps to the innermost guard; `mita_panic` converts runtime failures to
   `(error "runtime" "message")` when a guard is active and aborts otherwise.

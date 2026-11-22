@@ -117,6 +117,10 @@ mita_value mita_number_to_string(mita_value value);
 mita_value mita_display(mita_value *args, int64_t argc);
 mita_value mita_write(mita_value *args, int64_t argc);
 
+/* Explicit conservative mark-sweep collection for heap values. */
+mita_value mita_gc_collect(void);
+mita_value mita_gc_count(void);
+
 /* Conditions. */
 mita_value mita_guard(mita_value handler, mita_value body);
 mita_value mita_unwind_protect(mita_value body, mita_value cleanup);

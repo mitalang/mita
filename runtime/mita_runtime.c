@@ -23,7 +23,204 @@
 #include <errno.h>
 #include <time.h>
 #include <setjmp.h>
+#include <stdint.h>
 #include <unistd.h>
+
+enum {
+    MITA_GC_STRING = 1,
+    MITA_GC_CONS = 2,
+    MITA_GC_CLOSURE = 3,
+    MITA_GC_CELL = 4,
+    MITA_GC_ENV = 5,
+};
+
+struct mita_gc_header {
+    struct mita_gc_header *next;
+    size_t size;
+    int kind;
+    int mark;
+    int64_t len;
+};
+
+static struct mita_gc_header *mita_gc_objects = 0;
+static int64_t mita_gc_live = 0;
+static uintptr_t mita_stack_bottom = 0;
+static mita_value mita_handler_value;
+
+__attribute__((constructor)) static void mita_gc_init(void) {
+    mita_stack_bottom = (uintptr_t)__builtin_frame_address(0);
+}
+
+static void *gc_alloc(size_t size, int kind, int64_t len) {
+    struct mita_gc_header *header =
+        (struct mita_gc_header *)malloc(sizeof(struct mita_gc_header) + size);
+    if (!header) {
+        fprintf(stderr, "mita: out of memory\n");
+        abort();
+    }
+    header->next = mita_gc_objects;
+    header->size = size;
+    header->kind = kind;
+    header->mark = 0;
+    header->len = len;
+    mita_gc_objects = header;
+    mita_gc_live++;
+    return (void *)(header + 1);
+}
+
+static struct mita_gc_header **gc_sorted = 0;
+static int64_t gc_sorted_count = 0;
+
+static int gc_compare(const void *a, const void *b) {
+    uintptr_t left = (uintptr_t)(*(struct mita_gc_header **)a + 1);
+    uintptr_t right = (uintptr_t)(*(struct mita_gc_header **)b + 1);
+    return (left > right) - (left < right);
+}
+
+static struct mita_gc_header *gc_find(uintptr_t address) {
+    int64_t low = 0;
+    int64_t high = gc_sorted_count - 1;
+    while (low <= high) {
+        int64_t mid = low + (high - low) / 2;
+        uintptr_t candidate = (uintptr_t)(gc_sorted[mid] + 1);
+        if (candidate == address) {
+            return gc_sorted[mid];
+        }
+        if (candidate < address) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return 0;
+}
+
+struct gc_worklist {
+    struct mita_gc_header **items;
+    int64_t count;
+    int64_t capacity;
+};
+
+static void gc_push(struct gc_worklist *work, struct mita_gc_header *object) {
+    if (object->mark) {
+        return;
+    }
+    object->mark = 1;
+    if (work->count == work->capacity) {
+        work->capacity = work->capacity ? work->capacity * 2 : 256;
+        work->items = (struct mita_gc_header **)realloc(
+            work->items, sizeof(struct mita_gc_header *) * (size_t)work->capacity);
+    }
+    work->items[work->count++] = object;
+}
+
+static void gc_mark_address(uintptr_t address, struct gc_worklist *work) {
+    if (address == 0) {
+        return;
+    }
+    struct mita_gc_header *object = gc_find(address);
+    if (object) {
+        gc_push(work, object);
+    }
+}
+
+static void gc_mark_value_work(mita_value value, struct gc_worklist *work) {
+    if (value.tag == MITA_TAG_STRING || value.tag == MITA_TAG_SYMBOL ||
+        value.tag == MITA_TAG_CONS || value.tag == MITA_TAG_CLOSURE) {
+        gc_mark_address((uintptr_t)value.payload, work);
+    }
+}
+
+mita_value mita_gc_collect(void) {
+    gc_sorted_count = 0;
+    for (struct mita_gc_header *it = mita_gc_objects; it; it = it->next) {
+        it->mark = 0;
+        gc_sorted_count++;
+    }
+    if (gc_sorted_count == 0) {
+        return mita_int(0);
+    }
+    gc_sorted = (struct mita_gc_header **)malloc(
+        sizeof(struct mita_gc_header *) * (size_t)gc_sorted_count);
+    int64_t index = 0;
+    for (struct mita_gc_header *it = mita_gc_objects; it; it = it->next) {
+        gc_sorted[index++] = it;
+    }
+    qsort(gc_sorted, (size_t)gc_sorted_count, sizeof(struct mita_gc_header *),
+          gc_compare);
+
+    struct gc_worklist work = {0, 0, 0};
+    jmp_buf registers;
+    setjmp(registers);
+    uintptr_t *words = (uintptr_t *)&registers;
+    for (size_t i = 0; i < sizeof(registers) / (sizeof(uintptr_t)); i++) {
+        gc_mark_address(words[i], &work);
+    }
+    uintptr_t stack_now = (uintptr_t)__builtin_frame_address(0);
+    uintptr_t low = stack_now < mita_stack_bottom ? stack_now : mita_stack_bottom;
+    uintptr_t high = stack_now < mita_stack_bottom ? mita_stack_bottom : stack_now;
+    for (uintptr_t address = low; address + sizeof(uintptr_t) <= high;
+         address += sizeof(uintptr_t)) {
+        gc_mark_address(*(uintptr_t *)address, &work);
+    }
+    gc_mark_value_work(mita_handler_value, &work);
+
+    for (int64_t i = 0; i < work.count; i++) {
+        struct mita_gc_header *object = work.items[i];
+        void *payload = (void *)(object + 1);
+        switch (object->kind) {
+        case MITA_GC_CONS: {
+            struct mita_cons *cons = (struct mita_cons *)payload;
+            gc_mark_value_work(cons->car, &work);
+            gc_mark_value_work(cons->cdr, &work);
+            break;
+        }
+        case MITA_GC_CELL: {
+            struct mita_cell *cell = (struct mita_cell *)payload;
+            gc_mark_value_work(cell->value, &work);
+            break;
+        }
+        case MITA_GC_CLOSURE: {
+            struct mita_closure *closure = (struct mita_closure *)payload;
+            gc_mark_address((uintptr_t)closure->env, &work);
+            break;
+        }
+        case MITA_GC_ENV: {
+            int64_t *cells = (int64_t *)payload;
+            for (int64_t j = 0; j < object->len; j++) {
+                gc_mark_address((uintptr_t)cells[j], &work);
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
+    int64_t collected = 0;
+    struct mita_gc_header **link = &mita_gc_objects;
+    while (*link) {
+        struct mita_gc_header *object = *link;
+        if (object->mark) {
+            object->mark = 0;
+            link = &object->next;
+        } else {
+            *link = object->next;
+            free(object);
+            mita_gc_live--;
+            collected++;
+        }
+    }
+    free(work.items);
+    free(gc_sorted);
+    gc_sorted = 0;
+    gc_sorted_count = 0;
+    return mita_int(collected);
+}
+
+mita_value mita_gc_count(void) {
+    return mita_int(mita_gc_live);
+}
 
 #ifndef NSIG
 #define NSIG 65
@@ -39,7 +236,6 @@ static mita_value make_tagged(int64_t tag, int64_t payload) {
 #define MITA_MAX_HANDLERS 32
 static jmp_buf mita_handlers[MITA_MAX_HANDLERS];
 static int mita_handler_depth = 0;
-static mita_value mita_handler_value;
 
 static void print_value(mita_value v, int display);
 
@@ -133,7 +329,7 @@ static mita_value make_string(int64_t tag, const char *data, int64_t len) {
     if (len < 0) {
         len = (int64_t)strlen(data);
     }
-    struct mita_string *s = (struct mita_string *)xmalloc(sizeof(struct mita_string) + (size_t)len + 1);
+    struct mita_string *s = (struct mita_string *)gc_alloc(sizeof(struct mita_string) + (size_t)len + 1, MITA_GC_STRING, len);
     s->len = len;
     if (len > 0) {
         memcpy(s->data, data, (size_t)len);
@@ -159,7 +355,7 @@ mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc) {
 }
 
 mita_value mita_cons(mita_value car, mita_value cdr) {
-    struct mita_cons *c = (struct mita_cons *)xmalloc(sizeof(struct mita_cons));
+    struct mita_cons *c = (struct mita_cons *)gc_alloc(sizeof(struct mita_cons), MITA_GC_CONS, 0);
     c->car = car;
     c->cdr = cdr;
     return make_tagged(MITA_TAG_CONS, (int64_t)(intptr_t)c);
@@ -269,7 +465,7 @@ int64_t mita_truthy(mita_value v) {
 }
 
 int64_t mita_cell_new(mita_value value) {
-    struct mita_cell *cell = (struct mita_cell *)xmalloc(sizeof(struct mita_cell));
+    struct mita_cell *cell = (struct mita_cell *)gc_alloc(sizeof(struct mita_cell), MITA_GC_CELL, 0);
     cell->value = value;
     return (int64_t)(intptr_t)cell;
 }
@@ -289,7 +485,7 @@ mita_value mita_make_closure(void *fn, int64_t arity, int64_t variadic) {
 
 mita_value mita_make_closure_env(void *fn, int64_t arity, int64_t variadic,
                                  void *env, int64_t env_len) {
-    struct mita_closure *c = (struct mita_closure *)xmalloc(sizeof(struct mita_closure));
+    struct mita_closure *c = (struct mita_closure *)gc_alloc(sizeof(struct mita_closure), MITA_GC_CLOSURE, 0);
     c->fn = (mita_fn)fn;
     c->arity = arity;
     c->variadic = variadic;
@@ -299,7 +495,7 @@ mita_value mita_make_closure_env(void *fn, int64_t arity, int64_t variadic,
 }
 
 void *mita_env_alloc(int64_t len) {
-    return xmalloc(sizeof(int64_t) * (size_t)len);
+    return gc_alloc(sizeof(int64_t) * (size_t)len, MITA_GC_ENV, len);
 }
 
 void *mita_env_set(void *env, int64_t index, int64_t cell) {

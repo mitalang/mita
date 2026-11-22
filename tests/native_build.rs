@@ -726,6 +726,55 @@ fn native_conditions_raise_catch_and_cleanup() {
 }
 
 #[test]
+fn native_conservative_gc_keeps_live_values_and_collects_garbage() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(beru (pupumani))
+      (zido ((keep (upa 1 2)))
+        (in
+          (beru (pupu))
+          (beru keep)
+          (beru (pupumani))))
+      (zido ((i 0))
+        (in
+          (domusi (aba i 1000)
+            (in (upa i i) (movo i (celi i 1))))
+          (beru (aba 0 (pupu)))
+          (beru (pupumani))))";
+    let output = run_program(source);
+    let lines: Vec<&str> = output.lines().collect();
+    assert_eq!(lines[0], "0", "{output}");
+    assert_eq!(lines[1], "0", "{output}");
+    assert_eq!(lines[2], "(1 . 2)", "{output}");
+    assert_eq!(lines[3], "2", "{output}");
+    assert_eq!(lines[4], "da", "{output}");
+    assert!(
+        lines[5].parse::<u64>().map(|n| n > 0).unwrap_or(false),
+        "{output}"
+    );
+    assert_eq!(lines[6], "nil", "{output}");
+}
+
+#[test]
+fn native_gc_keeps_captured_closures_alive() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(sada ((make (muhe (n) (upa (muhe () n) (muhe (x) (movo n x)))))))
+      (zido ((p (make 1)))
+        (in
+          (beru (pupu))
+          ((kucha p) 9)
+          (beru ((lawa p)))))";
+    let output = run_program(source);
+    let lines: Vec<&str> = output.lines().collect();
+    assert!(lines[0].parse::<u64>().is_ok(), "{output}");
+    assert_eq!(lines[1], "9", "{output}");
+    assert_eq!(lines[2], "nil", "{output}");
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;
