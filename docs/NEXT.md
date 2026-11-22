@@ -311,30 +311,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/module_macro_test.rs`
 - [x] full `cargo test` green, commit with R3.5a
 
-## Next: R5.5 — string output ports
+## R5.5 — string output ports (complete)
 
-Add a minimal output-string port abstraction.
+- [x] `open-output-string`, `port?`, `close-port`
+- [x] `write-to`, `display-to`, `write-string`, `get-output-string`
+- [x] `#<output-string>` printing and identity equality
+- [x] closed-port writes raise clean `port` errors; buffers stay readable
+- [x] permanent tests in `tests/port_test.rs`
+- [x] full `cargo test` green, commit with R5.5
 
-- `(open-output-string)` → port.
-- `(port? x)` → `da`/`nye`.
-- `(write-to port value ...)` appends machine-readable forms separated by
-  spaces, no newline.
-- `(display-to port value ...)` appends human-readable forms separated by
-  spaces, no newline.
-- `(write-string port string)` appends a raw string with no added spacing.
-- `(get-output-string port)` → accumulated string.
-- `(close-port port)` → `nil`; later writes are clean `port` errors.
-- Ports print as `#<output-string>`; equality is identity.
-- VM-only; file/input ports and native parity are deferred.
+## Next: R10.4 — docstrings and multi-form lambda bodies
+
+Support a docstring convention and multiple body forms in lambdas.
+
+- `(muhe (args) "doc" body...)` stores `"doc"` as the function's docstring.
+- Multiple body forms evaluate in order; the last value is returned (implicit
+  `in`).
+- The docstring is only recognized when the first body form is a string and at
+  least one more body form follows; otherwise the string is a normal result.
+- `(function-doc f)` returns the docstring for a closure, or `nil`.
+- `sada` definitions get the same treatment because they use `muhe`.
+- Existing single-body lambdas are unchanged.
+- Native docstrings/multi-body support is deferred.
 
 Acceptance:
-- [ ] `get-output-string` of a fresh port is `""`
-- [ ] `write-to` then read back machine-readable text
-- [ ] `display-to` writes strings without quotes
-- [ ] `write-string` appends raw text
-- [ ] closed ports reject writes with a clean `port` error
-- [ ] non-port arguments are clean type errors
-- [ ] permanent tests in `tests/port_test.rs`
-- [ ] full `cargo test` green, commit with R5.5
+- [ ] `(sada ((f (muhe (x) "adds one" (celi x 1))))) (function-doc f)` → `"adds one"`
+- [ ] the same `f` still returns `3` for `(f 2)`
+- [ ] `(function-doc (muhe (x) x))` → `nil`
+- [ ] `((muhe (x) (beru x) (celi x 1)) 2)` prints `2` and returns `3`
+- [ ] `((muhe () "just a string"))` returns the string and has no docstring
+- [ ] non-closure arguments are clean type errors
+- [ ] permanent tests in `tests/docstring_test.rs`
+- [ ] full `cargo test` green, commit with R10.4
 
 ## Deferred (documented, not blockers for this session)

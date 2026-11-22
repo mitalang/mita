@@ -17,6 +17,7 @@ pub enum Value {
     HashTable(Rc<RefCell<HashMap<HashKey, Value>>>),
     Bytes(Rc<RefCell<Vec<u8>>>),
     Struct(Rc<RefCell<StructValue>>),
+    Port(Rc<RefCell<OutputPort>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -39,6 +40,12 @@ pub struct FuncObject {
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
     pub spans: Vec<(usize, usize)>,
+}
+
+#[derive(Clone)]
+pub struct OutputPort {
+    pub buffer: String,
+    pub open: bool,
 }
 
 #[derive(Clone)]
@@ -154,6 +161,7 @@ impl Value {
             Value::HashTable(_) => "hash-table",
             Value::Bytes(_) => "bytes",
             Value::Struct(_) => "struct",
+            Value::Port(_) => "port",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -205,6 +213,13 @@ impl fmt::Debug for Value {
                     write!(f, " {:?}", field)?;
                 }
                 write!(f, ">")
+            }
+            Value::Port(port) => {
+                if port.borrow().open {
+                    write!(f, "#<output-string>")
+                } else {
+                    write!(f, "#<output-string closed>")
+                }
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),
             Value::Builtin(idx) => write!(f, "<builtin {}:u003e", idx),

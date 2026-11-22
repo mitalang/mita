@@ -1356,6 +1356,13 @@ impl Compiler {
             "sys_system" => Some(133),
             "sys_connect" => Some(134),
             "read" => Some(135),
+            "open-output-string" => Some(136),
+            "port?" => Some(137),
+            "write-to" => Some(138),
+            "display-to" => Some(139),
+            "write-string" => Some(140),
+            "get-output-string" => Some(141),
+            "close-port" => Some(142),
             _ => None,
         }
     }

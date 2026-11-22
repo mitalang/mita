@@ -59,8 +59,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R5.2: Unicode-safe `string_length`, `string_ref`, `substring`
 - [x] R5.3: `string=?` / `string->symbol` / `symbol->string` / `number->string`
 - [x] R5.4: `format` / `display` vs `write` distinction
-- [x] R5 core complete (ports deferred)
-- [ ] R5.5: Ports and string output streams (deferred)
+- [x] R5.5: string output ports
+- [x] R5 core complete
+- [ ] R5.6: file/input ports (deferred)
 
 ### R6. Containers and reflection
 

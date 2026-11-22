@@ -103,6 +103,8 @@ and the roadmap, write it down here, and continue.
 - Output-string ports are mutable buffers with explicit `write-to`/
   `display-to`/`write-string` append operations. File and input ports are
   deferred.
+- Lambda docstrings are the first body form only when it is a string and at
+  least one body form follows. Multiple body forms imply `in`.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

@@ -407,6 +407,24 @@ forms:
 - Malformed input and non-string arguments raise clean errors.
 - No ports or repeated-read cursor yet.
 
+### String ports (VM)
+
+```lisp
+(movo p (open-output-string))
+(write-to p 1 "x")          ; machine-readable: 1 "x"
+(display-to p "y")          ; human-readable: y
+(write-string p "!")
+(get-output-string p)       ; => "1 \"x\"y!"
+(close-port p)
+```
+
+- `open-output-string`, `port?`, `write-to`, `display-to`, `write-string`,
+  `get-output-string`, `close-port`.
+- Ports print as `#<output-string>` (or `... closed`) and compare by identity.
+- Writes to a closed port raise a clean `port` error; the buffer remains
+  readable.
+- File/input ports and native parity are deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

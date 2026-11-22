@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, StructValue, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, OutputPort, StructValue, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -143,6 +143,13 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_system", builtin_system);
     vm.register_builtin("sys_connect", builtin_sys_connect);
     vm.register_builtin("read", builtin_read);
+    vm.register_builtin("open-output-string", builtin_open_output_string);
+    vm.register_builtin("port?", builtin_port_p);
+    vm.register_builtin("write-to", builtin_write_to);
+    vm.register_builtin("display-to", builtin_display_to);
+    vm.register_builtin("write-string", builtin_write_string);
+    vm.register_builtin("get-output-string", builtin_get_output_string);
+    vm.register_builtin("close-port", builtin_close_port);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -531,6 +538,7 @@ fn values_eq(a: &Value, b: &Value) -> bool {
             *a.borrow() == *b.borrow()
         }
         (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
+        (Port(a), Port(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }
@@ -2386,4 +2394,103 @@ fn builtin_read(_vm: &mut VM, args: &[Value]) -> Value {
         Ok(Some(expr)) => datum_from_expr(&expr),
         Err(payload) => runtime_error("read", read_error(&*payload)),
     }
+}
+
+fn expect_port<'a>(name: &str, value: &'a Value) -> &'a Rc<RefCell<OutputPort>> {
+    match value {
+        Value::Port(port) => port,
+        other => runtime_error(
+            "type",
+            format!("{}: expected port, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn port_is_open(port: &Rc<RefCell<OutputPort>>) -> bool {
+    port.borrow().open
+}
+
+fn builtin_open_output_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("open-output-string", "no arguments", args.len());
+    }
+    Value::Port(Rc::new(RefCell::new(OutputPort {
+        buffer: String::new(),
+        open: true,
+    })))
+}
+
+fn builtin_port_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("port?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Port(_)))
+}
+
+fn builtin_write_to(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() {
+        arity_error("write-to", "at least 1 argument", args.len());
+    }
+    let port = expect_port("write-to", &args[0]);
+    if !port_is_open(port) {
+        runtime_error("port", "write-to: port is closed");
+    }
+    let mut text = String::new();
+    for (i, value) in args[1..].iter().enumerate() {
+        if i > 0 {
+            text.push(' ');
+        }
+        text.push_str(&value.to_string());
+    }
+    port.borrow_mut().buffer.push_str(&text);
+    Value::Nil
+}
+
+fn builtin_display_to(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() {
+        arity_error("display-to", "at least 1 argument", args.len());
+    }
+    let port = expect_port("display-to", &args[0]);
+    if !port_is_open(port) {
+        runtime_error("port", "display-to: port is closed");
+    }
+    let mut text = String::new();
+    for (i, value) in args[1..].iter().enumerate() {
+        if i > 0 {
+            text.push(' ');
+        }
+        text.push_str(&value.display_string());
+    }
+    port.borrow_mut().buffer.push_str(&text);
+    Value::Nil
+}
+
+fn builtin_write_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("write-string", "exactly 2 arguments", args.len());
+    }
+    let port = expect_port("write-string", &args[0]);
+    if !port_is_open(port) {
+        runtime_error("port", "write-string: port is closed");
+    }
+    let text = expect_string("write-string", &args[1]);
+    port.borrow_mut().buffer.push_str(text);
+    Value::Nil
+}
+
+fn builtin_get_output_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("get-output-string", "exactly 1 argument", args.len());
+    }
+    let port = expect_port("get-output-string", &args[0]);
+    Value::String(port.borrow().buffer.clone().into())
+}
+
+fn builtin_close_port(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("close-port", "exactly 1 argument", args.len());
+    }
+    let port = expect_port("close-port", &args[0]);
+    port.borrow_mut().open = false;
+    Value::Nil
 }
