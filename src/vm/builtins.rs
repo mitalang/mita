@@ -1,6 +1,6 @@
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
-use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, OutputPort, StructValue, Value};
+use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, FileOutputPort, HashKey, InputPort, NumericPair, OutputPort, StructValue, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -157,6 +157,11 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("function?", builtin_function_p);
     vm.register_builtin("function-name", builtin_function_name);
     vm.register_builtin("function-arity", builtin_function_arity);
+    vm.register_builtin("open-input-string", builtin_open_input_string);
+    vm.register_builtin("open-input-file", builtin_open_input_file);
+    vm.register_builtin("open-output-file", builtin_open_output_file);
+    vm.register_builtin("read-line", builtin_read_line);
+    vm.register_builtin("read-char", builtin_read_char);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -546,6 +551,8 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         }
         (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
         (Port(a), Port(b)) => Rc::ptr_eq(a, b),
+        (InputPort(a), InputPort(b)) => Rc::ptr_eq(a, b),
+        (FileOutputPort(a), FileOutputPort(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }
@@ -2408,13 +2415,37 @@ fn expect_port<'a>(name: &str, value: &'a Value) -> &'a Rc<RefCell<OutputPort>> 
         Value::Port(port) => port,
         other => runtime_error(
             "type",
-            format!("{}: expected port, got {}", name, other.type_name()),
+            format!("{}: expected output string port, got {}", name, other.type_name()),
         ),
     }
 }
 
-fn port_is_open(port: &Rc<RefCell<OutputPort>>) -> bool {
-    port.borrow().open
+fn write_port_text(name: &str, value: &Value, text: &str) -> Value {
+    match value {
+        Value::Port(port) => {
+            let mut port = port.borrow_mut();
+            if !port.open {
+                runtime_error("port", format!("{}: port is closed", name));
+            }
+            port.buffer.push_str(text);
+            Value::Nil
+        }
+        Value::FileOutputPort(port) => {
+            use std::io::Write;
+            let mut port = port.borrow_mut();
+            if !port.open {
+                runtime_error("port", format!("{}: port is closed", name));
+            }
+            if let Err(err) = port.file.write_all(text.as_bytes()).and_then(|_| port.file.flush()) {
+                runtime_error("io", format!("{}: {}", name, err));
+            }
+            Value::Nil
+        }
+        other => runtime_error(
+            "type",
+            format!("{}: expected output port, got {}", name, other.type_name()),
+        ),
+    }
 }
 
 fn builtin_open_output_string(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2427,20 +2458,63 @@ fn builtin_open_output_string(_vm: &mut VM, args: &[Value]) -> Value {
     })))
 }
 
+fn builtin_open_input_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("open-input-string", "exactly 1 argument", args.len());
+    }
+    let text = expect_string("open-input-string", &args[0]);
+    Value::InputPort(Rc::new(RefCell::new(InputPort {
+        text: text.to_string(),
+        pos: 0,
+        open: true,
+        name: None,
+    })))
+}
+
+fn builtin_open_input_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("open-input-file", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("open-input-file", &args[0]);
+    match std::fs::read_to_string(path) {
+        Ok(text) => Value::InputPort(Rc::new(RefCell::new(InputPort {
+            text,
+            pos: 0,
+            open: true,
+            name: Some(path.to_string()),
+        }))),
+        Err(err) => runtime_error("io", format!("open-input-file: {}: {}", path, err)),
+    }
+}
+
+fn builtin_open_output_file(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("open-output-file", "exactly 1 argument", args.len());
+    }
+    let path = expect_string("open-output-file", &args[0]);
+    match std::fs::File::create(path) {
+        Ok(file) => Value::FileOutputPort(Rc::new(RefCell::new(FileOutputPort {
+            file,
+            path: path.to_string(),
+            open: true,
+        }))),
+        Err(err) => runtime_error("io", format!("open-output-file: {}: {}", path, err)),
+    }
+}
+
 fn builtin_port_p(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("port?", "exactly 1 argument", args.len());
     }
-    Value::Bool(matches!(args[0], Value::Port(_)))
+    Value::Bool(matches!(
+        args[0],
+        Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_)
+    ))
 }
 
 fn builtin_write_to(_vm: &mut VM, args: &[Value]) -> Value {
     if args.is_empty() {
         arity_error("write-to", "at least 1 argument", args.len());
-    }
-    let port = expect_port("write-to", &args[0]);
-    if !port_is_open(port) {
-        runtime_error("port", "write-to: port is closed");
     }
     let mut text = String::new();
     for (i, value) in args[1..].iter().enumerate() {
@@ -2449,17 +2523,12 @@ fn builtin_write_to(_vm: &mut VM, args: &[Value]) -> Value {
         }
         text.push_str(&value.to_string());
     }
-    port.borrow_mut().buffer.push_str(&text);
-    Value::Nil
+    write_port_text("write-to", &args[0], &text)
 }
 
 fn builtin_display_to(_vm: &mut VM, args: &[Value]) -> Value {
     if args.is_empty() {
         arity_error("display-to", "at least 1 argument", args.len());
-    }
-    let port = expect_port("display-to", &args[0]);
-    if !port_is_open(port) {
-        runtime_error("port", "display-to: port is closed");
     }
     let mut text = String::new();
     for (i, value) in args[1..].iter().enumerate() {
@@ -2468,21 +2537,67 @@ fn builtin_display_to(_vm: &mut VM, args: &[Value]) -> Value {
         }
         text.push_str(&value.display_string());
     }
-    port.borrow_mut().buffer.push_str(&text);
-    Value::Nil
+    write_port_text("display-to", &args[0], &text)
 }
 
 fn builtin_write_string(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("write-string", "exactly 2 arguments", args.len());
     }
-    let port = expect_port("write-string", &args[0]);
-    if !port_is_open(port) {
-        runtime_error("port", "write-string: port is closed");
-    }
     let text = expect_string("write-string", &args[1]);
-    port.borrow_mut().buffer.push_str(text);
-    Value::Nil
+    write_port_text("write-string", &args[0], text)
+}
+
+fn builtin_read_line(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("read-line", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::InputPort(port) => {
+            let mut port = port.borrow_mut();
+            if !port.open {
+                runtime_error("port", "read-line: port is closed");
+            }
+            if port.pos >= port.text.len() {
+                return Value::Nil;
+            }
+            let rest = &port.text[port.pos..];
+            let (line, advance) = match rest.find('\n') {
+                Some(index) => (&rest[..index], index + 1),
+                None => (rest, rest.len()),
+            };
+            let line = line.strip_suffix('\r').unwrap_or(line).to_string();
+            port.pos += advance;
+            Value::String(line.into())
+        }
+        other => runtime_error(
+            "type",
+            format!("read-line: expected input port, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_read_char(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("read-char", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::InputPort(port) => {
+            let mut port = port.borrow_mut();
+            if !port.open {
+                runtime_error("port", "read-char: port is closed");
+            }
+            let Some(ch) = port.text[port.pos..].chars().next() else {
+                return Value::Nil;
+            };
+            port.pos += ch.len_utf8();
+            Value::Char(ch)
+        }
+        other => runtime_error(
+            "type",
+            format!("read-char: expected input port, got {}", other.type_name()),
+        ),
+    }
 }
 
 fn builtin_get_output_string(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2497,8 +2612,15 @@ fn builtin_close_port(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("close-port", "exactly 1 argument", args.len());
     }
-    let port = expect_port("close-port", &args[0]);
-    port.borrow_mut().open = false;
+    match &args[0] {
+        Value::Port(port) => port.borrow_mut().open = false,
+        Value::InputPort(port) => port.borrow_mut().open = false,
+        Value::FileOutputPort(port) => port.borrow_mut().open = false,
+        other => runtime_error(
+            "type",
+            format!("close-port: expected port, got {}", other.type_name()),
+        ),
+    }
     Value::Nil
 }
 

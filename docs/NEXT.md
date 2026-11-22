@@ -383,11 +383,19 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] metadata tests in `tests/docstring_test.rs`
 - [x] full `cargo test` green
 
+## R5.6 — file and input ports (complete)
+
+- [x] `open-input-string`, `open-input-file`, `open-output-file`
+- [x] `read-line` and Unicode-aware `read-char`
+- [x] string/file output through `write-to`/`display-to`/`write-string`
+- [x] closed-port and type errors
+- [x] permanent tests in `tests/port_test.rs`
+- [x] full `cargo test` green (472 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
 - R4.7: bignum / rational / complex
-- R5.6: file and input ports
 - R6.5: mutable pairs or immutable-pair policy
 - R6.6c: `apply` / `eval`
 - R6.7: sequence and hash-table libraries

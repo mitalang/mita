@@ -459,10 +459,16 @@ forms:
 
 - `open-output-string`, `port?`, `write-to`, `display-to`, `write-string`,
   `get-output-string`, `close-port`.
-- Ports print as `#<output-string>` (or `... closed`) and compare by identity.
-- Writes to a closed port raise a clean `port` error; the buffer remains
-  readable.
-- File/input ports and native parity are deferred.
+- Input ports: `(open-input-string s)`, `(open-input-file path)`,
+  `(read-line port)`, `(read-char port)`.
+- File output: `(open-output-file path)`; the same `write-to`/`display-to`/
+  `write-string` operations write and flush to the file.
+- Ports print as `#<output-string>`, `#<input-string>`,
+  `#<input-file "...">`, or `#<output-file "...">`, and compare by identity.
+- Writes/reads on closed ports raise clean `port` errors; string-output buffers
+  remain readable.
+- `read-line` strips the trailing newline; `read-char` is Unicode-aware.
+- Native port parity is deferred.
 
 ### Docstrings and multi-form bodies (VM)
 

@@ -1480,6 +1480,11 @@ impl Compiler {
             "function?" => Some(147),
             "function-name" => Some(148),
             "function-arity" => Some(149),
+            "open-input-string" => Some(150),
+            "open-input-file" => Some(151),
+            "open-output-file" => Some(152),
+            "read-line" => Some(153),
+            "read-char" => Some(154),
             _ => None,
         }
     }

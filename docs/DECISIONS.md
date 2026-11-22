@@ -104,8 +104,9 @@ and the roadmap, write it down here, and continue.
 - Module macros are keyed by `module/name`; unqualified resolution checks the
   current module first, then global macros.
 - Output-string ports are mutable buffers with explicit `write-to`/
-  `display-to`/`write-string` append operations. File and input ports are
-  deferred.
+  `display-to`/`write-string` append operations. Input files are read into
+  memory at open time; output files are written and flushed per operation.
+  Closing a port only marks it closed.
 - Lambda docstrings are the first body form only when it is a string and at
   least one body form follows. Multiple body forms imply `in`.
 - Native variadic closures store a minimum arity plus a variadic flag; rest

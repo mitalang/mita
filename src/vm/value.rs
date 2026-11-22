@@ -18,6 +18,8 @@ pub enum Value {
     Bytes(Rc<RefCell<Vec<u8>>>),
     Struct(Rc<RefCell<StructValue>>),
     Port(Rc<RefCell<OutputPort>>),
+    InputPort(Rc<RefCell<InputPort>>),
+    FileOutputPort(Rc<RefCell<FileOutputPort>>),
     Closure(Rc<Closure>),
     Builtin(u16),
 }
@@ -46,6 +48,20 @@ pub struct FuncObject {
 #[derive(Clone)]
 pub struct OutputPort {
     pub buffer: String,
+    pub open: bool,
+}
+
+#[derive(Clone)]
+pub struct InputPort {
+    pub text: String,
+    pub pos: usize,
+    pub open: bool,
+    pub name: Option<String>,
+}
+
+pub struct FileOutputPort {
+    pub file: std::fs::File,
+    pub path: String,
     pub open: bool,
 }
 
@@ -162,7 +178,7 @@ impl Value {
             Value::HashTable(_) => "hash-table",
             Value::Bytes(_) => "bytes",
             Value::Struct(_) => "struct",
-            Value::Port(_) => "port",
+            Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_) => "port",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
         }
@@ -220,6 +236,27 @@ impl fmt::Debug for Value {
                     write!(f, "#<output-string>")
                 } else {
                     write!(f, "#<output-string closed>")
+                }
+            }
+            Value::InputPort(port) => {
+                let port = port.borrow();
+                let kind = if let Some(name) = &port.name {
+                    format!("#<input-file \"{}\">", name)
+                } else {
+                    "#<input-string>".to_string()
+                };
+                if port.open {
+                    write!(f, "{}", kind)
+                } else {
+                    write!(f, "{} (closed)", kind)
+                }
+            }
+            Value::FileOutputPort(port) => {
+                let port = port.borrow();
+                if port.open {
+                    write!(f, "#<output-file \"{}\">", port.path)
+                } else {
+                    write!(f, "#<output-file \"{}\" closed>", port.path)
                 }
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),

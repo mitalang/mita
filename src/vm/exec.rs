@@ -909,6 +909,8 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         }
         (Struct(a), Struct(b)) => Rc::ptr_eq(a, b),
         (Port(a), Port(b)) => Rc::ptr_eq(a, b),
+        (InputPort(a), InputPort(b)) => Rc::ptr_eq(a, b),
+        (FileOutputPort(a), FileOutputPort(b)) => Rc::ptr_eq(a, b),
         _ => false,
     }
 }
