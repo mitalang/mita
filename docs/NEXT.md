@@ -330,27 +330,33 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/docstring_test.rs`
 - [x] full `cargo test` green, commit with R10.4
 
-## Next: R9.1 — native variadic lambdas
+## R9.1 — native variadic lambdas (complete)
 
-Teach the native backend fixed-plus-rest formals.
+- [x] fixed params plus dotted rest and pure-rest formals
+- [x] C runtime `mita_rest_list` packing
+- [x] closure metadata carries a variadic flag; dynamic calls check min arity
+- [x] direct calls to known variadic functions allow extra arguments
+- [x] MLIR symbol sanitization for hyphenated function names
+- [x] native rest/recursion/dynamic/too-few tests; all native tests green
+- [x] full `cargo test` green, commit with R9.1
 
-- `(muhe (a b . rest) body)` binds fixed params and packs remaining
-  `argc - fixed` arguments into a list.
-- Pure rest `(muhe args body)` binds the whole argument list.
-- Add a C runtime helper for packing rest lists to avoid MLIR loops.
-- Extend closure metadata with a variadic flag; `mita_call` accepts
-  `argc >= fixed` for variadic closures.
-- Direct calls to known variadic `sada` functions allow extra arguments.
-- Too few fixed arguments remain an arity error.
-- Existing fixed-arity native tests must stay green.
+## Next: R9.2 — native funcall
+
+Support `(funcall f arg ...)` in the native backend.
+
+- Evaluate `f` first, then arguments left to right.
+- Call through `mita_call` so closures and variadic functions work.
+- `funcall` is a reserved special form and cannot be shadowed by locals.
+- Known direct functions still work when passed as values.
+- Non-callable targets/arity errors remain runtime errors.
+- Fixed and variadic native programs must stay green.
 
 Acceptance:
-- [ ] native `(muhe (a . rest) ...)` packs the tail
-- [ ] native `(muhe args ...)` receives the full list
-- [ ] variadic recursion works (e.g. sum a list)
-- [ ] too few fixed args still errors
-- [ ] all existing native tests (including cross builds) stay green
+- [ ] `(funcall (muhe (x) (celi x 1)) 2)` → `3`
+- [ ] `(funcall f 4)` works for a `sada` function `f`
+- [ ] `(funcall f 1 2 3)` works for a variadic `f`
+- [ ] evaluation order is target then arguments
 - [ ] permanent tests in `tests/native_build.rs`
-- [ ] full `cargo test` green, commit with R9.1
+- [ ] full `cargo test` green, commit with R9.2
 
 ## Deferred (documented, not blockers for this session)

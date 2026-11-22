@@ -535,3 +535,63 @@ fn native_rejects_char_literals() {
         "unexpected error: {err}"
     );
 }
+
+#[test]
+fn native_variadic_fixed_plus_rest() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(sada ((f (muhe (a b . rest) (celi a (celi b (lawa rest))))))) (f 1 2 3)",
+    );
+    assert_eq!(out, "6\n");
+}
+
+#[test]
+fn native_variadic_pure_rest_and_recursion() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(sada ((sum-list (muhe (lst)
+            (ka (shato lst nya) 0 (celi (lawa lst) (sum-list (kucha lst))))))
+          (sum (muhe args (sum-list args)))))
+         (sum 1 2 3)",
+    );
+    assert_eq!(out, "6\n");
+}
+
+#[test]
+fn native_variadic_dynamic_call() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(sada ((f (muhe (a b . rest) (celi a (celi b (lawa rest)))))
+          (call-it (muhe (fn) (fn 1 2 3)))))
+         (call-it f)",
+    );
+    assert_eq!(out, "6\n");
+}
+
+#[test]
+fn native_variadic_rejects_too_few_args() {
+    if !tools_available() {
+        return;
+    }
+    let dir = tempdir();
+    let src = dir.join("variadic.mita");
+    std::fs::write(&src, "(sada ((f (muhe (a b . rest) a)))) (f 1)").unwrap();
+    let exe = dir.join("variadic");
+    let result = build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe,
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    );
+    let err = result.expect_err("expected variadic arity error");
+    assert!(err.contains("at least 2"), "unexpected error: {err}");
+}

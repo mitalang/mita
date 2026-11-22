@@ -75,6 +75,14 @@ mita_value mita_symbol(const char *data, int64_t len) {
     return make_string(MITA_TAG_SYMBOL, data, len);
 }
 
+mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc) {
+    mita_value list = mita_nil();
+    for (int64_t i = argc - 1; i >= start; i--) {
+        list = mita_cons(args[i], list);
+    }
+    return list;
+}
+
 mita_value mita_cons(mita_value car, mita_value cdr) {
     struct mita_cons *c = (struct mita_cons *)xmalloc(sizeof(struct mita_cons));
     c->car = car;
@@ -185,10 +193,11 @@ int64_t mita_truthy(mita_value v) {
     return (v.tag == MITA_TAG_BOOL && v.payload == 1) ? 1 : 0;
 }
 
-mita_value mita_make_closure(void *fn, int64_t arity) {
+mita_value mita_make_closure(void *fn, int64_t arity, int64_t variadic) {
     struct mita_closure *c = (struct mita_closure *)xmalloc(sizeof(struct mita_closure));
     c->fn = (mita_fn)fn;
     c->arity = arity;
+    c->variadic = variadic;
     return make_tagged(MITA_TAG_CLOSURE, (int64_t)(intptr_t)c);
 }
 
@@ -197,7 +206,7 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
         mita_panic("call: expected closure");
     }
     struct mita_closure *c = (struct mita_closure *)(intptr_t)fn.payload;
-    if (c->arity != argc) {
+    if (c->variadic ? argc < c->arity : c->arity != argc) {
         mita_panic("call: arity mismatch");
     }
     return c->fn(args, argc);

@@ -44,7 +44,8 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_print_value(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_string(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_symbol(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
-    "llvm.func @mita_make_closure(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_closure(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
     "llvm.func @mita_syscall(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
@@ -65,6 +66,8 @@ struct FnDef {
     /// MLIR symbol name including the leading `@` (e.g. `@fak`, `@lambda0`).
     name: String,
     params: Vec<String>,
+    /// Dotted rest parameter, if any.
+    rest: Option<String>,
     body: Rc<Expr>,
     /// Names of enclosing locals at the definition site. Referencing any of
     /// these from the body is an upvalue capture and a compile error.
@@ -77,9 +80,9 @@ struct Shared {
     block_next: usize,
     globals: Vec<String>,
     seen_strings: HashMap<String, String>,
-    /// `sada` function source name (no `@`) -> arity, for direct calls and
-    /// closure construction.
-    known_fns: HashMap<String, usize>,
+    /// `sada` function source name (no `@`) -> (fixed arity, variadic), for
+    /// direct calls and closure construction.
+    known_fns: HashMap<String, (usize, bool)>,
     lambda_count: usize,
     /// Lambdas discovered while compiling a body, awaiting their own body.
     lambda_queue: Vec<FnDef>,
@@ -154,8 +157,10 @@ pub fn compile(exprs: &[Rc<Expr>]) -> Result<String, String> {
 }
 
 /// Scans top-level `sada` forms and returns their parsed definitions plus a
-/// source-name -> arity map.
-fn collect_muhe(exprs: &[Rc<Expr>]) -> Result<(Vec<FnDef>, HashMap<String, usize>), String> {
+/// source-name -> (arity, variadic) map.
+fn collect_muhe(
+    exprs: &[Rc<Expr>],
+) -> Result<(Vec<FnDef>, HashMap<String, (usize, bool)>), String> {
     let mut fns = Vec::new();
     let mut known = HashMap::new();
     for expr in exprs {
@@ -177,12 +182,13 @@ fn collect_muhe(exprs: &[Rc<Expr>]) -> Result<(Vec<FnDef>, HashMap<String, usize
                 .ok_or_else(|| "sada: expected function name".to_string())?;
             let name = name_tok.text.clone();
             let lambda = def.kucha().lawa();
-            let (params, body) = parse_lambda(&lambda)?;
-            let arity = params.len();
-            known.insert(name.clone(), arity);
+            let (params, rest_param, body) = parse_lambda(&lambda)?;
+            let variadic = rest_param.is_some();
+            known.insert(name.clone(), (params.len(), variadic));
             fns.push(FnDef {
-                name: format!("@{}", name),
+                name: mlir_symbol(&name),
                 params,
+                rest: rest_param,
                 body,
                 banned: Vec::new(),
             });
@@ -192,22 +198,23 @@ fn collect_muhe(exprs: &[Rc<Expr>]) -> Result<(Vec<FnDef>, HashMap<String, usize
     Ok((fns, known))
 }
 
-/// Parses `(mita (params...) body)` into its parameter names and body form.
-fn parse_lambda(lambda: &Rc<Expr>) -> Result<(Vec<String>, Rc<Expr>), String> {
+/// Parses `(muhe (params...) body)` into fixed params, an optional rest name,
+/// and the body form.
+fn parse_lambda(lambda: &Rc<Expr>) -> Result<(Vec<String>, Option<String>, Rc<Expr>), String> {
     let formals = lambda.kucha().lawa();
     let body = lambda.kucha().kucha().lawa();
     if !lambda.kucha().kucha().kucha().is_nil() {
         return Err("native backend does not support multi-form lambda bodies".to_string());
     }
-    let params = parse_formals(&formals)?;
-    Ok((params, body))
+    let (params, rest) = parse_formals(&formals)?;
+    Ok((params, rest, body))
 }
 
-/// Extracts a fixed-arity parameter list from a lambda formal list.
-fn parse_formals(formals: &Rc<Expr>) -> Result<Vec<String>, String> {
+/// Extracts fixed params and an optional dotted rest parameter.
+fn parse_formals(formals: &Rc<Expr>) -> Result<(Vec<String>, Option<String>), String> {
     match formals.as_ref() {
-        Expr::Atom(_) => Err("variadic lambda not supported".to_string()),
-        Expr::Nil => Ok(Vec::new()),
+        Expr::Atom(tok) => Ok((Vec::new(), Some(tok.text.clone()))),
+        Expr::Nil => Ok((Vec::new(), None)),
         Expr::Cons { .. } => {
             let mut params = Vec::new();
             let mut f = formals.clone();
@@ -218,9 +225,28 @@ fn parse_formals(formals: &Rc<Expr>) -> Result<Vec<String>, String> {
                 params.push(tok.text.clone());
                 f = kucha.clone();
             }
-            Ok(params)
+            if f.is_nil() {
+                Ok((params, None))
+            } else {
+                let rest = f
+                    .get_atom()
+                    .ok_or_else(|| "lambda: expected rest parameter".to_string())?;
+                Ok((params, Some(rest.text.clone())))
+            }
         }
     }
+}
+
+fn mlir_symbol(name: &str) -> String {
+    let mut out = String::from("@");
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            out.push(ch);
+        } else {
+            out.push('_');
+        }
+    }
+    out
 }
 
 /// Compiles the `main` function: runs each top-level expression in order
@@ -275,6 +301,18 @@ fn emit_function(shared: &mut Shared, def: FnDef, out: &mut Vec<String>) -> Resu
         let gep = ctx.emit_gep("%args", i);
         let val = ctx.emit_load(&gep);
         ctx.emit_store(&slot, &val);
+    }
+
+    if let Some(rest_name) = &def.rest {
+        let slot = ctx.alloca_value();
+        ctx.scopes[0].insert(rest_name.clone(), slot.clone());
+        let start = ctx.emit_const_i64(def.params.len() as i64);
+        let list = ctx.fresh();
+        ctx.body.push_str(&format!(
+            "    {} = llvm.call @mita_rest_list(%args, {}, %argc) : (!llvm.ptr, i64, i64) -> {}\n",
+            list, start, VALUE_TY
+        ));
+        ctx.emit_store(&slot, &list);
     }
 
     let result = ctx.gen_expr(&def.body)?;
@@ -433,17 +471,18 @@ impl<'a> FnCtx<'a> {
     }
 
     /// Creates a closure value wrapping the function `name` of `arity` args.
-    fn emit_closure(&mut self, name: &str, arity: usize) -> String {
+    fn emit_closure(&mut self, name: &str, arity: usize, variadic: bool) -> String {
         let ptr = self.fresh();
         self.body.push_str(&format!(
             "    {} = llvm.mlir.addressof {} : !llvm.ptr\n",
             ptr, name
         ));
         let arity_val = self.emit_const_i64(arity as i64);
+        let variadic_val = self.emit_const_i64(if variadic { 1 } else { 0 });
         let result = self.fresh();
         self.body.push_str(&format!(
-            "    {} = llvm.call @mita_make_closure({}, {}) : (!llvm.ptr, i64) -> {}\n",
-            result, ptr, arity_val, VALUE_TY
+            "    {} = llvm.call @mita_make_closure({}, {}, {}) : (!llvm.ptr, i64, i64) -> {}\n",
+            result, ptr, arity_val, variadic_val, VALUE_TY
         ));
         result
     }
@@ -583,8 +622,10 @@ impl<'a> FnCtx<'a> {
                     _ => {
                         if let Some(slot) = self.lookup_var(&tok.text) {
                             Ok(self.emit_load(&slot))
-                        } else if let Some(arity) = self.shared.known_fns.get(&tok.text).copied() {
-                            Ok(self.emit_closure(&format!("@{}", tok.text), arity))
+                        } else if let Some((arity, variadic)) =
+                            self.shared.known_fns.get(&tok.text).copied()
+                        {
+                            Ok(self.emit_closure(&mlir_symbol(&tok.text), arity, variadic))
                         } else if self.banned.contains(&tok.text) {
                             Err(format!(
                                 "lambda captures outer variable: {}",
@@ -668,8 +709,8 @@ impl<'a> FnCtx<'a> {
                 Builtin::Syscall => self.gen_syscall(&args),
             };
         }
-        if let Some(arity) = self.shared.known_fns.get(&name).copied() {
-            return self.gen_direct_call(&name, arity, &args);
+        if let Some((arity, variadic)) = self.shared.known_fns.get(&name).copied() {
+            return self.gen_direct_call(&name, arity, variadic, &args);
         }
         Err(format!("unsupported function: {}", name))
     }
@@ -679,13 +720,24 @@ impl<'a> FnCtx<'a> {
         &mut self,
         name: &str,
         arity: usize,
+        variadic: bool,
         args: &[Rc<Expr>],
     ) -> Result<String, String> {
-        if args.len() != arity {
+        let arity_ok = if variadic {
+            args.len() >= arity
+        } else {
+            args.len() == arity
+        };
+        if !arity_ok {
+            let expected = if variadic {
+                format!("at least {}", arity)
+            } else {
+                format!("{}", arity)
+            };
             return Err(format!(
                 "{}: expected {} arguments, got {}",
                 name,
-                arity,
+                expected,
                 args.len()
             ));
         }
@@ -701,8 +753,12 @@ impl<'a> FnCtx<'a> {
         let argc = self.emit_const_i64(vals.len() as i64);
         let result = self.fresh();
         self.body.push_str(&format!(
-            "    {} = llvm.call @{}({}, {}) : (!llvm.ptr, i64) -> {}\n",
-            result, name, arr, argc, VALUE_TY
+            "    {} = llvm.call {}({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            result,
+            mlir_symbol(name),
+            arr,
+            argc,
+            VALUE_TY
         ));
         Ok(result)
     }
@@ -733,8 +789,9 @@ impl<'a> FnCtx<'a> {
 
     /// `sada` lambda: queue its body as a function and build a closure value.
     fn gen_lambda(&mut self, formals: Rc<Expr>, body: Rc<Expr>) -> Result<String, String> {
-        let params = parse_formals(&formals)?;
+        let (params, rest) = parse_formals(&formals)?;
         let arity = params.len();
+        let variadic = rest.is_some();
 
         // Capture ban: any enclosing local is off-limits.
         let banned: Vec<String> = self
@@ -748,11 +805,12 @@ impl<'a> FnCtx<'a> {
         self.shared.lambda_queue.push(FnDef {
             name: name.clone(),
             params,
+            rest,
             body,
             banned,
         });
 
-        Ok(self.emit_closure(&name, arity))
+        Ok(self.emit_closure(&name, arity, variadic))
     }
 
     fn gen_binary(&mut self, args: &[Rc<Expr>], fname: &str) -> Result<String, String> {

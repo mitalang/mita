@@ -105,13 +105,14 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 ### R9. Native backend parity
 
-- [ ] Variadic lambdas (blocker: `odomu.mita` cannot compile natively)
-- [ ] Closure environments / upvalues
-- [ ] TCO
-- [ ] FFI (`mite`), sockets/HTTP, string builtins
-- [ ] Conditions and macros
-- [ ] GC / memory management
-- [ ] Parity test matrix across VM and native
+- [x] R9.1: variadic lambdas (fixed+rest and pure rest), runtime rest packing
+- [x] TCO (covered by deep recursion tests)
+- [ ] R9.2: native `funcall`
+- [ ] Closure environments / upvalues (deferred)
+- [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)
+- [ ] Conditions and macros (deferred)
+- [ ] GC / memory management (deferred)
+- [ ] Parity test matrix across VM and native (deferred)
 
 ### R10. Tooling
 

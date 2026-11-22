@@ -107,6 +107,8 @@ and the roadmap, write it down here, and continue.
   least one body form follows. Multiple body forms imply `in`.
 - Native variadic closures store a minimum arity plus a variadic flag; rest
   lists are packed by the C runtime, not by MLIR loops.
+- Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
+  unchanged in the VM.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

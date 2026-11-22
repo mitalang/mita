@@ -45,6 +45,7 @@ struct mita_string {
 struct mita_closure {
     mita_fn fn;
     int64_t arity;
+    int64_t variadic;
 };
 
 /* Constructors. */
@@ -54,6 +55,9 @@ mita_value mita_int(int64_t v);
 mita_value mita_string(const char *data, int64_t len);
 mita_value mita_symbol(const char *data, int64_t len);
 mita_value mita_cons(mita_value car, mita_value cdr);
+
+/* Build a list from args[start..argc]. */
+mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc);
 
 /* Accessors. lawa/kucha on non-cons return nil. */
 mita_value mita_car(mita_value v);
@@ -77,7 +81,7 @@ mita_value mita_ge(mita_value a, mita_value b);
 int64_t mita_truthy(mita_value v);
 
 /* Closures and calls. */
-mita_value mita_make_closure(void *fn, int64_t arity);
+mita_value mita_make_closure(void *fn, int64_t arity, int64_t variadic);
 mita_value mita_call(mita_value fn, mita_value *args, int64_t argc);
 
 /* Printing. mita_print emits args space-separated + newline; mita_print_value
