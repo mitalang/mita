@@ -72,6 +72,8 @@ and the roadmap, write it down here, and continue.
 - JSON objects are hash tables with string keys; arrays are vectors; `null`
   maps to nil. Stringify accepts proper lists, vectors, and string-keyed hash
   tables; object key order is unspecified.
+- Native `domusi` compiles to loop blocks; native `dalasi` uses `mita_eq`
+  against literal datums. Both share VM semantics for the supported subset.
 - `--profile` is a call-count profiler, not a sampling/time profiler; output
   goes to stderr and does not change execution.
 - Benchmark thresholds are intentionally generous (30s) smoke limits, not

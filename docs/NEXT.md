@@ -506,6 +506,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/profile_test.rs`
 - [x] full `cargo test` green (515 tests)
 
+## R9.3 — native domusi/dalasi (complete)
+
+- [x] native `domusi` loop codegen
+- [x] native `dalasi` literal dispatch with datum lists and else
+- [x] parity matrix covers both
+- [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
+- [x] full `cargo test` green
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -513,8 +521,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
 - R8.2: register spilling; cycle-collecting GC; native memory model
-- R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
-  string parity; conditions/macros
+- R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

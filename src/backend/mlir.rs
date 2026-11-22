@@ -696,6 +696,18 @@ impl<'a> FnCtx<'a> {
                 }
                 return self.gen_muhemovo(args[0].clone(), &args[1..]);
             }
+            "domusi" => {
+                if args.len() != 2 {
+                    return Err("domusi expects a test and a body".to_string());
+                }
+                return self.gen_while(args[0].clone(), args[1].clone());
+            }
+            "dalasi" => {
+                if args.is_empty() {
+                    return Err("dalasi expects a key".to_string());
+                }
+                return self.gen_case(expr.kucha());
+            }
             "muhe" => {
                 if args.len() < 2 {
                     return Err("muhe expects formals and a body".to_string());
@@ -947,6 +959,133 @@ impl<'a> FnCtx<'a> {
 
     /// `ka`: `llvm.cond_br` with then/else/end blocks; branch results are
     /// stored into an alloca slot and loaded after the merge.
+    fn emit_truthy_cmp(&mut self, value: &str) -> String {
+        let truth = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_truthy({}) : ({}) -> i64\n",
+            truth, value, VALUE_TY
+        ));
+        let zero = self.fresh();
+        self.body
+            .push_str(&format!("    {} = llvm.mlir.constant(0 : i64) : i64\n", zero));
+        let cmp = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.icmp \"ne\" {}, {} : i64\n",
+            cmp, truth, zero
+        ));
+        cmp
+    }
+
+    fn gen_while(&mut self, test_expr: Rc<Expr>, body_expr: Rc<Expr>) -> Result<String, String> {
+        let cond_bb = self.fresh_block();
+        let body_bb = self.fresh_block();
+        let end_bb = self.fresh_block();
+        self.body.push_str(&format!("    llvm.br {}\n", cond_bb));
+
+        self.body.push_str(&format!("  {}:\n", cond_bb));
+        let test = self.gen_expr(test_expr.as_ref())?;
+        let cmp = self.emit_truthy_cmp(&test);
+        self.body.push_str(&format!(
+            "    llvm.cond_br {}, {}, {}\n",
+            cmp, body_bb, end_bb
+        ));
+
+        self.body.push_str(&format!("  {}:\n", body_bb));
+        let _ = self.gen_expr(body_expr.as_ref())?;
+        self.body.push_str(&format!("    llvm.br {}\n", cond_bb));
+
+        self.body.push_str(&format!("  {}:\n", end_bb));
+        Ok(self.emit_nil())
+    }
+
+    fn gen_case(&mut self, args: Rc<Expr>) -> Result<String, String> {
+        let key = self.gen_expr(args.lawa().as_ref())?;
+        let slot = self.alloca_value();
+        let end_bb = self.fresh_block();
+        let mut current = args.kucha();
+        let mut has_fallthrough = false;
+
+        while !current.is_nil() {
+            let clause = current.lawa();
+            let remaining = current.kucha();
+            let head_is_else = clause
+                .lawa()
+                .get_atom()
+                .map(|tok| tok.text == "else")
+                .unwrap_or(false);
+            let is_bare = clause.is_atom()
+                || !matches!(clause.lawa().as_ref(), Expr::Cons { .. });
+            if head_is_else || is_bare {
+                let expr = if head_is_else {
+                    clause.kucha().lawa()
+                } else {
+                    clause.clone()
+                };
+                let value = self.gen_expr(expr.as_ref())?;
+                self.emit_store(&slot, &value);
+                self.body.push_str(&format!("    llvm.br {}\n", end_bb));
+                has_fallthrough = true;
+                break;
+            }
+
+            let datums = clause.lawa();
+            let body_expr = clause.kucha().lawa();
+            let clause_bb = self.fresh_block();
+            let next_clause_bb = self.fresh_block();
+            let mut datum = datums;
+            if datum.is_nil() {
+                return Err("dalasi: a clause needs at least one datum".to_string());
+            }
+            while !datum.is_nil() {
+                let literal = self.gen_quote(datum.lawa())?;
+                let eq = self.fresh();
+                self.body.push_str(&format!(
+                    "    {} = llvm.call @mita_eq({}, {}) : ({}, {}) -> {}\n",
+                    eq, key, literal, VALUE_TY, VALUE_TY, VALUE_TY
+                ));
+                let cmp = self.emit_truthy_cmp(&eq);
+                let miss_bb = if datum.kucha().is_nil() {
+                    next_clause_bb.clone()
+                } else {
+                    self.fresh_block()
+                };
+                self.body.push_str(&format!(
+                    "    llvm.cond_br {}, {}, {}\n",
+                    cmp, clause_bb, miss_bb
+                ));
+                if datum.kucha().is_nil() {
+                    break;
+                }
+                self.body.push_str(&format!("  {}:\n", miss_bb));
+                datum = datum.kucha();
+            }
+
+            self.body.push_str(&format!("  {}:\n", clause_bb));
+            let value = self.gen_expr(body_expr.as_ref())?;
+            self.emit_store(&slot, &value);
+            self.body.push_str(&format!("    llvm.br {}\n", end_bb));
+
+            self.body.push_str(&format!("  {}:\n", next_clause_bb));
+            if remaining.is_nil() {
+                let nil = self.emit_nil();
+                self.emit_store(&slot, &nil);
+                self.body.push_str(&format!("    llvm.br {}\n", end_bb));
+                has_fallthrough = true;
+                break;
+            }
+            current = remaining;
+        }
+
+        if !has_fallthrough {
+            let nil = self.emit_nil();
+            self.emit_store(&slot, &nil);
+            self.body.push_str(&format!("    llvm.br {}\n", end_bb));
+        }
+
+        self.body.push_str(&format!("  {}:\n", end_bb));
+        Ok(self.emit_load(&slot))
+    }
+
     fn gen_if(
         &mut self,
         test_expr: Rc<Expr>,
@@ -1210,7 +1349,17 @@ enum Builtin {
 fn is_special_form(name: &str) -> bool {
     matches!(
         name,
-        "plata" | "ka" | "dala" | "zido" | "in" | "movo" | "muhe" | "sama" | "muhemovo"
+        "plata"
+            | "ka"
+            | "dala"
+            | "zido"
+            | "in"
+            | "movo"
+            | "muhe"
+            | "sama"
+            | "muhemovo"
+            | "domusi"
+            | "dalasi"
     )
 }
 

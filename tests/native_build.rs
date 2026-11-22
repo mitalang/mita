@@ -626,3 +626,25 @@ fn native_muhemovo_variadic_and_dynamic() {
     );
     assert_eq!(out, "6\n");
 }
+
+#[test]
+fn native_domusi_and_dalasi() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(zido ((i 0))
+           (in (domusi (aba i 5) (movo i (celi i 1))) i))",
+    );
+    assert_eq!(out, "5\n");
+
+    let out = run_program(
+        "(dalasi 2 ((1) 'one) ((2 3) 'two) (else 'other))",
+    );
+    assert_eq!(out, "two\n");
+
+    let out = run_program(
+        "(dalasi 9 ((1) 'one) ((2 3) 'two) (else 'other))",
+    );
+    assert_eq!(out, "other\n");
+}

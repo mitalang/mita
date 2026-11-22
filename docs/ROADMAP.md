@@ -115,7 +115,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.1: variadic lambdas (fixed+rest and pure rest), runtime rest packing
 - [x] TCO (covered by deep recursion tests)
 - [x] R9.2: native `muhemovo`
-- [ ] R9.3: native `domusi`/`dalasi` (deferred)
+- [x] R9.3: native `domusi`/`dalasi`
 - [ ] Closure environments / upvalues (deferred)
 - [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)
 - [ ] Conditions and macros (deferred)
