@@ -77,8 +77,9 @@ and the roadmap, write it down here, and continue.
 - GC phases: (1) non-moving cycle collector over `Rc`; (2) strong arena +
   non-moving mark-sweep; (3) incremental tri-color marking with write barriers.
   `pupukuzi` uses a stop-the-world snapshot and worker threads for parallel
-  marking; mutator-concurrent marking remains future work because the VM is
-  single-threaded and `Value` is `!Send`. JVM
+  marking. `pupudomu` marks a snapshot on a background thread while the mutator
+  continues; `pupusada` performs a final remark for correctness. A fully
+  barrier-driven concurrent collector without final remark remains future work. JVM
   G1/ZGC/Shenandoah are rejected because they require moving or colored-pointer
   heaps that conflict with `Rc`/FFI.
 - `--profile` is a call-count profiler, not a sampling/time profiler; output

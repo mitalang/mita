@@ -1582,6 +1582,7 @@ impl Compiler {
             "pupueleka" => Some(171),
             "pupusada" => Some(172),
             "pupukuzi" => Some(173),
+            "pupudomu" => Some(174),
             _ => None,
         }
     }

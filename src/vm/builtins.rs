@@ -184,6 +184,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("pupueleka", builtin_gc_step);
     vm.register_builtin("pupusada", builtin_gc_finish);
     vm.register_builtin("pupukuzi", builtin_gc_parallel);
+    vm.register_builtin("pupudomu", builtin_gc_background);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3398,4 +3399,11 @@ fn builtin_gc_parallel(vm: &mut VM, args: &[Value]) -> Value {
             .unwrap_or(1),
     };
     Value::Number(vm.gc_parallel(threads) as i64)
+}
+
+fn builtin_gc_background(vm: &mut VM, args: &[Value]) -> Value {
+    if !args.is_empty() {
+        arity_error("pupudomu", "no arguments", args.len());
+    }
+    Value::Number(vm.gc_background_start() as i64)
 }

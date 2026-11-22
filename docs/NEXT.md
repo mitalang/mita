@@ -553,12 +553,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green (527 tests)
 - [ ] R8.2e: mutator-concurrent marking on a threaded runtime
 
+## R8.2e — background marker (complete)
+
+- [x] `(pupudomu)` starts a background marker over a graph snapshot
+- [x] mutator continues while the snapshot is marked
+- [x] `(pupusada)` joins and performs a final remark before sweeping
+- [x] cycles/live-value tests in `tests/gc_background_test.rs`
+- [x] full `cargo test` green (530 tests)
+- [ ] R8.2f: fully barrier-driven concurrent marking without final remark
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - R7.9b: `&sama` keyword parameters
 - R7.12: `match`
-- R8.2e: mutator-concurrent marking
 - R8.2: register spilling; native memory model
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter

@@ -163,6 +163,7 @@ impl VM {
 
     pub fn gc(&mut self) -> usize {
         let roots = self.gc_roots();
+        let _ = crate::vm::gc::finish_background(&roots);
         crate::vm::gc::finish_marking();
         crate::vm::gc::collect_cycles(&roots)
     }
@@ -176,11 +177,20 @@ impl VM {
     }
 
     pub fn gc_finish(&mut self) -> usize {
+        let roots = self.gc_roots();
+        if let Some(collected) = crate::vm::gc::finish_background(&roots) {
+            return collected;
+        }
         crate::vm::gc::finish_marking()
+    }
+
+    pub fn gc_background_start(&self) -> usize {
+        crate::vm::gc::start_background(&self.gc_roots())
     }
 
     pub fn gc_parallel(&mut self, threads: usize) -> usize {
         let roots = self.gc_roots();
+        let _ = crate::vm::gc::finish_background(&roots);
         crate::vm::gc::finish_marking();
         crate::vm::gc::collect_parallel(&roots, threads)
     }

@@ -625,6 +625,9 @@ Phase 1 is a non-moving cycle collector:
 - `(pupukuzi [threads])` builds a graph snapshot, marks it with multiple
   worker threads, then sweeps. The mutator is stopped during the snapshot and
   marking phases.
+- `(pupudomu)` starts a background marker over a snapshot while the mutator
+  continues; `(pupusada)` joins it and performs a final stop-the-world remark
+  before sweeping.
 - Tracks vectors, hash tables, structs, and closure/local cells.
 - Does not move objects, so FFI pointers and sockets are unaffected.
 - Top-level forms clear discarded temporaries, and `zido`/`letrec`/`zidodomu`

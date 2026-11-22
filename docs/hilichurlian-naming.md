@@ -54,6 +54,7 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | GC step | `pupueleka` | `pupu` + `eleka`（现在/推进） |
 | GC finish | `pupusada` | `pupu` + `sada`（做实） |
 | parallel GC | `pupukuzi` | `pupu` + `kuzi`（增强/并行） |
+| background GC | `pupudomu` | `pupu` + `domu`（dance/继续跑），后台标记 |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |

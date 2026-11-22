@@ -8,6 +8,9 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 use crate::vm::value::{HashKey, StructValue, Value};
 
@@ -357,10 +360,13 @@ impl GraphBuilder {
     }
 }
 
-/// Stop-the-world parallel marking over a graph snapshot. The mutator is
-/// paused by construction (this is called from a builtin), so the snapshot is
-/// safe to mark from worker threads without sharing `Rc` values across them.
-pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
+struct Graph {
+    adjacency: Arc<Vec<Vec<usize>>>,
+    addresses: Vec<usize>,
+    roots: Vec<usize>,
+}
+
+fn build_graph(roots: &[Value]) -> Graph {
     let mut builder = GraphBuilder::new();
     let mut root_ids = Vec::new();
     for root in roots {
@@ -368,25 +374,26 @@ pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
             root_ids.push(index);
         }
     }
+    Graph {
+        adjacency: Arc::new(builder.adjacency),
+        addresses: builder.addresses,
+        roots: root_ids,
+    }
+}
 
-    let nodes = builder.adjacency.len();
-    let addresses = builder.addresses.clone();
-    let adjacency = std::sync::Arc::new(builder.adjacency);
-    let marked: std::sync::Arc<Vec<std::sync::atomic::AtomicBool>> = std::sync::Arc::new(
-        (0..nodes)
-            .map(|_| std::sync::atomic::AtomicBool::new(false))
-            .collect(),
-    );
-    let roots = std::sync::Arc::new(root_ids);
+fn mark_graph(
+    adjacency: Arc<Vec<Vec<usize>>>,
+    roots: Arc<Vec<usize>>,
+    marked: Arc<Vec<AtomicBool>>,
+    thread_limit: usize,
+) {
     let thread_count = thread_limit.max(1).min(roots.len().max(1));
-
     std::thread::scope(|scope| {
         for worker in 0..thread_count {
             let adjacency = adjacency.clone();
             let marked = marked.clone();
             let roots = roots.clone();
             scope.spawn(move || {
-                use std::sync::atomic::Ordering;
                 let mut stack = Vec::new();
                 for index in (worker..roots.len()).step_by(thread_count) {
                     let root = roots[index];
@@ -404,13 +411,75 @@ pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
             });
         }
     });
+}
 
-    use std::sync::atomic::Ordering;
-    let marked_set: HashSet<usize> = marked
+fn marked_addresses(marked: &[AtomicBool], addresses: &[usize]) -> HashSet<usize> {
+    marked
         .iter()
         .enumerate()
         .filter(|(_, flag)| flag.load(Ordering::Acquire))
         .map(|(index, _)| addresses[index])
-        .collect();
-    sweep(&marked_set)
+        .collect()
+}
+
+/// Stop-the-world parallel marking over a graph snapshot.
+pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
+    let graph = build_graph(roots);
+    let nodes = graph.adjacency.len();
+    let marked: Arc<Vec<AtomicBool>> =
+        Arc::new((0..nodes).map(|_| AtomicBool::new(false)).collect());
+    mark_graph(
+        graph.adjacency.clone(),
+        Arc::new(graph.roots.clone()),
+        marked.clone(),
+        thread_limit,
+    );
+    sweep(&marked_addresses(&marked, &graph.addresses))
+}
+
+struct BackgroundState {
+    handle: JoinHandle<()>,
+}
+
+static BACKGROUND: Mutex<Option<BackgroundState>> = Mutex::new(None);
+
+fn join_background() {
+    let state = BACKGROUND.lock().unwrap().take();
+    if let Some(state) = state {
+        let _ = state.handle.join();
+    }
+}
+
+/// Starts a background marker over a snapshot. The mutator may continue while
+/// the worker traverses the snapshot; `finish_background` performs a final
+/// stop-the-world remark before sweeping.
+pub fn start_background(roots: &[Value]) -> usize {
+    join_background();
+    let graph = build_graph(roots);
+    let pending = graph.roots.len();
+    let marked: Arc<Vec<AtomicBool>> = Arc::new(
+        (0..graph.adjacency.len())
+            .map(|_| AtomicBool::new(false))
+            .collect(),
+    );
+    let handle = std::thread::spawn(move || {
+        mark_graph(
+            graph.adjacency.clone(),
+            Arc::new(graph.roots.clone()),
+            marked,
+            1,
+        );
+    });
+    *BACKGROUND.lock().unwrap() = Some(BackgroundState { handle });
+    pending
+}
+
+pub fn finish_background(roots: &[Value]) -> Option<usize> {
+    let state = BACKGROUND.lock().unwrap().take()?;
+    let _ = state.handle.join();
+    let mut marked = HashSet::new();
+    for root in roots {
+        trace_value(root, &mut marked);
+    }
+    Some(sweep(&marked))
 }
