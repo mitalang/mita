@@ -104,6 +104,14 @@ and the roadmap, write it down here, and continue.
 - `dalasi` evaluates its key once, compares datums with `shato` semantics, and
   returns `nil` when nothing matches and there is no `else`. Native `dalasi` is
   deferred.
+- Register allocation stays linear and 6-bit. Calls spill evaluated arguments
+  to frame cells once `next_reg` reaches 56; spilled values are materialized
+  directly into `X10+` for the call and released afterwards. When any argument
+  is spilled, all remaining register arguments are spilled too, so loading
+  cells cannot clobber a later argument. `ka`, `dala`, `dalasi`, and
+  `tigadala` compile branch bodies into a reserved result register, and list
+  patterns reuse the source register for the cdr. Pathological car-position
+  pattern nesting can still exhaust the 64-register file and fails cleanly.
 - `tigadala` is the pattern-matching form: `(tigadala key (pattern body ...)
   ...)`. Patterns are `_`, literal atoms, unquoted binding symbols, `(plata
   datum)` quoted literals, `(? name [subpattern])`, and recursive list/dotted

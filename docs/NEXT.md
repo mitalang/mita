@@ -600,10 +600,24 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/match_test.rs`
 - [x] full `cargo test` green (549 tests)
 
+## R8.2 — register spilling and branch reuse (complete)
+
+- [x] evaluated call arguments spill to frame cells at 56 registers
+- [x] spilled cells are dropped after the call and act as GC roots while live
+- [x] mixed register/cell arguments normalize before materializing into `X10+`
+- [x] calls with 54 arguments and nested side effects keep values and order
+- [x] `ka` compiles both branches into a reserved result register
+- [x] `dala`, `dalasi`, and `tigadala` bodies reuse their result register
+- [x] flat list patterns reuse the source register for the cdr
+- [x] deep calls, `ka`, `dala`, `dalasi`, and `tigadala` compile at 300 levels
+- [x] pathological car-nested patterns still fail with the clean 64-register error
+- [x] permanent tests in `tests/register_test.rs`
+- [x] full `cargo test` green (555 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
-- R8.2: register spilling; native memory model
+- Native runtime memory model / GC
 - R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP, formatter
 - R11: package registry/download/version resolution, concurrency/async,

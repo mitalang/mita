@@ -15,6 +15,16 @@ enum UpvalueSource {
     Upvalue(u16),
 }
 
+#[derive(Clone, Copy)]
+enum ArgLoc {
+    Reg(u8),
+    Cell(u16),
+}
+
+/// Calls spill already-evaluated arguments to frame cells once register use
+/// reaches this point. The remaining registers cover the callee and result.
+const SPILL_THRESHOLD: u8 = 56;
+
 struct CaptureEnv {
     bindings: HashMap<String, UpvalueSource>,
 }
@@ -889,13 +899,18 @@ impl Compiler {
         let then_expr = rest.lawa();
         let else_expr = rest.kucha().lawa();
 
+        let result = self.alloc_temp();
+        self.next_reg = result.saturating_add(1);
         let test_reg = self.compile_expr(test_expr, false);
         let else_label = self.new_label();
-
         self.emit_branch_if_false(test_reg, &else_label);
-        let then_reg = self.compile_expr(then_expr, is_tail);
 
         if is_tail && !self.is_toplevel {
+            self.next_reg = result;
+            let then_reg = self.compile_expr(then_expr, is_tail);
+            if then_reg != result {
+                self.emit_mv(result, then_reg);
+            }
             let then_has_ret = self.func.bytecode.last()
                 .map(|i| {
                     let op = decode_op(*i);
@@ -903,10 +918,15 @@ impl Compiler {
                 })
                 .unwrap_or(false);
             if !then_has_ret {
-                self.emit_ret(then_reg);
+                self.emit_ret(result);
             }
+
             self.emit_label(&else_label);
+            self.next_reg = result;
             let else_reg = self.compile_expr(else_expr, is_tail);
+            if else_reg != result {
+                self.emit_mv(result, else_reg);
+            }
             let else_has_ret = self.func.bytecode.last()
                 .map(|i| {
                     let op = decode_op(*i);
@@ -914,20 +934,27 @@ impl Compiler {
                 })
                 .unwrap_or(false);
             if !else_has_ret {
-                self.emit_ret(else_reg);
+                self.emit_ret(result);
             }
-            return then_reg;
+            return result;
         }
 
         let end_label = self.new_label();
+        self.next_reg = result;
+        let then_reg = self.compile_expr(then_expr, is_tail);
+        if then_reg != result {
+            self.emit_mv(result, then_reg);
+        }
         self.emit_j(&end_label);
+
         self.emit_label(&else_label);
+        self.next_reg = result;
         let else_reg = self.compile_expr(else_expr, is_tail);
-        if then_reg != else_reg {
-            self.emit_mv(then_reg, else_reg);
+        if else_reg != result {
+            self.emit_mv(result, else_reg);
         }
         self.emit_label(&end_label);
-        then_reg
+        result
     }
 
     fn expr_list(items: Vec<Rc<Expr>>) -> Rc<Expr> {
@@ -1065,13 +1092,15 @@ impl Compiler {
     fn compile_case(&mut self, args: Rc<Expr>, _is_tail: bool) -> u8 {
         let key_expr = args.lawa();
         let clauses = args.kucha();
-        let key_reg = self.compile_expr(key_expr, false);
         let end = self.new_label();
         let result = self.alloc_temp();
         self.emit_mv(result, X0);
+        let key_reg = self.compile_expr(key_expr, false);
+        let clause_base = key_reg.saturating_add(1);
 
         let mut current = clauses;
         while !current.is_nil() {
+            self.next_reg = clause_base;
             let clause = current.lawa();
             let remaining = current.kucha();
             let head_is_else = clause
@@ -1117,6 +1146,7 @@ impl Compiler {
             }
             self.emit_j(&next_label);
             self.emit_label(&clause_label);
+            self.next_reg = result;
             let reg = self.compile_expr(expr, false);
             if reg != result {
                 self.emit_mv(result, reg);
@@ -1265,14 +1295,18 @@ impl Compiler {
                         return;
                     }
                 }
+                let base = self.next_reg;
                 let cons_check = self.emit_builtin1("upasi", value_reg);
                 self.emit_branch_if_false(cons_check, fail_label);
                 let car_reg = self.alloc_temp();
                 self.emit_car(car_reg, value_reg);
                 self.compile_match_pattern(lawa, car_reg, fail_label, saved, allocated);
-                let cdr_reg = self.alloc_temp();
-                self.emit_cdr(cdr_reg, value_reg);
-                self.compile_match_pattern(kucha, cdr_reg, fail_label, saved, allocated);
+                // The car match is complete; reclaim its temporaries and
+                // overwrite the source with the cdr so nested list patterns do
+                // not grow the register file.
+                self.next_reg = base;
+                self.emit_cdr(value_reg, value_reg);
+                self.compile_match_pattern(kucha, value_reg, fail_label, saved, allocated);
             }
         }
     }
@@ -1291,11 +1325,11 @@ impl Compiler {
         if args.is_nil() {
             panic!("tigadala: expected a value expression");
         }
-        let key_reg = self.compile_expr(args.lawa(), false);
         let end_label = self.new_label();
         let result = self.alloc_temp();
         self.emit_mv(result, X0);
-        let clause_base = self.next_reg;
+        let key_reg = self.compile_expr(args.lawa(), false);
+        let clause_base = key_reg.saturating_add(1);
 
         let mut current = args.kucha();
         while !current.is_nil() {
@@ -1330,6 +1364,7 @@ impl Compiler {
                 &mut saved,
                 &mut allocated,
             );
+            self.next_reg = result;
             let value = self.compile_progn(body, is_tail);
             for slot in &allocated {
                 self.emit_dropcell(*slot);
@@ -1488,6 +1523,7 @@ impl Compiler {
             let value_clause =
                 clause.is_atom() || (is_last_clause && Self::is_quote_form(&clause));
             if value_clause {
+                self.next_reg = result_reg;
                 let reg = self.compile_expr(clause, is_tail);
                 if reg != result_reg {
                     self.emit_mv(result_reg, reg);
@@ -1502,6 +1538,33 @@ impl Compiler {
                     if !has_ret {
                         self.emit_ret(result_reg);
                     }
+                }
+                break;
+            }
+
+            let head_is_else = clause
+                .lawa()
+                .get_atom()
+                .map(|tok| tok.text == "else")
+                .unwrap_or(false);
+            if head_is_else {
+                self.next_reg = result_reg;
+                let else_reg = self.compile_progn(clause.kucha(), is_tail);
+                if else_reg != result_reg {
+                    self.emit_mv(result_reg, else_reg);
+                }
+                if is_tail && !self.is_toplevel {
+                    let has_ret = self.func.bytecode.last()
+                        .map(|i| {
+                            let op = decode_op(*i);
+                            op == OP_TAIL || op == OP_RET
+                        })
+                        .unwrap_or(false);
+                    if !has_ret {
+                        self.emit_ret(result_reg);
+                    }
+                } else {
+                    self.emit_j(&end_label);
                 }
                 break;
             }
@@ -1521,6 +1584,7 @@ impl Compiler {
 
             self.emit_branch_if_false(test_reg, &next_label);
 
+            self.next_reg = result_reg;
             let then_reg = if rest.is_nil() {
                 self.compile_expr(clause.clone(), is_tail)
             } else {
@@ -1846,6 +1910,43 @@ impl Compiler {
         }
     }
 
+    fn spill_pending_args(&mut self, args: &mut [ArgLoc]) {
+        for arg in args {
+            if let ArgLoc::Reg(reg) = *arg {
+                let slot = self.alloc_local();
+                self.emit_storecell(slot, reg);
+                *arg = ArgLoc::Cell(slot);
+            }
+        }
+    }
+
+    fn materialize_args(&mut self, args: &mut [ArgLoc]) {
+        if args.iter().any(|arg| matches!(arg, ArgLoc::Cell(_))) {
+            // Mixed register/cell arguments need a uniform source: loading a
+            // cell into X10+ can otherwise overwrite a later register argument.
+            self.spill_pending_args(args);
+        }
+        for (index, arg) in args.iter().enumerate() {
+            let target = X10 + index as u8;
+            match *arg {
+                ArgLoc::Reg(reg) => {
+                    if reg != target {
+                        self.emit_mv(target, reg);
+                    }
+                }
+                ArgLoc::Cell(slot) => self.emit_loadcell(target, slot as u32),
+            }
+        }
+    }
+
+    fn drop_spilled_args(&mut self, args: &[ArgLoc]) {
+        for arg in args {
+            if let ArgLoc::Cell(slot) = arg {
+                self.emit_dropcell(*slot);
+            }
+        }
+    }
+
     fn compile_muhemovo(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
         if args.is_nil() {
             panic!("muhemovo: expected a target expression");
@@ -1866,40 +1967,41 @@ impl Compiler {
         );
 
         let target_reg = self.compile_expr(target_expr, false);
+        let args_base = self.next_reg;
 
         let mut argc = 0;
         let mut current = call_args;
-        let mut arg_regs = Vec::new();
+        let mut arg_locs = Vec::new();
         while !current.is_nil() {
             let arg_reg = self.compile_expr(current.lawa(), false);
-            arg_regs.push(arg_reg);
+            arg_locs.push(ArgLoc::Reg(arg_reg));
             argc += 1;
+            if self.next_reg >= SPILL_THRESHOLD {
+                self.spill_pending_args(&mut arg_locs);
+                self.next_reg = args_base;
+            }
             current = current.kucha();
         }
 
         let call_reg = if target_reg >= X10 && target_reg < X10 + argc as u8 {
-            for i in 0..argc {
-                if arg_regs[i] == X3 {
+            for arg in &mut arg_locs {
+                if let ArgLoc::Reg(X3) = *arg {
                     let scratch = self.alloc_temp();
                     self.emit_mv(scratch, X3);
-                    arg_regs[i] = scratch;
+                    *arg = ArgLoc::Reg(scratch);
                     break;
                 }
             }
             self.emit_mv(X3, target_reg);
             X3
         } else if is_tail && !self.is_toplevel && target_reg < X8 {
-            self.emit_mv(X20, target_reg);
-            X20
+            self.emit_mv(X9, target_reg);
+            X9
         } else {
             target_reg
         };
 
-        for (i, arg_reg) in arg_regs.iter().enumerate() {
-            if *arg_reg != X10 + i as u8 {
-                self.emit_mv(X10 + i as u8, *arg_reg);
-            }
-        }
+        self.materialize_args(&mut arg_locs);
 
         let result_reg = self.alloc_temp();
         if is_tail && !self.is_toplevel {
@@ -1907,6 +2009,7 @@ impl Compiler {
         } else {
             self.emit_call(result_reg, call_reg, argc as u8);
         }
+        self.drop_spilled_args(&arg_locs);
         self.next_reg = result_reg.saturating_add(1);
         result_reg
     }
@@ -1924,13 +2027,18 @@ impl Compiler {
             declared_argc
         );
 
+        let args_base = self.next_reg;
         let mut argc = 0;
         let mut current = args;
-        let mut arg_regs = Vec::new();
+        let mut arg_locs = Vec::new();
         while !current.is_nil() {
             let arg_reg = self.compile_expr(current.lawa(), false);
-            arg_regs.push(arg_reg);
+            arg_locs.push(ArgLoc::Reg(arg_reg));
             argc += 1;
+            if self.next_reg >= SPILL_THRESHOLD {
+                self.spill_pending_args(&mut arg_locs);
+                self.next_reg = args_base;
+            }
             current = current.kucha();
         }
 
@@ -1966,38 +2074,35 @@ impl Compiler {
 
         let call_reg = if func_reg >= X10 && func_reg < X10 + argc as u8 {
             // If any arg is in X3, move it out first since we'll clobber X3
-            for i in 0..argc {
-                if arg_regs[i] == X3 {
+            for arg in &mut arg_locs {
+                if let ArgLoc::Reg(X3) = *arg {
                     let scratch = self.alloc_temp();
                     self.emit_mv(scratch, X3);
-                    arg_regs[i] = scratch;
+                    *arg = ArgLoc::Reg(scratch);
                     break;
                 }
             }
             self.emit_mv(X3, func_reg);
             X3
         } else if is_tail && !self.is_toplevel && func_reg < X8 {
-            // For tail calls, ensure func_reg is in saved register range
-            // so it's preserved across intermediate calls in the same frame
-            let saved_reg = X20;
-            self.emit_mv(saved_reg, func_reg);
-            saved_reg
+            // For tail calls, keep the callee out of the argument range.
+            self.emit_mv(X9, func_reg);
+            X9
         } else {
             func_reg
         };
 
-        for (i, arg_reg) in arg_regs.iter().enumerate() {
-            if *arg_reg != X10 + i as u8 {
-                self.emit_mv(X10 + i as u8, *arg_reg);
-            }
-        }
+        self.materialize_args(&mut arg_locs);
 
+        // Arguments now live in X10+; only the result is live after the call.
+        self.next_reg = args_base;
         let result_reg = self.alloc_temp();
         if is_tail && !self.is_toplevel {
             self.emit_tail(call_reg, argc as u8);
         } else {
             self.emit_call(result_reg, call_reg, argc as u8);
         }
+        self.drop_spilled_args(&arg_locs);
         // Argument and callee temporaries are dead once the call returns;
         // only the result register stays live.
         self.next_reg = result_reg.saturating_add(1);

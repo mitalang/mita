@@ -65,13 +65,103 @@ fn sequential_forms_reuse_temporaries() {
 }
 
 #[test]
-fn deeply_nested_expressions_fail_cleanly() {
-    let mut source = String::from("1");
-    for _ in 0..200 {
+fn deeply_nested_expressions_spill_instead_of_failing() {
+    let mut source = String::from("0");
+    for _ in 0..500 {
         source = format!("(celi 1 {})", source);
     }
-    let err = eval_vm_result(&source).expect_err("expected register exhaustion");
+    assert_eq!(eval_vm(&source), "500");
+
+    let mut source = String::from("0");
+    for _ in 0..500 {
+        source = format!("(celi {} 1)", source);
+    }
+    assert_eq!(eval_vm(&source), "500");
+}
+
+#[test]
+fn deep_nesting_keeps_left_to_right_value_order() {
+    let mut nested = String::from("0");
+    for _ in 0..200 {
+        nested = format!("(celi (in (movo n (celi n 1)) 1) {})", nested);
+    }
+    let source = format!("(movo n 0)\n(in\n {}\n (celi n 0))", nested);
+    assert_eq!(eval_vm(&source), "200");
+}
+
+#[test]
+fn deeply_nested_control_flow_reuses_registers() {
+    let mut source = String::from("0");
+    for _ in 0..300 {
+        source = format!("(ka da 1 {})", source);
+    }
+    assert_eq!(eval_vm(&source), "1");
+
+    let mut source = String::from("0");
+    for _ in 0..300 {
+        source = format!("(dala (nye 1) (else {}))", source);
+    }
+    assert_eq!(eval_vm(&source), "0");
+}
+
+#[test]
+fn deeply_nested_case_and_match_reuse_result_registers() {
+    let mut source = String::from("0");
+    for _ in 0..300 {
+        source = format!("(dalasi 1 ((1) {}) (else 0))", source);
+    }
+    assert_eq!(eval_vm(&source), "0");
+
+    let mut source = String::from("0");
+    for _ in 0..300 {
+        source = format!("(tigadala 1 (1 {}) (else 0))", source);
+    }
+    assert_eq!(eval_vm(&source), "0");
+}
+
+#[test]
+fn long_flat_list_patterns_compile() {
+    let n = 200;
+    let key = vec!["1"; n].join(" ");
+    let pattern = vec!["1"; n].join(" ");
+    assert_eq!(
+        eval_vm(&format!(
+            "(tigadala '({key}) (({pattern}) 'deep) (else 'no))"
+        )),
+        "deep"
+    );
+}
+
+#[test]
+fn pathological_car_nested_patterns_still_fail_cleanly() {
+    let mut pattern = String::from("_");
+    for _ in 0..200 {
+        pattern = format!("(1 {})", pattern);
+    }
+    let err = eval_vm_result(&format!(
+        "(tigadala '(1 1 1 1) ({pattern} 'deep) (else 'no))"
+    ))
+    .expect_err("expected register exhaustion");
     assert!(err.contains("registers"), "unexpected: {err}");
+}
+
+#[test]
+fn calls_with_54_spilled_arguments_keep_values() {
+    let args: Vec<String> = (1..=54).map(|n| n.to_string()).collect();
+    assert_eq!(
+        eval_vm(&format!("(vector {})", args.join(" "))),
+        format!(
+            "#({})",
+            (1..=54)
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+    );
+    assert_eq!(
+        eval_vm(&format!("(muhemovo celi {})", args.join(" "))),
+        "1485"
+    );
 }
 
 #[test]
