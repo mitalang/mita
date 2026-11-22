@@ -157,7 +157,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] Package registry/download/version resolution (`pkg install`, `mita.lock`)
 - [x] R11.5: non-blocking HTTP server (`sys_wait_readable`, read timeouts)
 - [x] R11.6: process-based concurrency (`sys_spawn`/`sys_waitpid`) plus async I/O
-- [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
+- [x] R11.7: Windows/macOS compile support; Unix-only builtins return clean `platform` errors
 
 ## Execution rule
 

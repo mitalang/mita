@@ -816,6 +816,19 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/concurrency_test.rs`
 - [x] full `cargo test` green (620 tests)
 
+## R11.7 — Windows/macOS compile support (complete)
+
+- [x] `cargo check --target x86_64-pc-windows-gnu --all-targets`
+- [x] `cargo check --target x86_64-apple-darwin --all-targets`
+- [x] CI matrix checks macOS and Windows with `cargo check --all-targets`
+- [x] pure-Rust UTC/CLF date formatting removes libc time dependencies
+- [x] Unix-only builtins are cfg-gated: `syscall`, uid/gid/ppid, signals,
+      `sys_spawn`/`sys_waitpid`, poll timeouts, and POSIX regex
+- [x] non-Unix builds register clean `platform` stubs for those builtins
+- [x] core VM, compiler, files, strings, JSON, sockets, HTTP, packages, LSP,
+      formatter, debugger, and GC compile on all three platforms
+- [x] full Linux `cargo test` green (620 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R11: Windows/macOS support
+- None.

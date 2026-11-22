@@ -29,3 +29,15 @@ jobs:
     
     - name: Run tests
       run: cargo test --verbose
+
+  platform-check:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+    - name: Check all targets
+      run: cargo check --all-targets --verbose

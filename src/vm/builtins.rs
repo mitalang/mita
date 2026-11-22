@@ -71,16 +71,26 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("upasi", builtin_consp);
     vm.register_builtin("unusi", builtin_atom);
     vm.register_builtin("nyasi", builtin_null);
+    #[cfg(unix)]
     vm.register_builtin("syscall", builtin_syscall);
+    #[cfg(unix)]
     vm.register_builtin("sys_getpid", builtin_sys_getpid);
+    #[cfg(unix)]
     vm.register_builtin("sys_getppid", builtin_sys_getppid);
+    #[cfg(unix)]
     vm.register_builtin("sys_getuid", builtin_sys_getuid);
+    #[cfg(unix)]
     vm.register_builtin("sys_geteuid", builtin_sys_geteuid);
+    #[cfg(unix)]
     vm.register_builtin("sys_getgid", builtin_sys_getgid);
+    #[cfg(unix)]
     vm.register_builtin("sys_getegid", builtin_sys_getegid);
+    #[cfg(unix)]
     vm.register_builtin("sys_kill", builtin_sys_kill);
+    #[cfg(unix)]
     vm.register_builtin("sys_raise", builtin_sys_raise);
     vm.register_builtin("sys_exit", builtin_sys_exit);
+    #[cfg(unix)]
     vm.register_builtin("sys_sigaction", builtin_sys_sigaction);
     vm.register_builtin("sys_read_file", builtin_read_file);
     vm.register_builtin("sys_file_exists", builtin_file_exists);
@@ -179,9 +189,13 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_utc_time", builtin_utc_time);
     vm.register_builtin("json-parse", builtin_json_parse);
     vm.register_builtin("json-stringify", builtin_json_stringify);
+    #[cfg(unix)]
     vm.register_builtin("regex-match?", builtin_regex_match);
+    #[cfg(unix)]
     vm.register_builtin("regex-find", builtin_regex_find);
+    #[cfg(unix)]
     vm.register_builtin("regex-replace", builtin_regex_replace);
+    #[cfg(unix)]
     vm.register_builtin("regex-split", builtin_regex_split);
     vm.register_builtin("pupu", builtin_gc);
     vm.register_builtin("pupumani", builtin_gc_count);
@@ -192,8 +206,22 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("pupudomu", builtin_gc_background);
     vm.register_builtin("kw-ref", builtin_kw_ref);
     vm.register_builtin("sys_set_nonblocking", builtin_sys_set_nonblocking);
+    #[cfg(unix)]
     vm.register_builtin("sys_wait_readable", builtin_sys_wait_readable);
+    #[cfg(unix)]
+    #[cfg(unix)]
     vm.register_builtin("sys_read_http_timeout", builtin_sys_read_http_timeout);
+    #[cfg(not(unix))]
+    {
+        for name in [
+            "syscall", "sys_getpid", "sys_getppid", "sys_getuid", "sys_geteuid",
+            "sys_getgid", "sys_getegid", "sys_kill", "sys_raise", "sys_sigaction",
+            "sys_spawn", "sys_waitpid", "sys_wait_readable", "sys_read_http_timeout",
+            "regex-match?", "regex-find", "regex-replace", "regex-split",
+        ] {
+            vm.register_builtin(name, builtin_platform_unavailable);
+        }
+    }
     vm.register_builtin("ratio", builtin_ratio);
     vm.register_builtin("rational?", builtin_rational_p);
     vm.register_builtin("numerator", builtin_numerator);
@@ -205,7 +233,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("conjugate", builtin_conjugate);
     vm.register_builtin("bigint", builtin_bigint);
     vm.register_builtin("bignum?", builtin_bignum_p);
+    #[cfg(unix)]
     vm.register_builtin("sys_spawn", builtin_sys_spawn);
+    #[cfg(unix)]
     vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
 }
 
@@ -341,12 +371,14 @@ fn builtin_sys_args(vm: &mut VM, _args: &[Value]) -> Value {
     list
 }
 
+#[cfg(unix)]
 fn syscall_arg(args: &[Value], index: usize) -> libc::c_long {
     args.get(index)
         .map(|value| value.as_number() as libc::c_long)
         .unwrap_or(0)
 }
 
+#[cfg(unix)]
 fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
     if args.is_empty() {
         runtime_error("io", format!("syscall expects at least 1 argument"));
@@ -354,7 +386,10 @@ fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() > 7 {
         runtime_error("io", format!("syscall supports at most 7 arguments, got {}", args.len()));
     }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     let nr = args[0].as_number() as libc::c_long;
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let nr = args[0].as_number() as libc::c_int;
     let result = unsafe {
         libc::syscall(
             nr,
@@ -369,30 +404,37 @@ fn builtin_syscall(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Number(result as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_getpid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::getpid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_getppid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::getppid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_getuid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::getuid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_geteuid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::geteuid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_getgid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::getgid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_getegid(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::Number(unsafe { libc::getegid() } as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_kill(_vm: &mut VM, args: &[Value]) -> Value {
     let pid = args[0].as_number() as libc::pid_t;
     let sig = args[1].as_number() as libc::c_int;
@@ -403,6 +445,7 @@ fn builtin_sys_kill(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Nil
 }
 
+#[cfg(unix)]
 fn builtin_sys_raise(_vm: &mut VM, args: &[Value]) -> Value {
     let sig = args[0].as_number() as libc::c_int;
     let result = unsafe { libc::raise(sig) };
@@ -413,10 +456,11 @@ fn builtin_sys_raise(_vm: &mut VM, args: &[Value]) -> Value {
 }
 
 fn builtin_sys_exit(_vm: &mut VM, args: &[Value]) -> Value {
-    let code = args[0].as_number() as libc::c_int;
-    unsafe { libc::_exit(code) }
+    let code = args[0].as_number() as i32;
+    std::process::exit(code)
 }
 
+#[cfg(unix)]
 fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 3 {
         runtime_error("io", format!("sigaction expects 3 arguments"));
@@ -437,6 +481,11 @@ fn builtin_sys_sigaction(vm: &mut VM, args: &[Value]) -> Value {
         runtime_error("io", format!("sigaction: {}", error));
     }
     Value::Nil
+}
+
+#[cfg(not(unix))]
+fn builtin_platform_unavailable(_vm: &mut VM, _args: &[Value]) -> Value {
+    runtime_error("platform", "this builtin is not supported on this platform")
 }
 
 fn compare_numbers(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
@@ -811,25 +860,45 @@ fn builtin_sys_peer_addr(vm: &mut VM, args: &[Value]) -> Value {
     }
 }
 
-/// Current local time in Common Log Format, e.g. `17/Nov/2026:15:30:00 +0000`.
+/// Converts Unix seconds to UTC Y/M/D/H/M/S using the civil-from-days algorithm.
+fn utc_parts(seconds: i64) -> (i64, u32, u32, u32, u32, u32) {
+    let days = seconds.div_euclid(86_400);
+    let rem = seconds.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    year += if month <= 2 { 1 } else { 0 };
+    let hour = rem / 3_600;
+    let minute = (rem % 3_600) / 60;
+    let second = rem % 60;
+    (year, month as u32, day as u32, hour as u32, minute as u32, second as u32)
+}
+
+/// Current UTC time in Common Log Format, e.g. `17/Nov/2026:15:30:00 +0000`.
 fn clf_time() -> String {
-    const FALLBACK: &str = "01/Jan/1970:00:00:00 +0000";
-    unsafe {
-        let now = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&now, &mut tm).is_null() {
-            return FALLBACK.to_string();
-        }
-        let fmt = CString::new("%d/%b/%Y:%H:%M:%S %z").unwrap();
-        let mut buf = [0 as libc::c_char; 64];
-        let written = libc::strftime(buf.as_mut_ptr(), buf.len(), fmt.as_ptr(), &tm);
-        if written == 0 {
-            return FALLBACK.to_string();
-        }
-        CStr::from_ptr(buf.as_ptr())
-            .to_string_lossy()
-            .into_owned()
-    }
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    let (year, month, day, hour, minute, second) = utc_parts(seconds);
+    format!(
+        "{:02}/{}/{:04}:{:02}:{:02}:{:02} +0000",
+        day,
+        MONTHS[(month - 1) as usize],
+        year,
+        hour,
+        minute,
+        second
+    )
 }
 
 fn builtin_time_clf(_vm: &mut VM, _args: &[Value]) -> Value {
@@ -2993,19 +3062,15 @@ fn builtin_utc_time(_vm: &mut VM, args: &[Value]) -> Value {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs() as libc::time_t;
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    let ok = unsafe { !libc::gmtime_r(&seconds, &mut tm).is_null() };
-    if !ok {
-        runtime_error("io", "sys_utc_time: gmtime_r failed");
-    }
+        .as_secs() as i64;
+    let (year, month, day, hour, minute, second) = utc_parts(seconds);
     Value::new_vector(vec![
-        Value::Number((tm.tm_year + 1900) as i64),
-        Value::Number((tm.tm_mon + 1) as i64),
-        Value::Number(tm.tm_mday as i64),
-        Value::Number(tm.tm_hour as i64),
-        Value::Number(tm.tm_min as i64),
-        Value::Number(tm.tm_sec as i64),
+        Value::Number(year),
+        Value::Number(month as i64),
+        Value::Number(day as i64),
+        Value::Number(hour as i64),
+        Value::Number(minute as i64),
+        Value::Number(second as i64),
     ])
 }
 
@@ -3323,16 +3388,19 @@ fn builtin_json_stringify(_vm: &mut VM, args: &[Value]) -> Value {
     Value::String(json_stringify_value(&args[0], 0).into())
 }
 
+#[cfg(unix)]
 struct PosixRegex {
     re: libc::regex_t,
 }
 
+#[cfg(unix)]
 impl Drop for PosixRegex {
     fn drop(&mut self) {
         unsafe { libc::regfree(&mut self.re) };
     }
 }
 
+#[cfg(unix)]
 fn compile_regex(pattern: &str) -> PosixRegex {
     let c_pattern = CString::new(pattern)
         .unwrap_or_else(|_| runtime_error("regex", "pattern contains NUL"));
@@ -3350,6 +3418,7 @@ fn compile_regex(pattern: &str) -> PosixRegex {
     PosixRegex { re }
 }
 
+#[cfg(unix)]
 fn regex_exec(regex: &PosixRegex, text: &str, offset: usize) -> Option<(usize, usize)> {
     let bytes = text.as_bytes();
     if offset > bytes.len() {
@@ -3376,6 +3445,7 @@ fn regex_exec(regex: &PosixRegex, text: &str, offset: usize) -> Option<(usize, u
     ))
 }
 
+#[cfg(unix)]
 fn builtin_regex_match(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("regex-match?", "exactly 2 arguments", args.len());
@@ -3386,6 +3456,7 @@ fn builtin_regex_match(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Bool(regex_exec(&regex, text, 0).is_some())
 }
 
+#[cfg(unix)]
 fn builtin_regex_find(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("regex-find", "exactly 2 arguments", args.len());
@@ -3403,6 +3474,7 @@ fn builtin_regex_find(_vm: &mut VM, args: &[Value]) -> Value {
     }
 }
 
+#[cfg(unix)]
 fn builtin_regex_replace(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 3 {
         arity_error("regex-replace", "exactly 3 arguments", args.len());
@@ -3438,6 +3510,7 @@ fn builtin_regex_replace(_vm: &mut VM, args: &[Value]) -> Value {
     Value::String(out.into())
 }
 
+#[cfg(unix)]
 fn builtin_regex_split(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("regex-split", "exactly 2 arguments", args.len());
@@ -3555,6 +3628,7 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Nil
 }
 
+#[cfg(unix)]
 fn builtin_sys_spawn(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("sys_spawn", "exactly 1 argument", args.len());
@@ -3578,6 +3652,7 @@ fn builtin_sys_spawn(vm: &mut VM, args: &[Value]) -> Value {
     Value::Number(pid as i64)
 }
 
+#[cfg(unix)]
 fn builtin_sys_waitpid(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("sys_waitpid", "exactly 1 argument", args.len());
@@ -3705,6 +3780,7 @@ fn builtin_sys_set_nonblocking(vm: &mut VM, args: &[Value]) -> Value {
     }
 }
 
+#[cfg(unix)]
 fn builtin_sys_wait_readable(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("sys_wait_readable", "exactly 2 arguments", args.len());
@@ -3749,6 +3825,7 @@ fn builtin_sys_wait_readable(vm: &mut VM, args: &[Value]) -> Value {
     Value::Bool(result > 0 && (poll_fd.revents & libc::POLLIN) != 0)
 }
 
+#[cfg(unix)]
 fn builtin_sys_read_http_timeout(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
         arity_error("sys_read_http_timeout", "exactly 2 arguments", args.len());

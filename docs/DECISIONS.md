@@ -134,6 +134,12 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Cross-platform support is compile-first: Unix-only facilities (`syscall`,
+  uid/gid, signals, fork/waitpid, poll-based socket waits, POSIX regex) are
+  `#[cfg(unix)]`; non-Unix builds register stubs that raise a clean
+  `(error "platform" ...)`. Core VM, compiler, files, strings, JSON, `std::net`
+  sockets, HTTP helpers, packages, tooling, and GC use std and compile on
+  Windows/macOS. CI runs `cargo check --all-targets` on macOS and Windows.
 - Concurrency is process-based rather than shared-memory threads: `sys_spawn`
   forks the VM and runs a zero-argument closure in the child, and
   `sys_waitpid` collects its exit code. This preserves `Rc`-based VM safety and

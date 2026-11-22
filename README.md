@@ -113,6 +113,13 @@ mita build --target aarch64-unknown-linux-gnu app.mita -o app-arm64
 mita build --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
 ```
 
+The VM, compiler, standard library, formatter, LSP, debugger, package tools,
+and GC are portable Rust and compile on Linux, macOS, and Windows. Unix-only
+facilities (`syscall`, uid/gid, signals, `sys_spawn`/`sys_waitpid`, poll-based
+socket waits, POSIX regex) are disabled on Windows with clean `platform`
+errors. Native `mita build` targets Linux ELF and requires the LLVM toolchain
+below.
+
 Requirements:
 
 - `mlir-translate`, `llc`, `clang`, and `ld.lld` from LLVM/MLIR 19 (`apt install llvm-19 mlir-19-tools clang-19 lld-19`), on PATH or in `/usr/lib/llvm-19/bin`.
