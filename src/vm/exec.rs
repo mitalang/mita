@@ -369,6 +369,8 @@ impl VM {
                 OP_CONS => {
                     let car = self.reg(decode_rs1(inst)).clone();
                     let cdr = self.reg(decode_rs2(inst)).clone();
+                    crate::vm::gc::shade_value(&car);
+                    crate::vm::gc::shade_value(&cdr);
                     self.set_reg(decode_rd(inst), Value::Cons(Rc::new((car, cdr))));
                 }
                 OP_CAR => {

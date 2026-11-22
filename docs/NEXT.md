@@ -562,6 +562,17 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green (530 tests)
 - [ ] R8.2f: fully barrier-driven concurrent marking without final remark
 
+## R8.2f — barrier-driven concurrent marking (complete)
+
+- [x] shared graph with a background marker thread
+- [x] write barriers add/shade new values directly into the graph
+- [x] allocations during marking are shaded on registration
+- [x] `pupusada` joins and sweeps without a final remark
+- [x] cons construction shades its children
+- [x] thread-local background state avoids cross-VM interference
+- [x] permanent tests in `tests/gc_concurrent_test.rs`
+- [x] full `cargo test` green (534 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex

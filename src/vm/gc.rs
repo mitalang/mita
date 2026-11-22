@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 use crate::vm::value::{HashKey, StructValue, Value};
@@ -71,24 +71,28 @@ fn shade_node(node: &GcNode) {
 pub fn register_vector(rc: &Rc<RefCell<Vec<Value>>>) {
     let node = GcNode::Vector(rc.clone());
     shade_node(&node);
+    shade_value(&Value::Vector(rc.clone()));
     NODES.with(|nodes| nodes.borrow_mut().push(node));
 }
 
 pub fn register_hash_table(rc: &Rc<RefCell<HashStore>>) {
     let node = GcNode::HashTable(rc.clone());
     shade_node(&node);
+    shade_value(&Value::HashTable(rc.clone()));
     NODES.with(|nodes| nodes.borrow_mut().push(node));
 }
 
 pub fn register_struct(rc: &Rc<RefCell<StructValue>>) {
     let node = GcNode::Struct(rc.clone());
     shade_node(&node);
+    shade_value(&Value::Struct(rc.clone()));
     NODES.with(|nodes| nodes.borrow_mut().push(node));
 }
 
 pub fn register_cell(rc: &Rc<RefCell<Value>>) {
     let node = GcNode::Cell(rc.clone());
     shade_node(&node);
+    shade_cell(rc);
     NODES.with(|nodes| nodes.borrow_mut().push(node));
 }
 
@@ -164,12 +168,23 @@ pub fn tracked_count() -> usize {
 }
 
 /// Shade a value written while incremental marking is active.
+pub fn shade_cell(cell: &Rc<RefCell<Value>>) {
+    let graph = BACKGROUND_GRAPH.with(|slot| slot.borrow().clone());
+    if let Some(graph) = graph {
+        graph.lock().unwrap().add_cell(cell);
+    }
+}
+
 pub fn shade_value(value: &Value) {
     MARK.with(|slot| {
         if let Some(state) = slot.borrow_mut().as_mut() {
             state.worklist.push(value.clone());
         }
     });
+    let graph = BACKGROUND_GRAPH.with(|slot| slot.borrow().clone());
+    if let Some(graph) = graph {
+        graph.lock().unwrap().add_value(value);
+    }
 }
 
 pub fn start_marking(roots: &[Value]) -> usize {
@@ -437,49 +452,306 @@ pub fn collect_parallel(roots: &[Value], thread_limit: usize) -> usize {
     sweep(&marked_addresses(&marked, &graph.addresses))
 }
 
-struct BackgroundState {
-    handle: JoinHandle<()>,
+struct SharedNode {
+    address: usize,
+    children: Vec<usize>,
+    marked: bool,
+    queued: bool,
 }
 
-static BACKGROUND: Mutex<Option<BackgroundState>> = Mutex::new(None);
+struct SharedGraph {
+    nodes: Vec<SharedNode>,
+    index: HashMap<usize, usize>,
+    worklist: Vec<usize>,
+    stop: bool,
+}
+
+impl SharedGraph {
+    fn from_snapshot(snapshot: Graph) -> Self {
+        let mut nodes = Vec::with_capacity(snapshot.addresses.len());
+        for (index, address) in snapshot.addresses.iter().enumerate() {
+            nodes.push(SharedNode {
+                address: *address,
+                children: snapshot.adjacency[index].clone(),
+                marked: false,
+                queued: false,
+            });
+        }
+        let mut graph = SharedGraph {
+            nodes,
+            index: snapshot
+                .addresses
+                .iter()
+                .enumerate()
+                .map(|(index, address)| (*address, index))
+                .collect(),
+            worklist: Vec::new(),
+            stop: false,
+        };
+        for root in snapshot.roots {
+            graph.enqueue(root);
+        }
+        graph
+    }
+
+    fn enqueue(&mut self, index: usize) {
+        if index >= self.nodes.len() {
+            return;
+        }
+        let node = &mut self.nodes[index];
+        if !node.marked && !node.queued {
+            node.queued = true;
+            self.worklist.push(index);
+        }
+    }
+
+    fn add_cell(&mut self, cell: &Rc<RefCell<Value>>) -> usize {
+        let address = Rc::as_ptr(cell) as usize;
+        if let Some(&index) = self.index.get(&address) {
+            self.enqueue(index);
+            return index;
+        }
+        let index = self.nodes.len();
+        self.nodes.push(SharedNode {
+            address,
+            children: Vec::new(),
+            marked: false,
+            queued: false,
+        });
+        self.index.insert(address, index);
+        let value = cell.borrow().clone();
+        if let Some(child) = self.add_value(&value) {
+            self.nodes[index].children.push(child);
+        }
+        self.enqueue(index);
+        index
+    }
+
+    fn add_value(&mut self, value: &Value) -> Option<usize> {
+        match value {
+            Value::Cons(pair) => {
+                let address = Rc::as_ptr(pair) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                if let Some(child) = self.add_value(&pair.0) {
+                    children.push(child);
+                }
+                if let Some(child) = self.add_value(&pair.1) {
+                    children.push(child);
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            Value::Vector(items) => {
+                let address = Rc::as_ptr(items) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                for item in items.borrow().iter() {
+                    if let Some(child) = self.add_value(item) {
+                        children.push(child);
+                    }
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            Value::HashTable(table) => {
+                let address = Rc::as_ptr(table) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                for value in table.borrow().values() {
+                    if let Some(child) = self.add_value(value) {
+                        children.push(child);
+                    }
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            Value::Struct(record) => {
+                let address = Rc::as_ptr(record) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                for field in record.borrow().fields.iter() {
+                    if let Some(child) = self.add_value(field) {
+                        children.push(child);
+                    }
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            Value::Closure(closure) => {
+                let address = Rc::as_ptr(closure) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                for cell in &closure.upvalues {
+                    children.push(self.add_cell(cell));
+                }
+                for value in &closure.func.const_pool {
+                    if let Some(child) = self.add_value(value) {
+                        children.push(child);
+                    }
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            _ => None,
+        }
+    }
+
+    fn marked_addresses(&self) -> HashSet<usize> {
+        self.nodes
+            .iter()
+            .filter(|node| node.marked)
+            .map(|node| node.address)
+            .collect()
+    }
+}
+
+struct BackgroundState {
+    handle: JoinHandle<()>,
+    graph: Arc<Mutex<SharedGraph>>,
+    condvar: Arc<Condvar>,
+}
+
+thread_local! {
+    static BACKGROUND: RefCell<Option<BackgroundState>> = RefCell::new(None);
+    static BACKGROUND_GRAPH: RefCell<Option<Arc<Mutex<SharedGraph>>>> = RefCell::new(None);
+}
+
+fn background_mark(graph: Arc<Mutex<SharedGraph>>, condvar: Arc<Condvar>) {
+    loop {
+        let mut guard = graph.lock().unwrap();
+        let node = loop {
+            if let Some(node) = guard.worklist.pop() {
+                break Some(node);
+            }
+            if guard.stop {
+                break None;
+            }
+            guard = condvar.wait(guard).unwrap();
+        };
+        let Some(node) = node else {
+            return;
+        };
+        let children = guard.nodes[node].children.clone();
+        guard.nodes[node].marked = true;
+        guard.nodes[node].queued = false;
+        for child in children {
+            guard.enqueue(child);
+        }
+    }
+}
 
 fn join_background() {
-    let state = BACKGROUND.lock().unwrap().take();
+    let state = BACKGROUND.with(|slot| slot.borrow_mut().take());
     if let Some(state) = state {
+        BACKGROUND_GRAPH.with(|slot| slot.borrow_mut().take());
+        {
+            let mut graph = state.graph.lock().unwrap();
+            graph.stop = true;
+            state.condvar.notify_all();
+        }
         let _ = state.handle.join();
     }
 }
 
-/// Starts a background marker over a snapshot. The mutator may continue while
-/// the worker traverses the snapshot; `finish_background` performs a final
-/// stop-the-world remark before sweeping.
+/// Starts a barrier-driven background marker. Mutator writes shade values into
+/// the shared graph while the worker marks it; `finish_background` only joins
+/// and sweeps, with no final remark.
 pub fn start_background(roots: &[Value]) -> usize {
     join_background();
-    let graph = build_graph(roots);
-    let pending = graph.roots.len();
-    let marked: Arc<Vec<AtomicBool>> = Arc::new(
-        (0..graph.adjacency.len())
-            .map(|_| AtomicBool::new(false))
-            .collect(),
-    );
-    let handle = std::thread::spawn(move || {
-        mark_graph(
-            graph.adjacency.clone(),
-            Arc::new(graph.roots.clone()),
-            marked,
-            1,
-        );
+    let snapshot = build_graph(roots);
+    let pending = snapshot.roots.len();
+    let shared = SharedGraph::from_snapshot(snapshot);
+    let graph = Arc::new(Mutex::new(shared));
+    let condvar = Arc::new(Condvar::new());
+    let handle = {
+        let graph = graph.clone();
+        let condvar = condvar.clone();
+        std::thread::spawn(move || background_mark(graph, condvar))
+    };
+    BACKGROUND_GRAPH.with(|slot| *slot.borrow_mut() = Some(graph.clone()));
+    BACKGROUND.with(|slot| {
+        *slot.borrow_mut() = Some(BackgroundState {
+            handle,
+            graph,
+            condvar,
+        });
     });
-    *BACKGROUND.lock().unwrap() = Some(BackgroundState { handle });
     pending
 }
 
-pub fn finish_background(roots: &[Value]) -> Option<usize> {
-    let state = BACKGROUND.lock().unwrap().take()?;
-    let _ = state.handle.join();
-    let mut marked = HashSet::new();
-    for root in roots {
-        trace_value(root, &mut marked);
+pub fn finish_background(_roots: &[Value]) -> Option<usize> {
+    let state = BACKGROUND.with(|slot| slot.borrow_mut().take())?;
+    BACKGROUND_GRAPH.with(|slot| slot.borrow_mut().take());
+    {
+        let mut graph = state.graph.lock().unwrap();
+        graph.stop = true;
+        state.condvar.notify_all();
     }
-    Some(sweep(&marked))
+    let _ = state.handle.join();
+    let addresses = {
+        let graph = state.graph.lock().unwrap();
+        graph.marked_addresses()
+    };
+    Some(sweep(&addresses))
 }

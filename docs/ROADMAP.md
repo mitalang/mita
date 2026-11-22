@@ -110,8 +110,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R8.2b: strong arena + non-moving mark-sweep
 - [x] R8.2c: incremental tri-color marking + write barriers
 - [x] R8.2d: stop-the-world parallel marker threads (`pupukuzi`)
-- [x] R8.2e: background marker thread + final stop-the-world remark
-- [ ] R8.2f: fully barrier-driven concurrent marking without final remark
+- [x] R8.2e: background marker thread (initial snapshot implementation)
+- [x] R8.2f: barrier-driven concurrent marking without final remark
 - [ ] Memory model for native runtime (deferred)
 - [x] Benchmark smoke tests and 30s regression thresholds
 
