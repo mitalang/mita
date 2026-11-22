@@ -38,8 +38,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] `module` wrapper and qualified `module/name` globals
 - [x] Module-local name resolution and mutual recursion
 - [x] `import` / `export` / relative-path loading / cache
-- [ ] R3.5: Module-scoped macros
-- [ ] R3.5: Split `odomu.mita` into importable modules
+- [x] R3.5a: Module-scoped macros
+- [ ] R3.5b: Split `odomu.mita` into importable modules (deferred)
 - [x] R3 core complete
 
 ### R4. Numeric tower

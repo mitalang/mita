@@ -513,8 +513,10 @@ math/pi          ; => 3
 - `(import "path")` resolves against the CWD first, then each directory in
   `MITA_PATH` (colon-separated). Imports are cached by canonical path, so the
   same file is compiled once.
-- `(export ...)` is accepted but visibility is not enforced. Macros are
-  currently global, not module-scoped.
+- `(export ...)` is accepted but visibility is not enforced.
+- `defmacro` inside a module is scoped to that module and callable outside as
+  `module/name`. Unqualified calls inside the module prefer its own macro, then
+  fall back to global macros.
 - Modules are VM-only; tree and native do not support them.
 
 ### Macros (VM)

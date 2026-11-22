@@ -100,6 +100,9 @@ and the roadmap, write it down here, and continue.
   change execution.
 - Module macros are keyed by `module/name`; unqualified resolution checks the
   current module first, then global macros.
+- Output-string ports are mutable buffers with explicit `write-to`/
+  `display-to`/`write-string` append operations. File and input ports are
+  deferred.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

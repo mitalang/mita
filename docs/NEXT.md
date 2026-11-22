@@ -301,27 +301,40 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/dump_test.rs`
 - [x] full `cargo test` green, commit with R10.3
 
-## Next: R3.5 — module-scoped macros
+## R3.5a — module-scoped macros (complete)
 
-Scope `defmacro` definitions to the enclosing `module`.
+- [x] module `defmacro` definitions are keyed as `module/name`
+- [x] unqualified calls prefer the current module, then global macros
+- [x] same short name in different modules does not collide
+- [x] qualified `module/name` macro calls work outside and across modules
+- [x] global macros still work inside modules
+- [x] permanent tests in `tests/module_macro_test.rs`
+- [x] full `cargo test` green, commit with R3.5a
 
-- A `defmacro` inside `(module m ...)` is stored as `m/name`.
-- Unqualified macro calls inside module `m` resolve to `m/name` first, then to
-  global macros.
-- Outside the module, the macro is available as `(m/name ...)`.
-- Top-level `defmacro` remains global.
-- Macros defined in one module must not shadow an unrelated module's macro with
-  the same short name.
-- Existing macro tests and `odomu.mita` behavior must stay green.
-- Splitting `odomu.mita` remains deferred.
+## Next: R5.5 — string output ports
+
+Add a minimal output-string port abstraction.
+
+- `(open-output-string)` → port.
+- `(port? x)` → `da`/`nye`.
+- `(write-to port value ...)` appends machine-readable forms separated by
+  spaces, no newline.
+- `(display-to port value ...)` appends human-readable forms separated by
+  spaces, no newline.
+- `(write-string port string)` appends a raw string with no added spacing.
+- `(get-output-string port)` → accumulated string.
+- `(close-port port)` → `nil`; later writes are clean `port` errors.
+- Ports print as `#<output-string>`; equality is identity.
+- VM-only; file/input ports and native parity are deferred.
 
 Acceptance:
-- [ ] a module macro expands inside its module
-- [ ] the same short name in two modules does not collide
-- [ ] outside code can call the macro as `m/name`
-- [ ] unqualified outside use is not visible
-- [ ] global macros still work
-- [ ] permanent tests in `tests/module_macro_test.rs`
-- [ ] full `cargo test` green, commit with R3.5
+- [ ] `get-output-string` of a fresh port is `""`
+- [ ] `write-to` then read back machine-readable text
+- [ ] `display-to` writes strings without quotes
+- [ ] `write-string` appends raw text
+- [ ] closed ports reject writes with a clean `port` error
+- [ ] non-port arguments are clean type errors
+- [ ] permanent tests in `tests/port_test.rs`
+- [ ] full `cargo test` green, commit with R5.5
 
 ## Deferred (documented, not blockers for this session)

@@ -1567,10 +1567,11 @@ impl Compiler {
         if name_tok.typ != TokenType::Tiga {
             panic!("defmacro: macro name must be a symbol");
         }
-        let name = name_tok.text.clone();
-        if Self::is_reserved_form(&name) {
-            panic!("defmacro: cannot redefine special form {}", name);
+        let short_name = name_tok.text.clone();
+        if Self::is_reserved_form(&short_name) {
+            panic!("defmacro: cannot redefine special form {}", short_name);
         }
+        let name = self.module_global_name(&short_name);
         let formals = parts[1].clone();
         let body = if parts.len() == 3 {
             parts[2].clone()
@@ -1599,8 +1600,16 @@ impl Compiler {
         if Self::is_reserved_form(&tok.text) {
             return None;
         }
-        if self.macros.borrow().defs.contains_key(&tok.text) {
-            Some(tok.text.clone())
+        let short = tok.text.clone();
+        let env = self.macros.borrow();
+        if self.current_module.is_some() {
+            let qualified = self.module_global_name(&short);
+            if env.defs.contains_key(&qualified) {
+                return Some(qualified);
+            }
+        }
+        if env.defs.contains_key(&short) {
+            Some(short)
         } else {
             None
         }
