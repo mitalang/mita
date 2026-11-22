@@ -303,7 +303,7 @@ impl Context {
             return self.get(tiga);
         }
         if let Some(ref tiga) = e.lawa().get_atom() {
-            match tiga.text.as_str() {
+            match crate::keywords::canonical(&tiga.text) {
                 "plata" => return e.kucha().lawa(),
                 "dala" => return self.eval_condition(e.kucha()),
                 "muhe" => return e.clone(),
@@ -311,14 +311,14 @@ impl Context {
                 "ka" => return self.eval_if_tco(e.kucha()),
                 "in" => return self.eval_progn(e.kucha()),
                 "movo" => return self.eval_setq(e.kucha()),
-                "quasiquote" => {
-                    let arg = Self::one_form_arg(e.kucha().as_ref(), "quasiquote");
+                "platashato" => {
+                    let arg = Self::one_form_arg(e.kucha().as_ref(), "platashato");
                     return self.eval_quasiquote(&arg, 1);
                 }
-                "unquote" | "unquote-splicing" => {
-                    errorf("unquote outside quasiquote:", &tiga.text)
+                "nyeplata" | "nyeplatatomo" => {
+                    errorf("nyeplata outside platashato:", &tiga.text)
                 }
-                "defmacro" => return Rc::new(Expr::Nil),
+                "samasada" => return Rc::new(Expr::Nil),
                 "sama" => {
                     let args = type_hint::proper_list(e.kucha().as_ref())
                         .unwrap_or_else(|| errorf("type hint:", "expected a proper argument list"));
@@ -350,27 +350,27 @@ impl Context {
             Expr::Cons { lawa, kucha } => {
                 if let Some(tok) = lawa.get_atom() {
                     if tok.typ == TokenType::Tiga {
-                        match tok.text.as_str() {
-                        "unquote" => {
-                            let arg = Self::one_form_arg(kucha.as_ref(), "unquote");
+                        match crate::keywords::canonical(&tok.text) {
+                        "nyeplata" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "nyeplata");
                             if depth == 1 {
                                 return self.eval_non_tail(arg);
                             }
                             let inner = self.eval_quasiquote(&arg, depth - 1);
-                            return Self::quasiquote_form("unquote", inner);
+                            return Self::quasiquote_form("nyeplata", inner);
                         }
-                        "unquote-splicing" => {
-                            let arg = Self::one_form_arg(kucha.as_ref(), "unquote-splicing");
+                        "nyeplatatomo" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "nyeplatatomo");
                             if depth == 1 {
-                                errorf("unquote-splicing outside list", "");
+                                errorf("nyeplatatomo outside list", "");
                             }
                             let inner = self.eval_quasiquote(&arg, depth - 1);
-                            return Self::quasiquote_form("unquote-splicing", inner);
+                            return Self::quasiquote_form("nyeplatatomo", inner);
                         }
-                        "quasiquote" => {
-                            let arg = Self::one_form_arg(kucha.as_ref(), "quasiquote");
+                        "platashato" => {
+                            let arg = Self::one_form_arg(kucha.as_ref(), "platashato");
                             let inner = self.eval_quasiquote(&arg, depth + 1);
-                            return Self::quasiquote_form("quasiquote", inner);
+                            return Self::quasiquote_form("platashato", inner);
                         }
                         _ => {}
                         }
@@ -384,31 +384,31 @@ impl Context {
                     if current.is_nil() {
                         break;
                     }
-                    if Self::is_unary_form(&current, "unquote") {
+                    if Self::is_unary_form(&current, "nyeplata") {
                         if depth == 1 {
-                            let arg = Self::one_form_arg(current.kucha().as_ref(), "unquote");
+                            let arg = Self::one_form_arg(current.kucha().as_ref(), "nyeplata");
                             tail = self.eval_non_tail(arg);
                         } else {
                             tail = self.eval_quasiquote(&current, depth);
                         }
                         break;
                     }
-                    if Self::is_unary_form(&current, "unquote-splicing") {
+                    if Self::is_unary_form(&current, "nyeplatatomo") {
                         if depth == 1 {
-                            errorf("unquote-splicing in tail position", "");
+                            errorf("nyeplatatomo in tail position", "");
                         }
                         tail = self.eval_quasiquote(&current, depth);
                         break;
                     }
-                    if Self::is_unary_form(&current, "quasiquote") {
+                    if Self::is_unary_form(&current, "platashato") {
                         tail = self.eval_quasiquote(&current, depth);
                         break;
                     }
                     match current.as_ref() {
                         Expr::Nil => break,
                         Expr::Cons { lawa: elem, kucha: rest } => {
-                            if depth == 1 && Self::is_unary_form(elem, "unquote-splicing") {
-                                let arg = Self::one_form_arg(elem.kucha().as_ref(), "unquote-splicing");
+                            if depth == 1 && Self::is_unary_form(elem, "nyeplatatomo") {
+                                let arg = Self::one_form_arg(elem.kucha().as_ref(), "nyeplatatomo");
                                 let value = self.eval_non_tail(arg);
                                 let elements = type_hint::proper_list(&value).unwrap_or_else(|| {
                                     errorf("unquote-splicing: expected list", "")
@@ -444,9 +444,13 @@ impl Context {
     }
 
     fn is_form(expr: &Expr, name: &str) -> bool {
+        let expected = crate::keywords::canonical(name);
         expr.lawa()
             .get_atom()
-            .map(|tok| tok.typ == TokenType::Tiga && tok.text == name)
+            .map(|tok| {
+                tok.typ == TokenType::Tiga
+                    && crate::keywords::canonical(&tok.text) == expected
+            })
             .unwrap_or(false)
     }
 

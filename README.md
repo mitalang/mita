@@ -100,11 +100,46 @@ string?
 
 ### Reader
 
-- `'x` is `(plata x)`; `` `x `` is `(quasiquote x)`; `,x` is
-  `(unquote x)`; `,@x` is `(unquote-splicing x)`.
+- `'x` is `(plata x)`; `` `x `` is `(platashato x)`; `,x` is
+  `(nyeplata x)`; `,@x` is `(nyeplatatomo x)`.
+- Old English spellings (`quasiquote`, `unquote`, `unquote-splicing`,
+  `letrec`, `while`, `case`, `guard`, `raise`, `unwind-protect`, `module`,
+  `import`, `export`, `defmacro`) remain as compatibility aliases; canonical
+  Hilichurlian names are shown in the table below.
 - String escapes: `\n`, `\t`, `\r`, `\0`, `\\`, and `\"`.
 - `#| ... |#` block comments, nested.
 - `;` starts a line comment.
+
+### Keywords (Hilichurlian)
+
+| Keyword | Legacy alias | Meaning |
+|---|---|---|
+| `plata` | — | quote |
+| `platashato` | `quasiquote` | quasi-quote |
+| `nyeplata` | `unquote` | unquote |
+| `nyeplatatomo` | `unquote-splicing` | unquote-splicing |
+| `ka` | — | if |
+| `dala` | — | cond |
+| `in` | — | progn |
+| `zido` | — | let / named let |
+| `zidokuzi` | `letrec` | recursive let |
+| `domusi` | `while` | loop |
+| `dalasi` | `case` | case dispatch |
+| `movo` | — | setq |
+| `muhe` | — | lambda |
+| `muhemovo` | — | call a function value (`funcall` concept) |
+| `sada` | — | defun / internal definition block |
+| `sama` | — | type hint / declaration |
+| `samasada` | `defmacro` | macro definition |
+| `platasi` | `guard` | guard |
+| `plataunta` | `unwind-protect`, `unwind_protect` | cleanup protection |
+| `upano` | `raise` | raise a value |
+| `tigasada` | `module` | module namespace |
+| `movoin` | `import` | import a file |
+| `valomovo` | `export` | export declaration |
+
+Legacy English spellings are accepted for compatibility, but new code should
+use the Hilichurlian names.
 
 ### Numbers and floats (VM)
 
@@ -277,7 +312,7 @@ p                     ; => #<point 1 9>
 ### Recursive bindings (VM)
 
 ```lisp
-(letrec ((fact (muhe (n)
+(zidokuzi ((fact (muhe (n)
                 (ka (shato n 0) 1 (kuzi n (fact (lata n 1)))))))
   (fact 5))   ; => 120
 
@@ -285,7 +320,7 @@ p                     ; => #<point 1 9>
   (ka (shato i 0) acc (loop (lata i 1) (celi acc i))))   ; => 15
 ```
 
-- `letrec` allocates all binding cells before evaluating any init, so
+- `zidokuzi` allocates all binding cells before evaluating any init, so
   functions can refer to themselves and to later bindings.
 - `(zido name ((var init) ...) body)` is named let: sugar for a recursive
   local function plus an immediate call. Tail calls to `name` reuse the frame.
@@ -309,33 +344,33 @@ p                     ; => #<point 1 9>
 
 ```lisp
 (zido ((i 0) (acc 0))
-  (in (while (aba i 5)
+  (in (domusi (aba i 5)
         (in (movo acc (celi acc i))
             (movo i (celi i 1))))
       acc))   ; => 10
 ```
 
-- `(while test body)` repeats while `test` is `da` (the standard truthiness
+- `(domusi test body)` repeats while `test` is `da` (the standard truthiness
   rule) and returns `nil`.
 - `body` is a single form; use `in` for sequencing.
-- `movo` updates enclosing `zido`/`letrec` cells and globals.
-- Nested loops work. Native `while` is deferred.
+- `movo` updates enclosing `zido`/`zidokuzi` cells and globals.
+- Nested loops work. Native `domusi` is deferred.
 
 ### Case dispatch (VM)
 
 ```lisp
-(case 2
+(dalasi 2
   ((1) 'one)
   ((2 3) 'two-or-three)
   (else 'other))   ; => two-or-three
 ```
 
-- `(case key ((datum ...) expr) ... (else expr))`.
+- `(dalasi key ((datum ...) expr) ... (else expr))`.
 - The key is evaluated once; datums are literals or quoted literals.
 - Comparison uses `shato` semantics.
 - A bare final expression or `(else expr)` is the default; no match returns
   `nil`.
-- VM-only; native `case` is deferred.
+- VM-only; native `dalasi` is deferred.
 
 ### OS helpers (VM)
 
@@ -531,7 +566,7 @@ work across the closure chain.
 ### Modules (VM)
 
 ```lisp
-(module math
+(tigasada math
   (sada ((add (muhe (a b) (celi a b)))))
   (movo pi 3))
 
@@ -539,34 +574,34 @@ work across the closure chain.
 math/pi          ; => 3
 ```
 
-- `module` is a top-level namespace wrapper. Definitions inside become
+- `tigasada` is a top-level namespace wrapper. Definitions inside become
   `module/name` globals; unqualified names inside the module resolve to that
   module first.
 - Mutual recursion inside a module works. Other modules call in with
   `other/name`.
 - Module names cannot contain `/`; nested modules are not supported.
-- `(import "path")` resolves against the CWD first, then each directory in
+- `(movoin "path")` resolves against the CWD first, then each directory in
   `MITA_PATH` (colon-separated). Imports are cached by canonical path, so the
   same file is compiled once.
-- `(export ...)` is accepted but visibility is not enforced.
-- `defmacro` inside a module is scoped to that module and callable outside as
+- `(valomovo ...)` is accepted but visibility is not enforced.
+- `samasada` inside a module is scoped to that module and callable outside as
   `module/name`. Unqualified calls inside the module prefer its own macro, then
   fall back to global macros.
 - Modules are VM-only; tree and native do not support them.
 
 ### Macros (VM)
 
-`defmacro` defines a compile-time macro. Macro arguments are raw syntax trees,
+`samasada` defines a compile-time macro. Macro arguments are raw syntax trees,
 not evaluated values; the macro body is evaluated in the tree interpreter and
 returns the syntax tree to compile.
 
 ```lisp
-(defmacro twice (x) `(celi ,x ,x))
+(samasada twice (x) `(celi ,x ,x))
 (sada ((f (muhe (n) (twice n)))))
 (f 5)   ; => 10
 ```
 
-- `quasiquote` (`` ` ``), `unquote` (`,`), and `unquote-splicing` (`,@`) are
+- `platashato` (`` ` ``), `nyeplata` (`,`), and `nyeplatatomo` (`,@`) are
   supported in macro bodies.
 - Macros are non-hygienic; `(gensym)` is available in macro bodies for manual
   hygiene.
@@ -576,47 +611,48 @@ returns the syntax tree to compile.
 - `kasi` / `nyekasi` / `kuzitomo` / `todo` are macros in `odomu.mita`, so they
   short-circuit. Their function definitions are retained for tree compatibility
   and first-class-value use.
-- `defmacro` is top-level only. Macros cannot generate `sada` or `defmacro`.
-- A literal tail such as `(a unquote b)` is indistinguishable from the reader
-  form `(a . ,b)`; avoid literal `unquote` / `unquote-splicing` symbols in a
-  dotted quasiquote tail.
-- Runtime VM `quasiquote` is not implemented; using it outside a macro body is
+- `samasada` is top-level only. Macros cannot generate `sada` or `samasada`.
+- A literal tail such as `(a nyeplata b)` is indistinguishable from the reader
+  form `(a . ,b)`; avoid literal `nyeplata` / `nyeplatatomo` symbols in a
+  dotted `platashato` tail.
+- Runtime VM `platashato` is not implemented; using it outside a macro body is
   a compile error. Macros are a VM feature; the native backend does not support
   them yet.
 
 ### Conditions (VM)
 
 ```lisp
-(raise value)
-(guard handler body)
-(unwind-protect body cleanup)
+(upano value)
+(platasi handler body)
+(plataunta body cleanup)
 ```
 
-- `raise` throws any MITA value.
-- `guard` runs `body`; on success it returns the body value, on error it calls
+- `upano` throws any MITA value.
+- `platasi` runs `body`; on success it returns the body value, on error it calls
   the one-argument closure `handler` with the error value.
-- `unwind-protect` runs `cleanup` whether `body` succeeds or fails. Cleanup's
+- `plataunta` runs `cleanup` whether `body` succeeds or fails. Cleanup's
   value is ignored; a cleanup error overrides the body error.
-- `unwind_protect` (underscore) is accepted as an alias.
-- Core VM/builtin errors are delivered to `guard` as tagged lists:
+- The legacy `guard` / `raise` / `unwind-protect` spellings are accepted as
+  aliases.
+- Core VM/builtin errors are delivered to `platasi` as tagged lists:
   `(error <kind> "<message>")`, e.g. `(error division-by-zero "div 0")`.
-  Inspect them with `lawa`/`kucha`. Explicit `raise` values keep their original
+  Inspect them with `lawa`/`kucha`. Explicit `upano` values keep their original
   type.
-- `guard` only catches language-level errors (`RuntimeError`, `mita::Error`,
-  and explicit `raise`); internal Rust panics are rethrown. Some legacy
+- `platasi` only catches language-level errors (`RuntimeError`, `mita::Error`,
+  and explicit `upano`); internal Rust panics are rethrown. Some legacy
   syscall/FFI error paths still panic with plain strings and are not catchable.
 - Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
   one-argument closure. Captured locals follow M2 closure rules: `movo` inside
   the closure mutates the captured cell; the defining frame remains a snapshot.
-- At top level, `movo` inside a guard/unwind thunk can define a fresh global;
+- At top level, `movo` inside a `platasi`/`plataunta` thunk can define a fresh global;
   inside a function it still only updates an existing global.
 - Conditions are a VM feature. The tree interpreter and native backend do not
   support them yet, and there are no source spans/stack traces yet.
 - The CLI prints runtime errors and continues the REPL instead of aborting.
 - Uncaught runtime errors and raises include a `stack:` section with MITA
   function names and `line:col` call sites.
-- The signal helper is named `raise_signal` (not `raise`) to avoid colliding
+- The signal helper is named `raise_signal` (not `upano`) to avoid colliding
   with the condition form.
 
 ### Library functions (odomu.mita)

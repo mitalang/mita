@@ -33,6 +33,19 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | not | `biat` | hate/negate |
 | print | `beru` | speak |
 | funcall | `muhemovo` | `muhe`（愿望/函数）+ `movo`（移动/执行），执行一个函数值 |
+| quasiquote | `platashato` | `plata`（盾/引用）+ `shato`（相似），相似引用 |
+| unquote | `nyeplata` | `nye`（不）+ `plata`（盾），打开引用 |
+| unquote-splicing | `nyeplatatomo` | `nyeplata` + `tomo`（join），打开并拼接 |
+| letrec | `zidokuzi` | `zido`（let）+ `kuzi`（grow），递归生长绑定 |
+| while | `domusi` | `domu`（dance/turn）+ `si`（thing），循环/反复 |
+| case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
+| guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
+| unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
+| raise | `upano` | 上方向/飞起，抛出 |
+| module | `tigasada` | `tiga`（bundle）+ `sada`（solidify），固化的定义束 |
+| import | `movoin` | `movo`（move）+ `in`（sequence），移入 |
+| export | `valomovo` | `valo`（goodbye）+ `movo`（move），送出 |
+| defmacro | `samasada` | `sama`（shaman）+ `sada`（solidify），萨满式固化/宏定义 |
 | type hint / declaration | `sama` | 萨满/辨识；给编译器看，运行时擦除 |
 
 ### 类型标签（`sama`）
@@ -48,6 +61,8 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | `muhe` | closure | 愿望/函数 |
 | `beru` | builtin | 说/做 |
 | `todo` | any | 任一/或 |
+
+旧英文关键字（`quasiquote`、`unquote`、`unquote-splicing`、`letrec`、`while`、`case`、`guard`、`unwind-protect`/`unwind_protect`、`raise`、`module`、`import`、`export`、`defmacro`）保留为兼容别名；新代码使用上表的丘丘语名字。
 
 `sama` 有两种形状：
 

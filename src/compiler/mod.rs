@@ -117,7 +117,8 @@ impl Compiler {
         for (i, expr) in exprs.iter().enumerate() {
             if let Expr::Cons { lawa, kucha } = expr.as_ref() {
                 if let Some(tok) = lawa.get_atom() {
-                    if tok.text == "sada" {
+                    let head = crate::keywords::canonical(&tok.text);
+                    if head == "sada" {
                         let _ = compiler
                             .macros
                             .borrow_mut()
@@ -127,22 +128,22 @@ impl Compiler {
                         compiler.next_reg = X18;
                         continue;
                     }
-                    if tok.text == "defmacro" {
+                    if head == "samasada" {
                         compiler.define_macro(kucha.clone());
                         compiler.next_reg = X18;
                         continue;
                     }
-                    if tok.text == "module" {
+                    if head == "tigasada" {
                         compiler.compile_module(kucha.clone(), &mut globals);
                         compiler.next_reg = X18;
                         continue;
                     }
-                    if tok.text == "import" {
+                    if head == "movoin" {
                         compiler.import_file(kucha.clone(), &mut globals);
                         compiler.next_reg = X18;
                         continue;
                     }
-                    if tok.text == "export" {
+                    if head == "valomovo" {
                         compiler.next_reg = X18;
                         continue;
                     }
@@ -190,7 +191,7 @@ impl Compiler {
             let Some(head) = form.lawa().get_atom() else {
                 continue;
             };
-            match head.text.as_str() {
+            match crate::keywords::canonical(&head.text) {
                 "sada" => {
                     let mut current = form.kucha().lawa();
                     while !current.is_nil() {
@@ -311,31 +312,31 @@ impl Compiler {
             .unwrap_or_else(|| panic!("module: expected a proper body"));
         for form in forms {
             if let Some(head) = form.lawa().get_atom() {
-                match head.text.as_str() {
+                match crate::keywords::canonical(&head.text) {
                     "sada" => {
                         Self::compile_muhe_into(self, form.kucha(), globals);
                         self.next_reg = X18;
                         continue;
                     }
-                    "defmacro" => {
+                    "samasada" => {
                         self.define_macro(form.kucha());
                         self.next_reg = X18;
                         continue;
                     }
-                    "module" => {
+                    "tigasada" => {
                         if allow_module {
                             self.compile_module(form.kucha(), globals);
                             self.next_reg = X18;
                             continue;
                         }
-                        panic!("module: nested modules are not supported");
+                        panic!("tigasada: nested modules are not supported");
                     }
-                    "import" => {
+                    "movoin" => {
                         self.import_file(form.kucha(), globals);
                         self.next_reg = X18;
                         continue;
                     }
-                    "export" => {
+                    "valomovo" => {
                         self.next_reg = X18;
                         continue;
                     }
@@ -573,7 +574,8 @@ impl Compiler {
             Expr::Cons { lawa, kucha } => {
                 if let Some(op_tok) = lawa.get_atom() {
                     if op_tok.typ == TokenType::Tiga {
-                    match op_tok.text.as_str() {
+                    let op_name = crate::keywords::canonical(&op_tok.text);
+                    match op_name {
                         "plata" => {
                             let quoted = kucha.lawa();
                             let val = Self::expr_to_value(&quoted);
@@ -582,32 +584,32 @@ impl Compiler {
                             self.emit_li(reg, idx as u32);
                             reg
                         }
-                        "quasiquote" => {
-                            panic!("quasiquote is only supported in macro definitions")
+                        "platashato" => {
+                            panic!("platashato is only supported in macro definitions")
                         }
-                        "unquote" | "unquote-splicing" => {
-                            panic!("unquote outside quasiquote")
+                        "nyeplata" | "nyeplatatomo" => {
+                            panic!("nyeplata outside platashato")
                         }
-                        "defmacro" => panic!("defmacro must be at top level"),
+                        "samasada" => panic!("samasada must be at top level"),
                         "sada" => panic!(
                             "sada must be at top level or lead an internal definition block in `in`"
                         ),
-                        "module" => panic!("module must be at top level"),
-                        "import" => panic!("import must be at top level"),
-                        "export" => panic!("export must be at top level"),
+                        "tigasada" => panic!("tigasada must be at top level"),
+                        "movoin" => panic!("movoin must be at top level"),
+                        "valomovo" => panic!("valomovo must be at top level"),
                         "ka" => {
                             self.compile_if(kucha.clone(), is_tail)
                         }
                         "zido" => {
                             self.compile_let(kucha.clone(), is_tail)
                         }
-                        "letrec" => {
+                        "zidokuzi" => {
                             self.compile_letrec(kucha.clone(), is_tail)
                         }
-                        "while" => {
+                        "domusi" => {
                             self.compile_while(kucha.clone())
                         }
-                        "case" => {
+                        "dalasi" => {
                             self.compile_case(kucha.clone(), is_tail)
                         }
                         "muhemovo" => {
@@ -622,9 +624,9 @@ impl Compiler {
                         "movo" => {
                             self.compile_setq(kucha.clone(), is_tail)
                         }
-                        "guard" => self.compile_guard(kucha.clone()),
-                        "unwind_protect" | "unwind-protect" => self.compile_unwind_protect(kucha.clone()),
-                        "raise" => self.compile_raise(kucha.clone()),
+                        "platasi" => self.compile_guard(kucha.clone()),
+                        "plataunta" => self.compile_unwind_protect(kucha.clone()),
+                        "upano" => self.compile_raise(kucha.clone()),
                         "sama" => {
                             let args = type_hint::proper_list(kucha.as_ref()).unwrap_or_else(|| {
                                 panic!("type hint: expected a proper argument list")
@@ -1558,31 +1560,30 @@ impl Compiler {
 
     fn is_reserved_form(name: &str) -> bool {
         matches!(
-            name,
+            crate::keywords::canonical(name),
             "plata"
+                | "platashato"
+                | "nyeplata"
+                | "nyeplatatomo"
                 | "ka"
                 | "dala"
                 | "zido"
+                | "zidokuzi"
                 | "in"
                 | "movo"
-                | "letrec"
-                | "while"
-                | "case"
+                | "domusi"
+                | "dalasi"
                 | "muhemovo"
                 | "muhe"
                 | "sama"
                 | "sada"
-                | "defmacro"
-                | "quasiquote"
-                | "unquote"
-                | "unquote-splicing"
-                | "guard"
-                | "unwind_protect"
-                | "unwind-protect"
-                | "raise"
-                | "module"
-                | "import"
-                | "export"
+                | "samasada"
+                | "platasi"
+                | "plataunta"
+                | "upano"
+                | "tigasada"
+                | "movoin"
+                | "valomovo"
         )
     }
 
@@ -1600,7 +1601,7 @@ impl Compiler {
         }
         let short_name = name_tok.text.clone();
         if Self::is_reserved_form(&short_name) {
-            panic!("defmacro: cannot redefine special form {}", short_name);
+            panic!("samasada: cannot redefine special form {}", short_name);
         }
         let name = self.module_global_name(&short_name);
         let formals = parts[1].clone();

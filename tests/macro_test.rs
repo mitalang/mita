@@ -71,7 +71,7 @@ fn tree_quasiquote_splices_lists() {
 fn tree_quasiquote_preserves_nested_forms() {
     assert_eq!(
         eval_tree("`(a `(b ,c))"),
-        "(a (quasiquote (b (unquote c))))"
+        "(a (platashato (b (nyeplata c))))"
     );
 }
 
@@ -88,7 +88,7 @@ fn tree_gensym_returns_distinct_symbols() {
 #[test]
 fn tree_unquote_outside_quasiquote_errors() {
     let err = eval_tree_result(",a").expect_err("expected unquote error");
-    assert!(err.contains("unquote outside quasiquote"), "unexpected: {err}");
+    assert!(err.contains("nyeplata outside platashato"), "unexpected: {err}");
 }
 
 use std::cell::RefCell;
@@ -205,7 +205,7 @@ fn recursive_macro_hits_depth_limit() {
 fn runtime_quasiquote_is_rejected() {
     let err = eval_vm_result("`(1 ,(celi 1 2))").expect_err("expected quasiquote error");
     assert!(
-        err.contains("quasiquote is only supported in macro definitions"),
+        err.contains("platashato is only supported in macro definitions"),
         "unexpected: {err}"
     );
 }
@@ -311,7 +311,7 @@ fn macro_cannot_generate_sada() {
 fn tree_quasiquote_preserves_nested_splicing() {
     assert_eq!(
         eval_tree("`(a `(b ,@c))"),
-        "(a (quasiquote (b (unquote-splicing c))))"
+        "(a (platashato (b (nyeplatatomo c))))"
     );
 }
 
@@ -338,7 +338,7 @@ fn macro_expands_in_zido_binding() {
 fn macro_cannot_generate_defmacro() {
     let err = eval_vm_result("(defmacro make () '(defmacro x (y) y)) (make)")
         .expect_err("expected top-level defmacro error");
-    assert!(err.contains("defmacro must be at top level"), "unexpected: {err}");
+    assert!(err.contains("samasada must be at top level"), "unexpected: {err}");
 }
 
 #[test]
@@ -353,7 +353,7 @@ fn macro_can_generate_call_head() {
 fn tree_quasiquote_dotted_tail_preserves_nested_quasiquote() {
     assert_eq!(
         eval_tree_sexpr("(zido ((c 5)) `(a . `(b ,c)))"),
-        "(a . (quasiquote . ((b . ((unquote . (c . nil)) . nil)) . nil)))"
+        "(a . (platashato . ((b . ((nyeplata . (c . nil)) . nil)) . nil)))"
     );
 }
 
@@ -361,7 +361,7 @@ fn tree_quasiquote_dotted_tail_preserves_nested_quasiquote() {
 fn tree_quasiquote_dotted_tail_preserves_nested_splicing() {
     assert_eq!(
         eval_tree_sexpr("(zido ((c (upa 1 (upa 2 '())))) `(a . `(b ,@c)))"),
-        "(a . (quasiquote . ((b . ((unquote-splicing . (c . nil)) . nil)) . nil)))"
+        "(a . (platashato . ((b . ((nyeplatatomo . (c . nil)) . nil)) . nil)))"
     );
 }
 
@@ -369,7 +369,7 @@ fn tree_quasiquote_dotted_tail_preserves_nested_splicing() {
 fn tree_quasiquote_dotted_tail_nested_unquote() {
     assert_eq!(
         eval_tree_sexpr("(zido ((c 5)) `(a . `(b ,,c)))"),
-        "(a . (quasiquote . ((b . ((unquote . (5 . nil)) . nil)) . nil)))"
+        "(a . (platashato . ((b . ((nyeplata . (5 . nil)) . nil)) . nil)))"
     );
 }
 
@@ -400,8 +400,8 @@ fn string_head_is_not_a_special_form() {
 
 #[test]
 fn vm_unquote_outside_quasiquote_is_rejected() {
-    let err = eval_vm_result("(unquote 1)").expect_err("expected unquote error");
-    assert!(err.contains("unquote outside quasiquote"), "unexpected: {err}");
+    let err = eval_vm_result("(nyeplata 1)").expect_err("expected unquote error");
+    assert!(err.contains("nyeplata outside platashato"), "unexpected: {err}");
 }
 
 #[test]

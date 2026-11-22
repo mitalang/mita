@@ -350,4 +350,13 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] full `cargo test` green, commit with R9.2
 - [x] R9 closure environments and native `while`/`case` remain deferred
 
+## Keyword canonicalization (complete)
+
+- [x] canonical Hilichurlian names for all remaining English keywords
+- [x] legacy English spellings remain accepted as aliases
+- [x] parser quasiquote sugar emits `platashato`/`nyeplata`/`nyeplatatomo`
+- [x] VM compiler and tree evaluator canonicalize aliases before dispatch
+- [x] permanent tests in `tests/keywords_test.rs`
+- [x] full `cargo test` green (460 tests)
+
 ## Deferred (documented, not blockers for this session)

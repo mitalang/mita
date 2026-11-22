@@ -83,7 +83,7 @@ fn test_parse_quasiquote_forms() {
     let mut p = Parser::new("`(a ,b ,@c)");
     assert_eq!(
         p.list().to_string(),
-        "(quasiquote (a (unquote b) (unquote-splicing c)))"
+        "(platashato (a (nyeplata b) (nyeplatatomo c)))"
     );
 }
 

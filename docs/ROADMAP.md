@@ -14,6 +14,9 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] M4a: `raise` / `guard` / `unwind-protect`, clean CLI recovery
 - [x] Reader hardening: Lisp punctuation in identifiers, string escapes,
       nested block comments, hyphenated `unwind-protect` alias
+- [x] Hilichurlian keyword canonicalization with legacy English aliases
+      (`platashato`, `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`,
+      `upano`, `tigasada`, `movoin`, `valomovo`, `samasada`, `muhemovo`)
 
 ## Remaining, in dependency order
 

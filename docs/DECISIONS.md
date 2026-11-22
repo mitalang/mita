@@ -109,6 +109,10 @@ and the roadmap, write it down here, and continue.
   lists are packed by the C runtime, not by MLIR loops.
 - Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
   unchanged in the VM.
+- Canonical keywords are Hilichurlian: `platashato`/`nyeplata`/`nyeplatatomo`,
+  `zidokuzi`, `domusi`, `dalasi`, `platasi`, `plataunta`, `upano`, `tigasada`,
+  `movoin`, `valomovo`, `samasada`, `muhemovo`. Legacy English spellings remain
+  as compatibility aliases; new code and docs use the Hilichurlian names.
 - Native `muhemovo` follows VM evaluation order (target first) and uses
   `mita_call`; no native tail-call guarantee for `muhemovo`.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
