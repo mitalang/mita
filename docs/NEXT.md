@@ -735,9 +735,21 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
 - [x] full `cargo test` green (593 tests)
 
+## R9.9 — native HTTP helpers (complete)
+
+- [x] `sys_read_http` reads headers plus Content-Length body
+- [x] `sys_http_parse_request` builds `(method path query version headers body)`
+- [x] `sys_http_response` with status text, Date, Content-Type, and length
+- [x] `sys_url_decode`, `sys_http_body_length`, `sys_time_clf`, `sys_access_log`
+- [x] `sys_string_concat`, `sys_string_ends_with`, `sys_log`
+- [x] native `nyasi`/`upasi`/`unusi` predicates
+- [x] native HTTP server integration test with query parsing and content type
+- [x] parity tests for URL decoding, string suffix, body length, and request parsing
+- [x] full `cargo test` green (594 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: native HTTP helpers and conditions
+- R9: native conditions
 - R11: cooperative tasks or threads; Windows/macOS support

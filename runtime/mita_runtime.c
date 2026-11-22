@@ -21,6 +21,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <errno.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef NSIG
@@ -253,6 +254,357 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
 }
 
 static const struct mita_string *text_value(mita_value value, const char *what);
+
+mita_value mita_null(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_NIL);
+}
+
+mita_value mita_consp(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_CONS);
+}
+
+mita_value mita_atom(mita_value value) {
+    return mita_bool(value.tag != MITA_TAG_CONS);
+}
+
+mita_value mita_sys_string_concat(mita_value *args, int64_t argc) {
+    int64_t total = 0;
+    for (int64_t i = 0; i < argc; i++) {
+        total += text_value(args[i], "sys_string_concat")->len;
+    }
+    char *buffer = (char *)xmalloc((size_t)total + 1);
+    int64_t offset = 0;
+    for (int64_t i = 0; i < argc; i++) {
+        const struct mita_string *text = text_value(args[i], "sys_string_concat");
+        memcpy(buffer + offset, text->data, (size_t)text->len);
+        offset += text->len;
+    }
+    buffer[offset] = '\0';
+    mita_value result = mita_string(buffer, total);
+    free(buffer);
+    return result;
+}
+
+mita_value mita_sys_string_ends_with(mita_value text, mita_value suffix) {
+    const struct mita_string *haystack = text_value(text, "sys_string_ends_with");
+    const struct mita_string *needle = text_value(suffix, "sys_string_ends_with");
+    if (needle->len > haystack->len) {
+        return mita_bool(0);
+    }
+    return mita_bool(memcmp(haystack->data + haystack->len - needle->len,
+                            needle->data, (size_t)needle->len) == 0);
+}
+
+mita_value mita_sys_log(mita_value text) {
+    const struct mita_string *value = text_value(text, "sys_log");
+    fwrite(value->data, 1, (size_t)value->len, stdout);
+    putchar('\n');
+    fflush(stdout);
+    return mita_nil();
+}
+
+mita_value mita_sys_url_decode(mita_value text) {
+    const struct mita_string *input = text_value(text, "sys_url_decode");
+    char *output = (char *)xmalloc((size_t)input->len + 1);
+    size_t written = 0;
+    for (int64_t i = 0; i < input->len; i++) {
+        char ch = input->data[i];
+        if (ch == '%' && i + 2 < input->len) {
+            int high = input->data[i + 1];
+            int low = input->data[i + 2];
+            int value = -1;
+            if (high >= '0' && high <= '9') value = (high - '0') * 16;
+            else if (high >= 'a' && high <= 'f') value = (high - 'a' + 10) * 16;
+            else if (high >= 'A' && high <= 'F') value = (high - 'A' + 10) * 16;
+            if (value >= 0) {
+                if (low >= '0' && low <= '9') value += low - '0';
+                else if (low >= 'a' && low <= 'f') value += low - 'a' + 10;
+                else if (low >= 'A' && low <= 'F') value += low - 'A' + 10;
+                else value = -1;
+            }
+            if (value >= 0) {
+                output[written++] = (char)value;
+                i += 2;
+                continue;
+            }
+            output[written++] = ch;
+        } else if (ch == '+') {
+            output[written++] = ' ';
+        } else {
+            output[written++] = ch;
+        }
+    }
+    mita_value result = mita_string(output, (int64_t)written);
+    free(output);
+    return result;
+}
+
+static size_t http_body_start(const struct mita_string *response) {
+    for (int64_t i = 0; i + 3 < response->len; i++) {
+        if (memcmp(response->data + i, "\r\n\r\n", 4) == 0) {
+            return (size_t)i + 4;
+        }
+    }
+    for (int64_t i = 0; i + 1 < response->len; i++) {
+        if (memcmp(response->data + i, "\n\n", 2) == 0) {
+            return (size_t)i + 2;
+        }
+    }
+    return (size_t)response->len;
+}
+
+mita_value mita_sys_http_body_length(mita_value response) {
+    const struct mita_string *text = text_value(response, "sys_http_body_length");
+    return mita_int((int64_t)((size_t)text->len - http_body_start(text)));
+}
+
+mita_value mita_sys_time_clf(void) {
+    time_t now = time(0);
+    struct tm tm;
+    char buffer[64];
+    if (!gmtime_r(&now, &tm) ||
+        strftime(buffer, sizeof(buffer), "%d/%b/%Y:%H:%M:%S +0000", &tm) == 0) {
+        return mita_string("01/Jan/1970:00:00:00 +0000", 26);
+    }
+    return mita_string(buffer, (int64_t)strlen(buffer));
+}
+
+static const char *status_text(int64_t code) {
+    switch (code) {
+    case 200: return "OK";
+    case 201: return "Created";
+    case 204: return "No Content";
+    case 301: return "Moved Permanently";
+    case 302: return "Found";
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 404: return "Not Found";
+    case 405: return "Method Not Allowed";
+    case 500: return "Internal Server Error";
+    case 502: return "Bad Gateway";
+    case 503: return "Service Unavailable";
+    default: return "Unknown";
+    }
+}
+
+mita_value mita_sys_http_response(mita_value code, mita_value body,
+                                  mita_value content_type) {
+    int64_t status = code.tag == MITA_TAG_INT ? code.payload : 200;
+    const struct mita_string *body_text = text_value(body, "sys_http_response");
+    const struct mita_string *type_text = text_value(content_type, "sys_http_response");
+    char date[64];
+    time_t now = time(0);
+    struct tm tm;
+    if (!gmtime_r(&now, &tm) ||
+        strftime(date, sizeof(date), "%a, %d %b %Y %H:%M:%S GMT", &tm) == 0) {
+        snprintf(date, sizeof(date), "Thu, 01 Jan 1970 00:00:00 GMT");
+    }
+    size_t total = (size_t)body_text->len + (size_t)type_text->len + 256;
+    char *buffer = (char *)xmalloc(total);
+    int head = snprintf(
+        buffer, total,
+        "HTTP/1.1 %lld %s\r\nDate: %s\r\nContent-Type: %.*s\r\n"
+        "Content-Length: %lld\r\nConnection: close\r\n\r\n",
+        (long long)status, status_text(status), date, (int)type_text->len,
+        type_text->data, (long long)body_text->len);
+    memcpy(buffer + head, body_text->data, (size_t)body_text->len);
+    mita_value result = mita_string(buffer, head + body_text->len);
+    free(buffer);
+    return result;
+}
+
+static int64_t as_fd(mita_value value, const char *what);
+
+mita_value mita_sys_read_http(mita_value fd) {
+    int64_t raw = as_fd(fd, "sys_read_http");
+    size_t capacity = 8192;
+    size_t length = 0;
+    char *buffer = (char *)xmalloc(capacity);
+    size_t header_end = 0;
+    int64_t content_length = -1;
+    while (1) {
+        if (length + 4096 + 1 > capacity) {
+            capacity *= 2;
+            buffer = (char *)realloc(buffer, capacity);
+        }
+        ssize_t n = read((int)raw, buffer + length, 4096);
+        if (n <= 0) {
+            break;
+        }
+        length += (size_t)n;
+        buffer[length] = '\0';
+        if (header_end == 0) {
+            for (size_t i = 0; i + 3 < length; i++) {
+                if (memcmp(buffer + i, "\r\n\r\n", 4) == 0) {
+                    header_end = i + 4;
+                    break;
+                }
+            }
+            if (header_end > 0) {
+                for (size_t i = 0; i + 15 < header_end; i++) {
+                    if (strncasecmp(buffer + i, "content-length:", 15) == 0) {
+                        content_length = strtoll(buffer + i + 15, 0, 10);
+                        break;
+                    }
+                }
+            }
+        }
+        if (header_end > 0 &&
+            (content_length < 0 ||
+             length >= header_end + (size_t)content_length)) {
+            break;
+        }
+    }
+    if (length == 0) {
+        free(buffer);
+        return mita_nil();
+    }
+    mita_value result = mita_string(buffer, (int64_t)length);
+    free(buffer);
+    return result;
+}
+
+static char *trim(char *text) {
+    while (*text == ' ' || *text == '\t' || *text == '\r') text++;
+    char *end = text + strlen(text);
+    while (end > text && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r')) {
+        end--;
+    }
+    *end = '\0';
+    return text;
+}
+
+mita_value mita_sys_http_parse_request(mita_value raw) {
+    const struct mita_string *text = text_value(raw, "sys_http_parse_request");
+    char *copy = (char *)xmalloc((size_t)text->len + 1);
+    memcpy(copy, text->data, (size_t)text->len);
+    copy[text->len] = '\0';
+    char *head = copy;
+    char *body = strstr(copy, "\r\n\r\n");
+    if (body) {
+        *body = '\0';
+        body += 4;
+    } else {
+        body = strstr(copy, "\n\n");
+        if (body) {
+            *body = '\0';
+            body += 2;
+        } else {
+            body = copy + strlen(copy);
+        }
+    }
+    char *line = head;
+    char *next = strstr(line, "\r\n");
+    if (!next) next = strchr(line, '\n');
+    if (next) {
+        *next = '\0';
+        next += (next[1] == '\n') ? 2 : 1;
+    }
+    char *method = "GET";
+    char *path = "/";
+    char *query = "";
+    char *version = "HTTP/1.1";
+    {
+        char *save = 0;
+        char *token = strtok_r(line, " \t", &save);
+        if (token) method = token;
+        token = strtok_r(0, " \t", &save);
+        if (token) path = token;
+        token = strtok_r(0, " \t", &save);
+        if (token) version = token;
+    }
+    char *question = strchr(path, '?');
+    if (question) {
+        *question = '\0';
+        query = question + 1;
+    }
+    char *header_lines[128];
+    int header_count = 0;
+    while (next && *next && header_count < 128) {
+        char *header = next;
+        next = strstr(header, "\r\n");
+        if (!next) next = strchr(header, '\n');
+        if (next) {
+            *next = '\0';
+            next += (next[1] == '\n') ? 2 : 1;
+        }
+        header_lines[header_count++] = header;
+    }
+    mita_value headers = mita_nil();
+    for (int i = header_count - 1; i >= 0; i--) {
+        char *header = header_lines[i];
+        char *colon = strchr(header, ':');
+        if (!colon) {
+            continue;
+        }
+        *colon = '\0';
+        char *key = trim(header);
+        char *value = trim(colon + 1);
+        mita_value pair = mita_cons(mita_string(key, (int64_t)strlen(key)),
+                                    mita_string(value, (int64_t)strlen(value)));
+        headers = mita_cons(pair, headers);
+    }
+    mita_value result = mita_nil();
+    result = mita_cons(mita_string(body, (int64_t)strlen(body)), result);
+    result = mita_cons(headers, result);
+    result = mita_cons(mita_string(version, (int64_t)strlen(version)), result);
+    result = mita_cons(mita_string(query, (int64_t)strlen(query)), result);
+    result = mita_cons(mita_string(path, (int64_t)strlen(path)), result);
+    result = mita_cons(mita_string(method, (int64_t)strlen(method)), result);
+    free(copy);
+    return result;
+}
+
+static const char *log_text(mita_value value) {
+    if (value.tag == MITA_TAG_STRING || value.tag == MITA_TAG_SYMBOL) {
+        return text_value(value, "sys_access_log")->data;
+    }
+    return "-";
+}
+
+mita_value mita_sys_access_log(mita_value peer, mita_value method,
+                               mita_value path, mita_value query,
+                               mita_value version, mita_value response) {
+    const char *peer_text = log_text(peer);
+    const char *method_text = log_text(method);
+    const char *path_text = log_text(path);
+    const char *query_text = log_text(query);
+    const char *version_text = log_text(version);
+    const char *response_text = log_text(response);
+    const char *status = "-";
+    const char *space = strchr(response_text, ' ');
+    if (space) {
+        status = space + 1;
+        char *end = (char *)strchr(status, ' ');
+        if (end) {
+            static char status_buffer[16];
+            size_t len = (size_t)(end - status);
+            if (len >= sizeof(status_buffer)) len = sizeof(status_buffer) - 1;
+            memcpy(status_buffer, status, len);
+            status_buffer[len] = '\0';
+            status = status_buffer;
+        }
+    }
+    int64_t bytes = 0;
+    const struct mita_string *response_value =
+        (const struct mita_string *)(intptr_t)response.payload;
+    if (response.tag == MITA_TAG_STRING || response.tag == MITA_TAG_SYMBOL) {
+        bytes = response_value->len - (int64_t)http_body_start(response_value);
+    }
+    char timestamp[64];
+    time_t now = time(0);
+    struct tm tm;
+    if (!gmtime_r(&now, &tm) ||
+        strftime(timestamp, sizeof(timestamp), "%d/%b/%Y:%H:%M:%S +0000", &tm) == 0) {
+        snprintf(timestamp, sizeof(timestamp), "01/Jan/1970:00:00:00 +0000");
+    }
+    printf("%s - - [%s] \"%s %s%s%s %s\" %s %lld\n", peer_text, timestamp,
+           method_text, path_text, query_text[0] ? "?" : "", query_text,
+           version_text, status, (long long)bytes);
+    fflush(stdout);
+    return mita_nil();
+}
 
 static int64_t as_fd(mita_value value, const char *what) {
     if (value.tag != MITA_TAG_INT) {

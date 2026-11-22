@@ -167,6 +167,10 @@ fn vm_and_native_agree_on_the_supported_subset() {
         "(symbol->string 'foo)",
         "(number->string 42)",
         "(samasada square (x) (platashato (kuzi ,x ,x)))\n(square 5)",
+        "(sys_url_decode \"a%20b+c\")",
+        "(sys_string_ends_with \"hello\" \"llo\")",
+        "(sys_http_body_length \"HTTP/1.1 200 OK\r\n\r\nhello\")",
+        "(sys_http_parse_request \"GET /a?b=1 HTTP/1.1\r\nX: y\r\nZ: w\r\n\r\nbody\")",
     ] {
         assert_parity(source);
     }

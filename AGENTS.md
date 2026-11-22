@@ -157,6 +157,7 @@ mita build sys.mita signal.mita app.mita -o app
 - native FFI: `mita_ffi_int`, `mita_ffi_str` (`dlopen`/`dlsym`, 0-2 int/string args, handle cache); native linking adds `-ldl`
 - native strings: `mita_string_length_chars`, `mita_substring2/3`, `mita_string_eq`, `mita_string_to_symbol`, `mita_symbol_to_string`, `mita_number_to_string`, `mita_display`, `mita_write`
 - native sockets: `mita_sys_listen`, `mita_sys_accept`, `mita_sys_connect`, `mita_sys_read`, `mita_sys_write`, `mita_sys_close`, `mita_sys_peer_addr` (POSIX sockets, integer fds)
+- native HTTP: `mita_sys_read_http`, `mita_sys_http_parse_request`, `mita_sys_http_response`, `mita_sys_url_decode`, `mita_sys_http_body_length`, `mita_sys_time_clf`, `mita_sys_access_log`, `mita_sys_string_concat`, `mita_sys_string_ends_with`, `mita_sys_log`; predicates `mita_null`/`mita_consp`/`mita_atom`
 - Native `muhe` capture analysis boxes all locals in runtime cells; closure environments are heap arrays of cell pointers, so sibling and nested closures share mutations. `sada` functions receive a null environment.
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.

@@ -134,6 +134,12 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native HTTP helpers mirror the VM's list shape
+  `(method path query version headers body)` and include URL decoding, body
+  length, CLF timestamps/access logs, and response formatting. `sys_read_http`
+  is blocking; the non-blocking timeout variant remains VM-only. `http.mita`
+  still relies on a few VM-only helpers (`sys_args`, file access) for complete
+  examples.
 - Native macro support runs the same `MacroEnv`/tree evaluator expansion as the
   VM before native codegen. `samasada` forms are consumed during expansion;
   quote forms are left untouched. Nested `samasada`, module-scoped macros, and

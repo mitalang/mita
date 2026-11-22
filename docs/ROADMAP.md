@@ -125,7 +125,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.5: native FFI (`mite`/`mite_str`)
 - [x] R9.6: native string builtins (length/substring/equality/conversions/display/write)
 - [x] R9.7: native TCP sockets (`sys_listen`/`accept`/`connect`/`read`/`write`/`close`/`peer_addr`)
-- [ ] Native HTTP helpers (deferred)
+- [x] R9.9: native HTTP helpers (`sys_read_http`, `sys_http_parse_request`, `sys_http_response`, URL/CLF helpers)
 - [x] R9.8: native macro expansion (`samasada`)
 - [ ] Native conditions (`upano`/`platasi`/`plataunta`) (deferred)
 - [ ] GC / memory management (deferred)

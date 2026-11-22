@@ -117,6 +117,26 @@ mita_value mita_number_to_string(mita_value value);
 mita_value mita_display(mita_value *args, int64_t argc);
 mita_value mita_write(mita_value *args, int64_t argc);
 
+/* Predicates. */
+mita_value mita_null(mita_value value);
+mita_value mita_consp(mita_value value);
+mita_value mita_atom(mita_value value);
+
+/* String and HTTP helpers. */
+mita_value mita_sys_string_concat(mita_value *args, int64_t argc);
+mita_value mita_sys_string_ends_with(mita_value text, mita_value suffix);
+mita_value mita_sys_log(mita_value text);
+mita_value mita_sys_url_decode(mita_value text);
+mita_value mita_sys_http_body_length(mita_value response);
+mita_value mita_sys_time_clf(void);
+mita_value mita_sys_http_response(mita_value code, mita_value body,
+                                  mita_value content_type);
+mita_value mita_sys_read_http(mita_value fd);
+mita_value mita_sys_http_parse_request(mita_value raw);
+mita_value mita_sys_access_log(mita_value peer, mita_value method,
+                               mita_value path, mita_value query,
+                               mita_value version, mita_value response);
+
 /* TCP sockets (file descriptors are plain integers). */
 mita_value mita_sys_listen(mita_value port, mita_value host);
 mita_value mita_sys_accept(mita_value fd);

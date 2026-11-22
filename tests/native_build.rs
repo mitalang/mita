@@ -628,6 +628,81 @@ fn native_expands_macros() {
 }
 
 #[test]
+fn native_http_helpers_serve_a_request() {
+    if !tools_available() {
+        return;
+    }
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+
+    let dir = tempdir();
+    let src = dir.join("http.mita");
+    let source = format!(
+        "(sada
+          ((serve (muhe (fd)
+            (zido ((client (sys_accept fd)))
+              (in
+                (zido ((raw (sys_read_http client)))
+                  (dala ((nyasi raw) nye)
+                    (da
+                      (zido ((req (sys_http_parse_request raw)))
+                        (sys_write client
+                          (sys_http_response 200
+                            (sys_string_concat \"hello \" (lawa (kucha req)))
+                            \"text/plain\"))))))
+                (sys_close client)
+                (serve fd)))))))
+        (zido ((fd (sys_listen {port} \"127.0.0.1\")))
+          (serve fd))"
+    );
+    std::fs::write(&src, source).unwrap();
+    let exe = dir.join("http");
+    build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe.clone(),
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    )
+    .unwrap();
+    let mut child = Command::new(&exe)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut stream = loop {
+        match TcpStream::connect(("127.0.0.1", port)) {
+            Ok(stream) => break stream,
+            Err(_) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(err) => panic!("native http server did not start: {}", err),
+        }
+    };
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    stream
+        .write_all(b"GET /hello?x=1 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200"), "{}", response);
+    assert!(response.contains("Content-Type: text/plain"), "{}", response);
+    assert!(response.ends_with("hello /hello"), "{}", response);
+    let _ = child.kill();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;
