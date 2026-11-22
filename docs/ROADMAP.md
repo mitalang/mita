@@ -125,7 +125,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R10.2: call tracer (`--trace`)
 - [x] R10.3: bytecode dump (`--dump-bytecode`)
 - [x] R10.4: docstrings and multi-form lambda bodies
-- [ ] Multi-line REPL, history, completion, paren matching
+- [x] R10.5a: multi-line REPL buffering
+- [ ] R10.5b: history, completion, paren matching
 - [ ] Debugger / profiler
 - [ ] LSP
 - [ ] Formatter

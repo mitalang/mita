@@ -58,6 +58,8 @@ mita pkg run myproj            # run the manifest main
   order given; `-e` mode exits after the actions instead of entering the REPL.
 - `--help`/`-h` and `--version`/`-V` exit 0.
 - `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
+- The REPL buffers multi-line forms until parentheses, strings, and block
+  comments are balanced; continuation lines use the `... ` prompt.
 - `--trace` prints closure calls and returns to stderr (stdout and results are
   unchanged). Tail calls print the new entry and reuse the frame.
 - `--sandbox` blocks FFI, shell, filesystem, environment writes, and socket

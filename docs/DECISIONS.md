@@ -101,6 +101,8 @@ and the roadmap, write it down here, and continue.
   from a string and unwraps `plata` quote sugar; ports are deferred.
 - `--dump-bytecode` is a developer aid: disassembly goes to stdout and does not
   change execution.
+- The REPL accumulates input until parentheses, strings, and block comments
+  balance; whitespace-only lines outside a form are ignored.
 - Module macros are keyed by `module/name`; unqualified resolution checks the
   current module first, then global macros.
 - Output-string ports are mutable buffers with explicit `write-to`/

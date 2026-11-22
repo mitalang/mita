@@ -400,6 +400,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] sort/hash conversion tests in `tests/odomu_extra_test.rs`
 - [x] full `cargo test` green (475 tests)
 
+## R10.5a — multi-line REPL (complete)
+
+- [x] buffer forms until parens/strings/block comments balance
+- [x] continuation prompt
+- [x] parens in strings and comments are ignored
+- [x] permanent tests in `tests/repl_test.rs`
+- [x] full `cargo test` green (479 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R3.5b: split `odomu.mita` into importable modules
@@ -411,7 +419,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - R8.2: register spilling; cycle-collecting GC; native memory model; benchmarks
 - R9.3: native `domusi`/`dalasi`; closure environments/upvalues; FFI/socket/
   string parity; conditions/macros; parity matrix
-- R10: multi-line REPL, debugger/profiler, LSP, formatter, in-language test
-  framework
+- R10: history/completion/paren matching, debugger/profiler, LSP, formatter,
+  in-language test framework
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

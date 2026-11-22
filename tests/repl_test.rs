@@ -1,0 +1,65 @@
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn run_stdin(input: &str) -> (String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(["-doprompt", "0"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn mita");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    (
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+#[test]
+fn multiline_forms_are_buffered_until_complete() {
+    let (stdout, stderr) = run_stdin("(in\n  (celi 1 2)\n  (celi 3 4))\n");
+    assert_eq!(stdout, "7\n");
+    assert!(stderr.is_empty(), "stderr: {stderr}");
+}
+
+#[test]
+fn single_line_forms_still_run_separately() {
+    let (stdout, _) = run_stdin("(celi 1 2)\n(celi 3 4)\n");
+    assert_eq!(stdout, "3\n7\n");
+}
+
+#[test]
+fn parens_in_strings_and_comments_do_not_confuse_the_repl() {
+    let (stdout, _) = run_stdin("(beru \")\")\n(celi 1 2) ; )\n#| ) |# (celi 3 4)\n");
+    assert!(stdout.contains(")"), "stdout: {stdout}");
+    assert!(stdout.contains('3'), "stdout: {stdout}");
+    assert!(stdout.contains('7'), "stdout: {stdout}");
+}
+
+#[test]
+fn continuation_prompt_is_used_for_multiline_forms() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(["-doprompt", "1"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn mita");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"(in\n (celi 1 2)\n (celi 3 4))\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("... "), "stdout: {stdout}");
+    assert!(stdout.contains('7'), "stdout: {stdout}");
+}

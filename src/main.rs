@@ -132,44 +132,98 @@ fn main() {
 
     let stdin = io::stdin();
     let reader = stdin.lock();
+    let mut buffer = String::new();
 
     for line in reader.lines() {
         let line = line.unwrap();
-        if do_prompt {
-            print!("{}", prompt_str);
-            io::stdout().flush().unwrap();
-        }
-        if line.trim().is_empty() {
+        if line.trim().is_empty() && buffer.trim().is_empty() {
             continue;
         }
-        let result = catch_suppressed(|| {
-            let mut parser = mita::Parser::new(&line);
-            let mut exprs = Vec::new();
-            loop {
-                let c = parser.skip_space();
-                if c == '\0' {
-                    break;
-                }
-                exprs.push(parser.list());
+        if do_prompt {
+            if buffer.is_empty() {
+                print!("{}", prompt_str);
+            } else {
+                print!("... ");
             }
-            let (func, globals) =
-                mita::compiler::Compiler::compile_toplevel_shared(&exprs, macros.clone());
-            for (name, val) in globals {
-                vm.define_global(&name, val);
-            }
-            let closure = std::rc::Rc::new(mita::vm::value::Closure {
-                func: std::rc::Rc::new(func),
-                upvalues: Vec::new(),
-            });
-            let result = vm.run_top(closure);
-            println!("{}", result);
-        });
+            io::stdout().flush().unwrap();
+        }
+        buffer.push_str(&line);
+        buffer.push('\n');
+        if source_incomplete(&buffer) {
+            continue;
+        }
+
+        let source = std::mem::take(&mut buffer);
+        let result = catch_suppressed(|| run_source(&mut vm, &source, macros.clone(), false));
         if let Err(e) = result {
             if !report_error(e, &mut vm) {
                 break;
             }
         }
     }
+
+    if !buffer.trim().is_empty() {
+        let result = catch_suppressed(|| run_source(&mut vm, &buffer, macros.clone(), false));
+        if let Err(e) = result {
+            report_error(e, &mut vm);
+        }
+    }
+}
+
+fn source_incomplete(source: &str) -> bool {
+    let mut chars = source.chars().peekable();
+    let mut depth = 0i32;
+    let mut block_depth = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut in_line_comment = false;
+
+    while let Some(ch) = chars.next() {
+        if in_line_comment {
+            if ch == '\n' {
+                in_line_comment = false;
+            }
+            continue;
+        }
+        if block_depth > 0 {
+            if ch == '#' && chars.peek() == Some(&'|') {
+                chars.next();
+                block_depth += 1;
+            } else if ch == '|' && chars.peek() == Some(&'#') {
+                chars.next();
+                block_depth -= 1;
+            }
+            continue;
+        }
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            ';' => in_line_comment = true,
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            '#' => {
+                if chars.peek() == Some(&'|') {
+                    chars.next();
+                    block_depth = 1;
+                } else if chars.peek() == Some(&'\\') {
+                    chars.next();
+                    chars.next();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    depth > 0 || block_depth > 0 || in_string
 }
 
 fn print_usage() {
