@@ -57,6 +57,7 @@ mita fmt app.mita              # print formatted source
 mita fmt --check app.mita      # exit 1 if formatting differs
 mita fmt -w app.mita lib.mita  # rewrite files in place
 mita pkg init myproj           # create myproj/mita.pkg + main.mita
+mita pkg install myproj        # resolve deps from the registry into .mita/packages
 mita pkg run myproj            # run the manifest main
 ```
 
@@ -89,9 +90,15 @@ mita pkg run myproj            # run the manifest main
   verbatim. It reads stdin by default; `--check` reports files that would
   change, and `-w`/`--write` rewrites files in place.
 - `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
-  path and `main <file>` selects the entry (default `main.mita`). `pkg run`
-  prepends manifest paths to `MITA_PATH` and exits after the program. There is
-  no registry or lockfile yet.
+  path, `main <file>` selects the entry (default `main.mita`), `registry
+  <dir-or-url>` selects the package registry, and `dep <name> <requirement>`
+  declares a dependency. `pkg install` resolves versions to the highest match,
+  copies packages under `.mita/packages/<name>/<version>`, and writes
+  `mita.lock`. `pkg run` adds manifest paths and locked package directories to
+  `MITA_PATH`, then exits after the program. Registries may be directories or
+  `http(s)://`/`file://` tarballs containing `<name>/<version>/...` at the top
+  level; `MITA_REGISTRY` supplies the default. Requirements accept `*`,
+  `1.2.3`, `=`, `^`, `~`, `<`, `<=`, `>`, and `>=`.
 
 ### Native builds
 

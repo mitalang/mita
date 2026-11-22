@@ -148,7 +148,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R11.1: `MITA_PATH` import search paths and canonical import cache
 - [x] R11.2: `--sandbox` capability switch for FFI/shell/fs/env/sockets
 - [x] R11.3: `mita.pkg` manifest + `pkg init` / `pkg run`
-- [ ] Package registry/download/version resolution (deferred)
+- [x] Package registry/download/version resolution (`pkg install`, `mita.lock`)
 - [ ] Concurrency/async; non-blocking HTTP server (deferred)
 - [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
 

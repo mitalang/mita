@@ -665,10 +665,23 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/debug_test.rs`
 - [x] full `cargo test` green (581 tests)
 
+## R11.4 — package registry, download, and version resolution (complete)
+
+- [x] manifest `registry <dir-or-url>` and `dep <name> <requirement>` directives
+- [x] semver parsing and `*`/exact/`=`/`^`/`~`/`<`/`<=`/`>`/`>=` requirements
+- [x] highest matching version resolution with available-version errors
+- [x] local/mounted registry directories
+- [x] `http(s)://` and `file://` registry tarballs downloaded with curl and
+      extracted with tar into a cache
+- [x] packages copied to `.mita/packages/<name>/<version>`
+- [x] generated `mita.lock`; `pkg run` adds locked package paths to `MITA_PATH`
+- [x] `pkg run` refuses to run with uninstalled dependencies
+- [x] permanent tests in `src/pkg.rs` and `tests/pkg_test.rs`
+- [x] full `cargo test` green (587 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
 - R9: FFI/socket/string parity; conditions/macros
-- R11: package registry/download/version resolution, concurrency/async,
-  Windows/macOS support
+- R11: concurrency/async and non-blocking HTTP; Windows/macOS support

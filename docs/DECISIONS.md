@@ -112,6 +112,14 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- Packages use a line-oriented manifest and a generated `mita.lock`. Version
+  requirements support exact versions, `=`, `^`, `~`, and comparison operators;
+  install selects the highest satisfying version. Registries are directories,
+  or `http(s)://`/`file://` tarballs with `<name>/<version>/...` entries at the
+  top level; downloaded tarballs are cached under `~/.mita/cache` by URL hash.
+  Installs live under `.mita/packages/<name>/<version>`, and `pkg run` adds
+  locked package directories to `MITA_PATH`. There is no signature,
+  checksum, or transitive dependency resolution yet.
 - The debugger is bytecode-oriented and source-line based. Breakpoints match
   `FuncObject.spans` line numbers, not file identities, so multi-file programs
   share line breakpoints. Stepping pauses before each instruction; there is no
@@ -149,7 +157,7 @@ and the roadmap, write it down here, and continue.
   failures raise `io` errors.
 - Register allocation reuses temporaries once values are dead. Deeply nested
   expressions that still exceed 64 registers fail with a clean compile error;
-  spilling is deferred.
+  spilling is implemented for call arguments; see the R8.2 decision.
 - CLI `-e` evaluates and prints in argument order; `--help`/`--version` exit 0.
   Script mode keeps the existing behavior.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
@@ -160,12 +168,15 @@ and the roadmap, write it down here, and continue.
 - The tree evaluator supports top-level `movoin` with a canonical-path import
   cache; imported `sada` forms are also evaluated into the macro tree context.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
-  directories. The cache key is the canonical path. No package registry.
+  directories. The cache key is the canonical path. Packages installed by
+  `mita pkg install` are added to `MITA_PATH` by `mita pkg run`.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
   writes, and socket creation are blocked with a clean `sandbox` error. It is
   not a per-path or per-host policy engine.
-- `mita.pkg` is a line-oriented manifest with `path` and `main` directives.
-  `mita pkg run` prepends paths to `MITA_PATH`; no registry or lockfile.
+- `mita.pkg` is a line-oriented manifest with `path`, `main`, `registry`, and
+  `dep` directives. `mita pkg install` resolves dependencies into
+  `.mita/packages` and writes `mita.lock`; `mita pkg run` prepends manifest and
+  locked package paths to `MITA_PATH`.
 - Deferred phases are recorded in `docs/NEXT.md`; they must not silently
   change VM semantics when they resume.
 - Internal defines are `(sada ...)` blocks inside `in`; they desugar to

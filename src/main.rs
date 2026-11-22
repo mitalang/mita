@@ -37,7 +37,7 @@ fn main() {
 
     let pkg_main = if args.len() > 1 && args[1] == "pkg" {
         match handle_pkg(&args[2..]) {
-            Ok(PkgAction::InitDone) => std::process::exit(0),
+            Ok(PkgAction::InitDone) | Ok(PkgAction::InstallDone) => std::process::exit(0),
             Ok(PkgAction::Run(path)) => Some(path),
             Err(err) => {
                 eprintln!("mita pkg: {}", err);
@@ -343,6 +343,7 @@ fn print_usage() {
          \x20 lsp                run the language server on stdin/stdout\n\
          \x20 fmt [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 pkg init [dir]    create mita.pkg and main.mita\n\
+         \x20 pkg install [dir] install manifest dependencies from MITA_REGISTRY\n\
          \x20 pkg run [dir]     run the manifest main file\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
          \x20 -prompt <text>   set the REPL prompt\n\
@@ -581,6 +582,7 @@ fn handle_fmt(args: &[String]) -> Result<i32, String> {
 
 enum PkgAction {
     InitDone,
+    InstallDone,
     Run(PathBuf),
 }
 
@@ -592,9 +594,13 @@ fn handle_pkg(args: &[String]) -> Result<PkgAction, String> {
         .unwrap_or_else(|| PathBuf::from("."));
     match sub {
         "init" => pkg_init(&dir),
+        "install" => pkg_install(&dir),
         "run" => pkg_run(&dir),
-        "" => Err("usage: mita pkg <init|run> [dir]".to_string()),
-        other => Err(format!("unknown subcommand '{}' (expected init or run)", other)),
+        "" => Err("usage: mita pkg <init|install|run> [dir]".to_string()),
+        other => Err(format!(
+            "unknown subcommand '{}' (expected init, install, or run)",
+            other
+        )),
     }
 }
 
@@ -611,7 +617,7 @@ fn pkg_init(dir: &Path) -> Result<PkgAction, String> {
     }
     std::fs::write(
         &manifest,
-        "# mita package manifest\npath lib\n# main main.mita\n",
+        "# mita package manifest\npath lib\n# main main.mita\n# registry ~/.mita/registry\n# dep example ^1.0.0\n",
     )
     .map_err(|err| format!("cannot write {}: {}", manifest.display(), err))?;
     std::fs::write(&main, "; main.mita\n(display \"hello from mita\")\n")
@@ -619,54 +625,37 @@ fn pkg_init(dir: &Path) -> Result<PkgAction, String> {
     Ok(PkgAction::InitDone)
 }
 
+fn pkg_install(dir: &Path) -> Result<PkgAction, String> {
+    let root = std::fs::canonicalize(dir)
+        .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
+    let manifest_path = root.join("mita.pkg");
+    let manifest = mita::pkg::parse_manifest(&manifest_path)?;
+    let installed = mita::pkg::install(&root, &manifest)?;
+    if installed.is_empty() {
+        println!("no dependencies");
+    } else {
+        for package in installed {
+            println!(
+                "installed {} {} -> {}",
+                package.name,
+                package.version.to_string(),
+                package.directory.display()
+            );
+        }
+    }
+    Ok(PkgAction::InstallDone)
+}
+
 fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
     let root = std::fs::canonicalize(dir)
         .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
     let manifest_path = root.join("mita.pkg");
-    let content = std::fs::read_to_string(&manifest_path)
-        .map_err(|err| format!("cannot read {}: {}", manifest_path.display(), err))?;
-
-    let mut paths = Vec::new();
-    let mut main = None;
-    for (line_no, raw) in content.lines().enumerate() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let mut parts = line.split_whitespace();
-        let key = parts.next().unwrap();
-        let value = parts.next().ok_or_else(|| {
-            format!(
-                "{}:{}: '{}' needs a value",
-                manifest_path.display(),
-                line_no + 1,
-                key
-            )
-        })?;
-        if parts.next().is_some() {
-            return Err(format!(
-                "{}:{}: too many values",
-                manifest_path.display(),
-                line_no + 1
-            ));
-        }
-        match key {
-            "path" => paths.push(value.to_string()),
-            "main" => main = Some(value.to_string()),
-            other => {
-                return Err(format!(
-                    "{}:{}: unknown directive '{}'",
-                    manifest_path.display(),
-                    line_no + 1,
-                    other
-                ))
-            }
-        }
-    }
+    let manifest = mita::pkg::parse_manifest(&manifest_path)?;
 
     std::env::set_current_dir(&root)
         .map_err(|err| format!("cannot enter {}: {}", root.display(), err))?;
-    let mut search = paths
+    let mut search = manifest
+        .paths
         .iter()
         .map(|path| {
             let path = PathBuf::from(path);
@@ -678,6 +667,29 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
         })
         .map(|path| path.display().to_string())
         .collect::<Vec<_>>();
+
+    if !manifest.dependencies.is_empty() {
+        let lock = mita::pkg::read_lock(&mita::pkg::lock_path(&root))?;
+        if lock.is_empty() {
+            return Err(
+                "dependencies are not installed; run `mita pkg install` first".to_string(),
+            );
+        }
+        for (name, version) in lock {
+            let package = mita::pkg::installed_root(&root)
+                .join(&name)
+                .join(version.to_string());
+            if !package.is_dir() {
+                return Err(format!(
+                    "installed package {} {} is missing; run `mita pkg install`",
+                    name,
+                    version.to_string()
+                ));
+            }
+            search.push(package.display().to_string());
+        }
+    }
+
     if let Ok(existing) = std::env::var("MITA_PATH") {
         if !existing.is_empty() {
             search.push(existing);
@@ -685,7 +697,7 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
     }
     std::env::set_var("MITA_PATH", search.join(":"));
 
-    let main = main.unwrap_or_else(|| "main.mita".to_string());
+    let main = manifest.main.unwrap_or_else(|| "main.mita".to_string());
     let main_path = {
         let path = PathBuf::from(&main);
         if path.is_absolute() {
