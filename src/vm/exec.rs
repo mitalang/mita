@@ -1140,6 +1140,8 @@ fn is_sandboxed_builtin(name: &str) -> bool {
             | "sys_set_nonblocking"
             | "sys_wait_readable"
             | "sys_read_http_timeout"
+            | "sys_spawn"
+            | "sys_waitpid"
             | "sys_kill"
     )
 }

@@ -134,6 +134,11 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Concurrency is process-based rather than shared-memory threads: `sys_spawn`
+  forks the VM and runs a zero-argument closure in the child, and
+  `sys_waitpid` collects its exit code. This preserves `Rc`-based VM safety and
+  gives real parallelism without `Send` requirements. Non-blocking HTTP covers
+  async I/O. There is no cooperative scheduler or shared-state thread API.
 - Big integers use a minimal base-1e9 magnitude representation with schoolbook
   arithmetic and long division. `Value::BigInt(Rc<BigInt>)` is exact with
   integers and other bignums; mixing with rationals or floats promotes to

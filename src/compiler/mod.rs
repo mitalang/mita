@@ -2003,6 +2003,8 @@ impl Compiler {
             "conjugate" => Some(187),
             "bigint" => Some(188),
             "bignum?" => Some(189),
+            "sys_spawn" => Some(190),
+            "sys_waitpid" => Some(191),
             _ => None,
         }
     }

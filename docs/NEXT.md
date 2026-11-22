@@ -805,6 +805,17 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `src/vm/bigint.rs` and `tests/bignum_test.rs`
 - [x] full `cargo test` green (616 tests)
 
+## R11.6 — process-based concurrency (complete)
+
+- [x] `sys_spawn` forks the current VM and runs a zero-argument closure in the child
+- [x] child exit status is the closure's numeric result (0 for nil, 1 for false)
+- [x] `sys_waitpid` returns exit codes (or `128 + signal` for signalled children)
+- [x] `-1` for missing/invalid children
+- [x] spawn/waitpid are blocked by `--sandbox`
+- [x] parallel child tasks overlap their sleeps
+- [x] permanent tests in `tests/concurrency_test.rs`
+- [x] full `cargo test` green (620 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R11: cooperative tasks or threads; Windows/macOS support
+- R11: Windows/macOS support

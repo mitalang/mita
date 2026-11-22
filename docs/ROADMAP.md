@@ -156,7 +156,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R11.3: `mita.pkg` manifest + `pkg init` / `pkg run`
 - [x] Package registry/download/version resolution (`pkg install`, `mita.lock`)
 - [x] R11.5: non-blocking HTTP server (`sys_wait_readable`, read timeouts)
-- [ ] Concurrency/async: cooperative tasks or threads
+- [x] R11.6: process-based concurrency (`sys_spawn`/`sys_waitpid`) plus async I/O
 - [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
 
 ## Execution rule

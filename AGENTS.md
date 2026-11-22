@@ -137,6 +137,7 @@ Plus file helpers: `sys_read_file`, `sys_file_exists`; string suffix helper: `sy
 Plus rationals: `ratio`, `rational?`, `numerator`, `denominator`
 Plus complex numbers: `complex`, `complex?`, `real-part`, `imag-part`, `conjugate`
 Plus bignums: `bigint`, `bignum?`
+Plus concurrency: `sys_spawn` (fork + run a zero-argument closure in the child), `sys_waitpid` (exit status or `128 + signal`)
 Plus logging helpers: `sys_log` (raw line to stdout), `sys_peer_addr` (client IP of an accepted socket), `sys_access_log` (Common Log Format access line), `sys_time_clf` (Common Log Format timestamp), `sys_http_body_length` (HTTP response body size)
 
 ## C FFI (mite)

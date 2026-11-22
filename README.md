@@ -70,6 +70,9 @@ mita pkg run myproj            # run the manifest main
 - REPL history: `!!` repeats the last form and `!n` repeats entry `n`.
 - REPL completion: `?prefix` prints matching keywords and builtins (for example
   `?tiga`). Unmatched `)` and unclosed `(` at EOF are reported with `line:col`.
+- `sys_spawn` forks the VM and runs a zero-argument closure in a child process;
+  `sys_waitpid` returns its exit code. This is process-based concurrency, not a
+  shared-memory thread API.
 - `mita lsp` speaks JSON-RPC over stdio: initialize/shutdown, full document
   sync, parser/paren diagnostics, and completion items for keywords and
   builtins.

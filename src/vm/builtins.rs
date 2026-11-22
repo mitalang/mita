@@ -205,6 +205,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("conjugate", builtin_conjugate);
     vm.register_builtin("bigint", builtin_bigint);
     vm.register_builtin("bignum?", builtin_bignum_p);
+    vm.register_builtin("sys_spawn", builtin_sys_spawn);
+    vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3551,6 +3553,48 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
         current = value_pair.1.clone();
     }
     Value::Nil
+}
+
+fn builtin_sys_spawn(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_spawn", "exactly 1 argument", args.len());
+    }
+    let task = args[0].clone();
+    let pid = unsafe { libc::fork() };
+    if pid < 0 {
+        runtime_error("io", "sys_spawn: fork failed");
+    }
+    if pid == 0 {
+        let code = match vm.call_value(task, Vec::new()) {
+            Value::Number(value) => value,
+            Value::Nil => 0,
+            Value::Bool(value) => {
+                if value { 0 } else { 1 }
+            }
+            _ => 0,
+        };
+        unsafe { libc::_exit((code & 0xff) as libc::c_int) }
+    }
+    Value::Number(pid as i64)
+}
+
+fn builtin_sys_waitpid(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("sys_waitpid", "exactly 1 argument", args.len());
+    }
+    let pid = args[0].as_number() as libc::pid_t;
+    let mut status: libc::c_int = 0;
+    let result = unsafe { libc::waitpid(pid, &mut status, 0) };
+    if result < 0 {
+        return Value::Number(-1);
+    }
+    if libc::WIFEXITED(status) {
+        Value::Number(libc::WEXITSTATUS(status) as i64)
+    } else if libc::WIFSIGNALED(status) {
+        Value::Number(128 + libc::WTERMSIG(status) as i64)
+    } else {
+        Value::Number(-1)
+    }
 }
 
 fn builtin_bigint(_vm: &mut VM, args: &[Value]) -> Value {
