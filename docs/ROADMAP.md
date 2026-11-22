@@ -71,7 +71,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R6 core complete (mutable pairs, `apply`/`eval`/`read`, libraries deferred)
 - [ ] R6.5: mutable pairs or a clear immutable policy (deferred)
 - [x] R6.6a: `funcall`
-- [ ] R6.6b: `read`
+- [x] R6.6b: `read`
 - [ ] R6.6c: `apply` / `eval` (deferred)
 - [ ] R6.7: sequence and hash-table libraries (deferred)
 

@@ -388,6 +388,23 @@ forms:
 - Non-callable targets and arity mismatches are clean runtime errors.
 - `apply`/`eval`/`read` are still deferred.
 
+### Reading data (VM)
+
+```lisp
+(read "42")          ; => 42
+(read "(1 2 3)")     ; => (1 2 3)
+(read "(1 . 2)")     ; => (1 . 2)
+(read "'foo")        ; => foo
+(read "\"hi\"")      ; => "hi"
+(read "#\\a")        ; => #\a
+(read "")            ; => nil
+```
+
+- `read` parses the first datum from a string; trailing data is ignored.
+- Quote sugar (`'x`) returns the quoted datum.
+- Malformed input and non-string arguments raise clean errors.
+- No ports or repeated-read cursor yet.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

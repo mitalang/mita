@@ -96,6 +96,8 @@ and the roadmap, write it down here, and continue.
   `letrec` over the remaining forms and never leak out of that `in` scope.
 - `funcall` evaluates the target before arguments. `read` parses one datum
   from a string and unwraps `plata` quote sugar; ports are deferred.
+- `--dump-bytecode` is a developer aid: disassembly goes to stdout and does not
+  change execution.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

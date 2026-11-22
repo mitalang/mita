@@ -3,6 +3,7 @@ use crate::vm::exec::{VM, Socket};
 use crate::vm::value::{int_abs, int_add, int_div, int_mul, int_rem, int_sub, numeric_pair, HashKey, NumericPair, StructValue, Value};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 
 pub fn register_all(vm: &mut VM) {
@@ -141,6 +142,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_stdin_read_line", builtin_stdin_read_line);
     vm.register_builtin("sys_system", builtin_system);
     vm.register_builtin("sys_connect", builtin_sys_connect);
+    vm.register_builtin("read", builtin_read);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2324,4 +2326,64 @@ fn builtin_sys_connect(vm: &mut VM, args: &[Value]) -> Value {
     let fd = vm.alloc_fd();
     vm.sockets.insert(fd, Socket::Stream(stream));
     Value::Number(fd)
+}
+
+fn datum_from_expr(expr: &crate::expr::Expr) -> Value {
+    use crate::expr::Expr;
+    match expr {
+        Expr::Nil => Value::Nil,
+        Expr::Atom(tok) => match tok.typ {
+            crate::token::TokenType::Number => Value::Number(tok.num),
+            crate::token::TokenType::Float => Value::Float(tok.float),
+            crate::token::TokenType::Char => Value::Char(tok.ch),
+            crate::token::TokenType::String => Value::String(tok.text.clone().into()),
+            _ => crate::compiler::Compiler::predefined_value(&tok.text)
+                .unwrap_or_else(|| Value::Symbol(tok.text.clone().into())),
+        },
+        Expr::Cons { lawa, kucha } => {
+            if let Some(head) = lawa.get_atom() {
+                if head.text == "plata" && !kucha.is_nil() {
+                    return datum_from_expr(&kucha.lawa());
+                }
+            }
+            Value::Cons(Rc::new((
+                datum_from_expr(lawa),
+                datum_from_expr(kucha),
+            )))
+        }
+    }
+}
+
+fn read_error(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(err) = payload.downcast_ref::<crate::elementary::Error>() {
+        err.0.clone()
+    } else if let Some(err) = payload.downcast_ref::<&str>() {
+        (*err).to_string()
+    } else if let Some(err) = payload.downcast_ref::<String>() {
+        err.clone()
+    } else {
+        "invalid input".to_string()
+    }
+}
+
+fn builtin_read(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("read", "exactly 1 argument", args.len());
+    }
+    let text = expect_string("read", &args[0]);
+    let parsed = catch_unwind(AssertUnwindSafe(|| {
+        let mut parser = crate::parser::Parser::new(text);
+        loop {
+            match parser.skip_space() {
+                '\n' => continue,
+                '\0' => return None,
+                _ => return Some(parser.list()),
+            }
+        }
+    }));
+    match parsed {
+        Ok(None) => Value::Nil,
+        Ok(Some(expr)) => datum_from_expr(&expr),
+        Err(payload) => runtime_error("read", read_error(&*payload)),
+    }
 }

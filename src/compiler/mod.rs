@@ -1355,6 +1355,7 @@ impl Compiler {
             "sys_stdin_read_line" => Some(132),
             "sys_system" => Some(133),
             "sys_connect" => Some(134),
+            "read" => Some(135),
             _ => None,
         }
     }
@@ -1647,7 +1648,7 @@ impl Compiler {
     }
 
 
-    fn predefined_value(name: &str) -> Option<Value> {
+    pub(crate) fn predefined_value(name: &str) -> Option<Value> {
         match name {
             "da" => Some(Value::Bool(true)),
             "nye" => Some(Value::Bool(false)),

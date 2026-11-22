@@ -284,28 +284,36 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/funcall_test.rs`
 - [x] full `cargo test` green, commit with R6.6a
 
-## Next: R6.6b — read
+## R6.6b — read (complete)
 
-Add `(read string)` to parse one datum from a string.
+- [x] atoms, numbers, floats, strings, chars, symbols, booleans, nil
+- [x] lists, dotted pairs, and `plata` quote unwrapping
+- [x] empty/comment-only input returns nil; trailing data ignored
+- [x] clean parse/type/arity errors
+- [x] permanent tests in `tests/read_test.rs`
+- [x] full `cargo test` green, commit with R6.6b
 
-- `read` returns the first datum in the string, or `nil` for empty input.
-- Supports numbers, floats, strings, chars, symbols, booleans, nil, lists,
-  dotted pairs, and the `plata` quote sugar (returns the quoted datum).
-- Malformed input raises a clean `read` runtime error.
-- Trailing data after the first datum is ignored in this slice.
-- No ports yet; input is a string.
-- Native backend support is deferred.
+## Next: R10.3 — bytecode dump
+
+Add a developer flag for inspecting compiled bytecode.
+
+- `--dump-bytecode` prints the top-level function and every closure in its
+  constant pool, recursively.
+- Output goes to stdout before execution; the program still runs normally.
+- Each function prints its name, then one line per instruction using the
+  existing `disasm` formatter.
+- Works with files and `-e`.
+- Without the flag, output is unchanged.
+- Native builds are unaffected.
 
 Acceptance:
-- [ ] `(read "42")` → `42`; `(read "1.5")` → `1.5`
-- [ ] `(read "\"hi\"")` → `"hi"`; `(read "#\a")` → `#\a`
-- [ ] `(read "foo")` → symbol `foo`
-- [ ] `(read "'foo")` → symbol `foo`
-- [ ] `(read "(1 2 3)")` prints `(1 2 3)`
-- [ ] `(read "(1 . 2)")` prints `(1 . 2)`
-- [ ] `(read "")` → `nil`
-- [ ] malformed input and non-string arguments are clean errors
-- [ ] permanent tests in `tests/read_test.rs`
-- [ ] full `cargo test` green, commit with R6.6b
+- [ ] `mita --dump-bytecode -e "(celi 1 2)"` prints `3` and a `__toplevel__`
+      disassembly
+- [ ] a `sada` function appears by name in the dump
+- [ ] nested `muhe` closures are dumped too
+- [ ] the program result and stdout are otherwise unchanged
+- [ ] no dump output without the flag
+- [ ] permanent tests in `tests/dump_test.rs`
+- [ ] full `cargo test` green, commit with R10.3
 
 ## Deferred (documented, not blockers for this session)
