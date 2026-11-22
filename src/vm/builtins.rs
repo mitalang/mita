@@ -186,6 +186,9 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("pupukuzi", builtin_gc_parallel);
     vm.register_builtin("pupudomu", builtin_gc_background);
     vm.register_builtin("kw-ref", builtin_kw_ref);
+    vm.register_builtin("sys_set_nonblocking", builtin_sys_set_nonblocking);
+    vm.register_builtin("sys_wait_readable", builtin_sys_wait_readable);
+    vm.register_builtin("sys_read_http_timeout", builtin_sys_read_http_timeout);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -942,12 +945,21 @@ fn builtin_sys_accept(vm: &mut VM, args: &[Value]) -> Value {
         .unwrap_or_else(|| runtime_error("io", format!("sys_accept: invalid fd {}", fd)));
     match socket {
         Socket::Listener(listener) => {
-            let (stream, _) = listener.accept()
-                .unwrap_or_else(|e| runtime_error("io", format!("sys_accept: failed to accept: {}", e)));
-            vm.sockets.insert(fd, Socket::Listener(listener));
-            let client_fd = vm.alloc_fd();
-            vm.sockets.insert(client_fd, Socket::Stream(stream));
-            Value::Number(client_fd)
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    vm.sockets.insert(fd, Socket::Listener(listener));
+                    let client_fd = vm.alloc_fd();
+                    vm.sockets.insert(client_fd, Socket::Stream(stream));
+                    Value::Number(client_fd)
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    vm.sockets.insert(fd, Socket::Listener(listener));
+                    Value::Number(-1)
+                }
+                Err(e) => {
+                    runtime_error("io", format!("sys_accept: failed to accept: {}", e))
+                }
+            }
         }
         _ => runtime_error("io", format!("sys_accept: fd {} is not a listener", fd)),
     }
@@ -3432,4 +3444,176 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
         current = value_pair.1.clone();
     }
     Value::Nil
+}
+
+fn builtin_sys_set_nonblocking(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_set_nonblocking", "exactly 2 arguments", args.len());
+    }
+    let fd = args[0].as_number();
+    let enabled = args[1].is_truthy();
+    let socket = vm
+        .sockets
+        .get(&fd)
+        .unwrap_or_else(|| runtime_error("io", format!("sys_set_nonblocking: invalid fd {}", fd)));
+    let result = match socket {
+        Socket::Listener(listener) => listener.set_nonblocking(enabled),
+        Socket::Stream(stream) => stream.set_nonblocking(enabled),
+    };
+    match result {
+        Ok(()) => Value::Bool(true),
+        Err(e) => runtime_error(
+            "io",
+            format!("sys_set_nonblocking: failed for fd {}: {}", fd, e),
+        ),
+    }
+}
+
+fn builtin_sys_wait_readable(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_wait_readable", "exactly 2 arguments", args.len());
+    }
+    let fd = args[0].as_number();
+    let timeout = match &args[1] {
+        Value::Number(n) if *n >= 0 => *n as libc::c_int,
+        Value::Number(_) => runtime_error("io", "sys_wait_readable: timeout must be non-negative"),
+        _ => runtime_error(
+            "io",
+            format!("sys_wait_readable: expected timeout number, got {:?}", args[1]),
+        ),
+    };
+    let raw = {
+        let socket = vm.sockets.get(&fd).unwrap_or_else(|| {
+            runtime_error("io", format!("sys_wait_readable: invalid fd {}", fd))
+        });
+        match socket {
+            Socket::Listener(listener) => {
+                use std::os::unix::io::AsRawFd;
+                listener.as_raw_fd()
+            }
+            Socket::Stream(stream) => {
+                use std::os::unix::io::AsRawFd;
+                stream.as_raw_fd()
+            }
+        }
+    };
+    let mut poll_fd = libc::pollfd {
+        fd: raw,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let result = unsafe { libc::poll(&mut poll_fd, 1, timeout) };
+    if result < 0 {
+        let err = std::io::Error::last_os_error();
+        if err.kind() == std::io::ErrorKind::Interrupted {
+            return Value::Bool(false);
+        }
+        runtime_error("io", format!("sys_wait_readable: poll failed: {}", err));
+    }
+    Value::Bool(result > 0 && (poll_fd.revents & libc::POLLIN) != 0)
+}
+
+fn builtin_sys_read_http_timeout(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("sys_read_http_timeout", "exactly 2 arguments", args.len());
+    }
+    let fd = args[0].as_number();
+    let timeout = match &args[1] {
+        Value::Number(n) if *n >= 0 => *n as i64,
+        Value::Number(_) => {
+            runtime_error("io", "sys_read_http_timeout: timeout must be non-negative")
+        }
+        _ => runtime_error(
+            "io",
+            format!(
+                "sys_read_http_timeout: expected timeout number, got {:?}",
+                args[1]
+            ),
+        ),
+    };
+    let socket = vm.sockets.remove(&fd).unwrap_or_else(|| {
+        runtime_error("io", format!("sys_read_http_timeout: invalid fd {}", fd))
+    });
+    match socket {
+        Socket::Stream(mut stream) => {
+            use std::io::Read;
+            use std::os::unix::io::AsRawFd;
+            use std::time::{Duration, Instant};
+            let deadline = Instant::now() + Duration::from_millis(timeout as u64);
+            let mut buffer = Vec::new();
+            let mut temp = [0u8; 4096];
+            let mut complete = false;
+            loop {
+                let now = Instant::now();
+                if now >= deadline {
+                    break;
+                }
+                let remaining = (deadline - now).as_millis().min(i32::MAX as u128) as libc::c_int;
+                let mut poll_fd = libc::pollfd {
+                    fd: stream.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                let ready = unsafe { libc::poll(&mut poll_fd, 1, remaining) };
+                if ready < 0 {
+                    let err = std::io::Error::last_os_error();
+                    if err.kind() == std::io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    runtime_error(
+                        "io",
+                        format!("sys_read_http_timeout: poll failed: {}", err),
+                    );
+                }
+                if ready == 0 {
+                    break;
+                }
+                match stream.read(&mut temp) {
+                    Ok(0) => {
+                        complete = !buffer.is_empty();
+                        break;
+                    }
+                    Ok(n) => {
+                        buffer.extend_from_slice(&temp[..n]);
+                        if let Some(head_end) = buffer.windows(4).position(|w| w == b"\r\n\r\n")
+                        {
+                            let header_end = head_end + 4;
+                            let headers = String::from_utf8_lossy(&buffer[..head_end]);
+                            let content_length = headers
+                                .lines()
+                                .find_map(|line| {
+                                    let lower = line.to_ascii_lowercase();
+                                    lower
+                                        .strip_prefix("content-length:")
+                                        .and_then(|value| value.trim().parse::<usize>().ok())
+                                })
+                                .unwrap_or(0);
+                            if buffer.len() >= header_end + content_length {
+                                complete = true;
+                                break;
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
+                    Err(e) => {
+                        vm.sockets.insert(fd, Socket::Stream(stream));
+                        runtime_error(
+                            "io",
+                            format!("sys_read_http_timeout: read failed: {}", e),
+                        );
+                    }
+                }
+            }
+            vm.sockets.insert(fd, Socket::Stream(stream));
+            if complete {
+                Value::String(String::from_utf8_lossy(&buffer).into_owned().into())
+            } else {
+                Value::Nil
+            }
+        }
+        _ => runtime_error(
+            "io",
+            format!("sys_read_http_timeout: fd {} is not a stream", fd),
+        ),
+    }
 }

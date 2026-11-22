@@ -112,6 +112,11 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- Non-blocking HTTP is single-threaded and poll-based: `sys_wait_readable`
+  polls a listener/stream, `sys_read_http_timeout` reads one bounded request,
+  and the server closes idle or slow clients instead of blocking. There is no
+  cooperative task scheduler or thread runtime yet; requests are still handled
+  one at a time.
 - Packages use a line-oriented manifest and a generated `mita.lock`. Version
   requirements support exact versions, `=`, `^`, `~`, and comparison operators;
   install selects the highest satisfying version. Registries are directories,

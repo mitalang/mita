@@ -1169,6 +1169,9 @@ fn is_sandboxed_builtin(name: &str) -> bool {
             | "sys_listen"
             | "sys_accept"
             | "sys_connect"
+            | "sys_set_nonblocking"
+            | "sys_wait_readable"
+            | "sys_read_http_timeout"
             | "sys_kill"
     )
 }

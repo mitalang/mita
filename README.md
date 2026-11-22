@@ -455,6 +455,19 @@ p                     ; => #<point 1 9>
   stack space.
 - VM-only; native `tigadala` is deferred.
 
+### Non-blocking HTTP (VM)
+
+`http.mita` includes `run_server_nonblock`, `serve_loop_nonblock`, and
+`handle_connection_timeout`. They use `sys_set_nonblocking`,
+`sys_wait_readable`, and `sys_read_http_timeout` to poll the listener and close
+idle or slow clients instead of blocking the accept loop.
+
+```lisp
+(run_server_nonblock "127.0.0.1" 8080 handler 250)
+```
+
+`examples/nonblock_server.mita` is a complete example.
+
 ### OS helpers (VM)
 
 ```lisp

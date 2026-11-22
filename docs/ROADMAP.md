@@ -149,7 +149,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R11.2: `--sandbox` capability switch for FFI/shell/fs/env/sockets
 - [x] R11.3: `mita.pkg` manifest + `pkg init` / `pkg run`
 - [x] Package registry/download/version resolution (`pkg install`, `mita.lock`)
-- [ ] Concurrency/async; non-blocking HTTP server (deferred)
+- [x] R11.5: non-blocking HTTP server (`sys_wait_readable`, read timeouts)
+- [ ] Concurrency/async: cooperative tasks or threads
 - [ ] Cross-platform (Windows/macOS; VM currently Unix-centric) (deferred)
 
 ## Execution rule

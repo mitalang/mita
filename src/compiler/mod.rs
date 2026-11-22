@@ -1906,6 +1906,9 @@ impl Compiler {
             "pupukuzi" => Some(173),
             "pupudomu" => Some(174),
             "kw-ref" => Some(175),
+            "sys_set_nonblocking" => Some(176),
+            "sys_wait_readable" => Some(177),
+            "sys_read_http_timeout" => Some(178),
             _ => None,
         }
     }
