@@ -98,6 +98,8 @@ and the roadmap, write it down here, and continue.
   from a string and unwraps `plata` quote sugar; ports are deferred.
 - `--dump-bytecode` is a developer aid: disassembly goes to stdout and does not
   change execution.
+- Module macros are keyed by `module/name`; unqualified resolution checks the
+  current module first, then global macros.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

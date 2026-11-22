@@ -35,6 +35,7 @@ fn main() {
     let mut print_sexpr = false;
     let mut trace_calls = false;
     let mut sandboxed = false;
+    let mut dump_bytecode = false;
     let mut do_prompt = true;
     let mut prompt_str = "> ".to_string();
     let mut actions = Vec::new();
@@ -55,6 +56,7 @@ fn main() {
                 "-sexpr" => print_sexpr = true,
                 "-trace" | "--trace" => trace_calls = true,
                 "-sandbox" | "--sandbox" => sandboxed = true,
+                "-dump-bytecode" | "--dump-bytecode" => dump_bytecode = true,
                 "-doprompt" => {
                     i += 1;
                     if i < args.len() {
@@ -115,8 +117,8 @@ fn main() {
 
     for action in &actions {
         let result = catch_suppressed(|| match action {
-            Action::File(file) => load(&mut vm, file, macros.clone()),
-            Action::Eval(source) => run_source(&mut vm, source, macros.clone()),
+            Action::File(file) => load(&mut vm, file, macros.clone(), dump_bytecode),
+            Action::Eval(source) => run_source(&mut vm, source, macros.clone(), dump_bytecode),
         });
         if let Err(payload) = result {
             report_error(payload, &mut vm);
@@ -179,6 +181,7 @@ fn print_usage() {
          \x20 -sexpr           print s-expressions\n\
          \x20 --trace           trace closure calls and returns on stderr\n\
          \x20 --sandbox         disable FFI, shell, filesystem, and sockets\n\
+         \x20 --dump-bytecode   print compiled bytecode before running\n\
          \n\
          subcommands:\n\
          \x20 pkg init [dir]    create mita.pkg and main.mita\n\
@@ -311,12 +314,38 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
     Ok(PkgAction::Run(main_path))
 }
 
-fn load(vm: &mut mita::vm::VM, file: &str, macros: mita::compiler::SharedMacros) {
+fn load(
+    vm: &mut mita::vm::VM,
+    file: &str,
+    macros: mita::compiler::SharedMacros,
+    dump_bytecode: bool,
+) {
     let content = std::fs::read_to_string(file).expect("Failed to read file");
-    run_source(vm, &content, macros);
+    run_source(vm, &content, macros, dump_bytecode);
 }
 
-fn run_source(vm: &mut mita::vm::VM, content: &str, macros: mita::compiler::SharedMacros) {
+fn dump_function(func: &mita::vm::value::FuncObject) {
+    println!("; function {}", func.name);
+    for (pc, inst) in func.bytecode.iter().enumerate() {
+        println!(
+            "{:>4}: {}",
+            pc,
+            mita::vm::isa::disasm(*inst, pc, &func.const_pool)
+        );
+    }
+    for value in &func.const_pool {
+        if let mita::vm::value::Value::Closure(closure) = value {
+            dump_function(&closure.func);
+        }
+    }
+}
+
+fn run_source(
+    vm: &mut mita::vm::VM,
+    content: &str,
+    macros: mita::compiler::SharedMacros,
+    dump_bytecode: bool,
+) {
     let mut parser = mita::Parser::new(content);
     let mut exprs = Vec::new();
     loop {
@@ -328,6 +357,9 @@ fn run_source(vm: &mut mita::vm::VM, content: &str, macros: mita::compiler::Shar
         exprs.push(parser.list());
     }
     let (func, globals) = mita::compiler::Compiler::compile_toplevel_shared(&exprs, macros);
+    if dump_bytecode {
+        dump_function(&func);
+    }
     for (name, val) in globals {
         vm.define_global(&name, val);
     }

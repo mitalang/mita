@@ -293,27 +293,35 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/read_test.rs`
 - [x] full `cargo test` green, commit with R6.6b
 
-## Next: R10.3 — bytecode dump
+## R10.3 — bytecode dump (complete)
 
-Add a developer flag for inspecting compiled bytecode.
+- [x] `--dump-bytecode` prints top-level and nested closure disassembly
+- [x] output goes to stdout before execution; results are unchanged
+- [x] works with files and `-e`; no output without the flag
+- [x] permanent tests in `tests/dump_test.rs`
+- [x] full `cargo test` green, commit with R10.3
 
-- `--dump-bytecode` prints the top-level function and every closure in its
-  constant pool, recursively.
-- Output goes to stdout before execution; the program still runs normally.
-- Each function prints its name, then one line per instruction using the
-  existing `disasm` formatter.
-- Works with files and `-e`.
-- Without the flag, output is unchanged.
-- Native builds are unaffected.
+## Next: R3.5 — module-scoped macros
+
+Scope `defmacro` definitions to the enclosing `module`.
+
+- A `defmacro` inside `(module m ...)` is stored as `m/name`.
+- Unqualified macro calls inside module `m` resolve to `m/name` first, then to
+  global macros.
+- Outside the module, the macro is available as `(m/name ...)`.
+- Top-level `defmacro` remains global.
+- Macros defined in one module must not shadow an unrelated module's macro with
+  the same short name.
+- Existing macro tests and `odomu.mita` behavior must stay green.
+- Splitting `odomu.mita` remains deferred.
 
 Acceptance:
-- [ ] `mita --dump-bytecode -e "(celi 1 2)"` prints `3` and a `__toplevel__`
-      disassembly
-- [ ] a `sada` function appears by name in the dump
-- [ ] nested `muhe` closures are dumped too
-- [ ] the program result and stdout are otherwise unchanged
-- [ ] no dump output without the flag
-- [ ] permanent tests in `tests/dump_test.rs`
-- [ ] full `cargo test` green, commit with R10.3
+- [ ] a module macro expands inside its module
+- [ ] the same short name in two modules does not collide
+- [ ] outside code can call the macro as `m/name`
+- [ ] unqualified outside use is not visible
+- [ ] global macros still work
+- [ ] permanent tests in `tests/module_macro_test.rs`
+- [ ] full `cargo test` green, commit with R3.5
 
 ## Deferred (documented, not blockers for this session)
