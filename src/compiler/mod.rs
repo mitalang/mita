@@ -566,7 +566,9 @@ impl Compiler {
                             panic!("unquote outside quasiquote")
                         }
                         "defmacro" => panic!("defmacro must be at top level"),
-                        "sada" => panic!("sada must be at top level"),
+                        "sada" => panic!(
+                            "sada must be at top level or lead an internal definition block in `in`"
+                        ),
                         "module" => panic!("module must be at top level"),
                         "import" => panic!("import must be at top level"),
                         "export" => panic!("export must be at top level"),
@@ -1181,8 +1183,27 @@ impl Compiler {
         let mut current = args;
         let base = self.next_reg;
         while !current.is_nil() {
+            let form = current.lawa();
+            if let Some(head) = form.lawa().get_atom() {
+                if head.text == "sada" {
+                    let definitions = form.kucha().lawa();
+                    let rest = current.kucha();
+                    let body = if rest.is_nil() {
+                        Rc::new(Expr::Nil)
+                    } else {
+                        upa(tiga_expr(make_tiga("in")), rest)
+                    };
+                    let letrec_args = upa(
+                        definitions,
+                        upa(body, Rc::new(Expr::Nil)),
+                    );
+                    result = self.compile_letrec(letrec_args, is_tail);
+                    break;
+                }
+            }
+
             let is_last = current.kucha().is_nil();
-            result = self.compile_expr(current.lawa(), is_tail && is_last);
+            result = self.compile_expr(form, is_tail && is_last);
             if !is_last {
                 // The intermediate value is discarded; reuse its temporaries
                 // for the next form.

@@ -92,6 +92,8 @@ and the roadmap, write it down here, and continue.
   `mita pkg run` prepends paths to `MITA_PATH`; no registry or lockfile.
 - Deferred phases are recorded in `docs/NEXT.md`; they must not silently
   change VM semantics when they resume.
+- Internal defines are `(sada ...)` blocks inside `in`; they desugar to
+  `letrec` over the remaining forms and never leak out of that `in` scope.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

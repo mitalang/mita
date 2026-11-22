@@ -357,6 +357,23 @@ p                     ; => #<point 1 9>
 - Failures are clean `io` errors; wrong argument types are `type` errors.
 - VM-only; native OS builtins are deferred.
 
+### Internal definitions (VM)
+
+`(sada ...)` may lead an `in` body to define local functions for the remaining
+forms:
+
+```lisp
+(zido ((n 5))
+  (in (sada ((fact (muhe (n)
+                (ka (shato n 0) 1 (kuzi n (fact (lata n 1))))))))
+      (fact n)))   ; => 120
+```
+
+- Definitions are scoped to the rest of that `in` form and do not leak.
+- They may recurse, mutually recurse, and capture outer locals.
+- A `sada` later in the body only affects forms after it.
+- A bare `sada` directly in a lambda/branch body is still an error; use `in`.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

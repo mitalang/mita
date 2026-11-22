@@ -265,13 +265,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/pkg_test.rs`
 - [x] full `cargo test` green, commit with R11.3
 
-## Deferred (documented, not blockers for this session)
+## R7.8 — internal defines (complete)
 
-- R8.2 register spilling; cycle-collecting GC; native memory model/benchmarks
-- R9 native parity (variadic closures, upvalues, TCO, FFI, sockets, conditions)
-- R10 debugger/LSP/formatter/docstrings
-- R11 registry/download/version resolution, concurrency/async, cross-platform
-- R3.5 module-scoped macros and splitting `odomu.mita`
-- R5.5 ports/string output streams
-- R6.5/R6.6 mutable pairs, `apply`/`funcall`/`eval`/`read`
-- R7.8 internal defines / multiple values / destructuring
+- [x] `(in (sada ...) body...)` defines local functions for the remaining forms
+- [x] recursion, mutual recursion, outer capture, and shadowing
+- [x] definitions may appear after prior body expressions
+- [x] definitions do not leak outside the `in` scope
+- [x] bare `sada` in a lambda/branch body is a clean error
+- [x] permanent tests in `tests/internal_define_test.rs`
+- [x] full `cargo test` green, commit with R7.8
+
+## Next: R6.6a — funcall
+
+Add `(funcall f arg ...)` as a special form that calls a runtime function
+value.
+
+- The target and arguments evaluate left to right.
+- `f` may be a closure, a builtin value (`celi`, `lawa`, ...), or a global
+  function name.
+- Supports tail position (reuses the frame).
+- Reuses the existing call argument limit (54).
+- Non-callable targets and arity mismatches are clean runtime errors.
+- `apply`/`eval`/`read` remain deferred.
+
+Acceptance:
+- [ ] `(funcall (muhe (x) (celi x 1)) 2)` → `3`
+- [ ] `(funcall celi 1 2)` → `3`
+- [ ] `(funcall (lawa (upa (muhe () 5) '())))` → `5`
+- [ ] a function passed as an argument can be called with `funcall`
+- [ ] tail calls through `funcall` do not grow the frame stack
+- [ ] non-callable targets and bad arity are clean errors
+- [ ] permanent tests in `tests/funcall_test.rs`
+- [ ] full `cargo test` green, commit with R6.6a
+
+## Deferred (documented, not blockers for this session)
