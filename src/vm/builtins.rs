@@ -167,6 +167,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("read-char", builtin_read_char);
     vm.register_builtin("apply", builtin_apply);
     vm.register_builtin("eval", builtin_eval);
+    vm.register_builtin("values", builtin_values);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2802,4 +2803,12 @@ fn builtin_eval(vm: &mut VM, args: &[Value]) -> Value {
         upvalues: Vec::new(),
     }));
     vm.call_value(closure, Vec::new())
+}
+
+fn builtin_values(_vm: &mut VM, args: &[Value]) -> Value {
+    let mut list = Value::Nil;
+    for arg in args.iter().rev() {
+        list = Value::Cons(Rc::new((arg.clone(), list)));
+    }
+    list
 }

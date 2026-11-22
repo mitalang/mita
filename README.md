@@ -323,6 +323,10 @@ p                     ; => #<point 1 9>
 - `(zido name ((var init) ...) body)` is named let: sugar for a recursive
   local function plus an immediate call. Tail calls to `name` reuse the frame.
 - Ordinary `(zido ((var init)) body)` is unchanged.
+- Binding positions may be list/dotted patterns:
+  `(zido (((a b) (values 1 2))) ...)` binds `a=1`, `b=2`;
+  `(zido (((a . rest) lst)) ...)` binds the tail. Missing elements bind `nil`.
+- `(values a b ...)` builds the argument list; `(values)` is `nil`.
 
 ### Variadic parameters (VM)
 

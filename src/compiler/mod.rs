@@ -914,14 +914,11 @@ impl Compiler {
         let mut current = bindings;
         while !current.is_nil() {
             let binding = current.lawa();
-            let var_tok = binding.lawa().get_atom().expect("let: expected var");
+            let pattern = binding.lawa();
             let val_expr = binding.kucha().lawa();
 
             let val_reg = self.compile_expr(val_expr, false);
-            let slot = self.alloc_local();
-            self.emit_storecell(slot, val_reg);
-            let previous = self.locals.insert(var_tok.text.clone(), slot);
-            saved.push((var_tok.text.clone(), previous));
+            self.bind_pattern(&pattern, val_reg, &mut saved);
             self.next_reg = base;
 
             current = current.kucha();
@@ -1060,6 +1057,32 @@ impl Compiler {
         self.emit_label(&end);
         self.next_reg = result.saturating_add(1);
         result
+    }
+
+    fn bind_pattern(
+        &mut self,
+        pattern: &Rc<Expr>,
+        value_reg: u8,
+        saved: &mut Vec<(String, Option<u16>)>,
+    ) {
+        match pattern.as_ref() {
+            Expr::Nil => {}
+            Expr::Atom(tok) if tok.typ == TokenType::Tiga => {
+                let slot = self.alloc_local();
+                self.emit_storecell(slot, value_reg);
+                let previous = self.locals.insert(tok.text.clone(), slot);
+                saved.push((tok.text.clone(), previous));
+            }
+            Expr::Cons { lawa, kucha } => {
+                let car_reg = self.alloc_temp();
+                self.emit_car(car_reg, value_reg);
+                self.bind_pattern(lawa, car_reg, saved);
+                let cdr_reg = self.alloc_temp();
+                self.emit_cdr(cdr_reg, value_reg);
+                self.bind_pattern(kucha, cdr_reg, saved);
+            }
+            _ => panic!("zido: invalid binding pattern"),
+        }
     }
 
     fn compile_do(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
@@ -1518,6 +1541,7 @@ impl Compiler {
             "read-char" => Some(154),
             "apply" => Some(155),
             "eval" => Some(156),
+            "values" => Some(157),
             _ => None,
         }
     }
@@ -1972,6 +1996,14 @@ impl Compiler {
         let idx = self.add_const(Value::Bool(true));
         self.emit_li(true_reg, idx as u32);
         self.emit_bne(reg, true_reg, label);
+    }
+
+    fn emit_car(&mut self, rd: u8, rs1: u8) {
+        self.push_inst(encode_r(OP_CAR, rd, rs1, X0, 0));
+    }
+
+    fn emit_cdr(&mut self, rd: u8, rs1: u8) {
+        self.push_inst(encode_r(OP_CDR, rd, rs1, X0, 0));
     }
 
     fn emit_seq(&mut self, rd: u8, rs1: u8, rs2: u8) {
