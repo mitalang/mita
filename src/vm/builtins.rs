@@ -3,6 +3,7 @@ use crate::expr::{upa, Expr};
 use crate::token::{make_tiga, Token, TokenType};
 use crate::vm::error::runtime_error;
 use crate::vm::exec::{VM, Socket};
+use crate::vm::bigint::BigInt;
 use crate::vm::value::{
     int_abs, int_rem, make_rational, numeric_add, numeric_cmp, numeric_div, numeric_mul,
     numeric_pair, numeric_sub, Closure, FileOutputPort, HashKey, InputPort, NumericPair,
@@ -202,6 +203,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("real-part", builtin_real_part);
     vm.register_builtin("imag-part", builtin_imag_part);
     vm.register_builtin("conjugate", builtin_conjugate);
+    vm.register_builtin("bigint", builtin_bigint);
+    vm.register_builtin("bignum?", builtin_bignum_p);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -554,6 +557,18 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         }
         (Complex(ar, ai), Rational(n, d)) | (Rational(n, d), Complex(ar, ai)) => {
             *ar == *n as f64 / *d as f64 && *ai == 0.0
+        }
+        (BigInt(a), BigInt(b)) => a == b,
+        (BigInt(a), Number(b)) | (Number(b), BigInt(a)) => {
+            a.to_i64() == Some(*b)
+        }
+        (BigInt(a), Float(b)) | (Float(b), BigInt(a)) => a.to_f64() == *b,
+        (BigInt(a), Rational(n, d)) | (Rational(n, d), BigInt(a)) => {
+            let left = a.to_f64();
+            left == *n as f64 / *d as f64
+        }
+        (BigInt(a), Complex(re, im)) | (Complex(re, im), BigInt(a)) => {
+            a.to_f64() == *re && *im == 0.0
         }
         (Char(a), Char(b)) => a == b,
         (Number(a), Float(b)) | (Float(b), Number(a)) => *a as f64 == *b,
@@ -1323,6 +1338,10 @@ fn builtin_mod(_vm: &mut VM, args: &[Value]) -> Value {
             }
             Value::Number(int_rem(a, b))
         }
+        NumericPair::BigInts(a, b) => match a.div_rem(&b) {
+            Ok((_, remainder)) => Value::BigInt(Rc::new(remainder)),
+            Err(_) => runtime_error("division-by-zero", "mod: division by zero"),
+        },
         NumericPair::Rationals(_, _, _, _) | NumericPair::Complexs(_, _, _, _) => {
             runtime_error("type", "mod: rational/complex remainder is not supported")
         }
@@ -1341,6 +1360,7 @@ fn builtin_abs(_vm: &mut VM, args: &[Value]) -> Value {
         Value::Rational(n, d) => make_rational(int_abs(*n), *d),
         Value::Float(n) => Value::Float(n.abs()),
         Value::Complex(re, im) => Value::Float(re.hypot(*im)),
+        Value::BigInt(value) => Value::BigInt(Rc::new(value.abs())),
         Value::Nil => Value::Number(0),
         other => Value::Number(int_abs(other.as_number())),
     }
@@ -1373,6 +1393,7 @@ fn round_builtin(value: &Value, int_identity: bool, f: fn(f64) -> f64) -> Value 
         }
         Value::Rational(n, d) => Value::Number(f(*n as f64 / *d as f64) as i64),
         Value::Float(n) => Value::Float(f(*n)),
+        Value::BigInt(value) => Value::BigInt(value.clone()),
         Value::Complex(_, _) => {
             runtime_error("type", "rounding: expected a real number")
         }
@@ -1415,6 +1436,15 @@ fn builtin_expt(_vm: &mut VM, args: &[Value]) -> Value {
         NumericPair::Complexs(_, _, _, _) => {
             runtime_error("type", "expt: complex exponents are not supported")
         }
+        NumericPair::BigInts(base, exp) => {
+            let exponent = exp.to_i64().unwrap_or_else(|| {
+                runtime_error("range", "expt: bignum exponent is too large")
+            });
+            if exponent < 0 || exponent > u32::MAX as i64 {
+                runtime_error("range", "expt: unsupported bignum exponent");
+            }
+            Value::BigInt(Rc::new(base.pow(exponent as u32)))
+        }
         NumericPair::Floats(base, exp) => Value::Float(base.powf(exp)),
     }
 }
@@ -1436,6 +1466,13 @@ fn builtin_sqrt(_vm: &mut VM, args: &[Value]) -> Value {
         }
         Value::Complex(_, _) => {
             runtime_error("type", "sqrt: complex square roots are not supported")
+        }
+        Value::BigInt(value) => {
+            let value = value.to_f64();
+            if value < 0.0 {
+                runtime_error("domain", "sqrt: negative number");
+            }
+            Value::Float(value.sqrt())
         }
         Value::Float(n) => {
             if *n < 0.0 {
@@ -1479,6 +1516,7 @@ fn sign_matches(value: &Value, pred: fn(std::cmp::Ordering) -> bool) -> bool {
                 None
             }
         }
+        Value::BigInt(value) => Some(value.cmp_value(&BigInt::zero())),
         Value::Nil => Some(std::cmp::Ordering::Equal),
         other => Some(other.as_number().cmp(&0)),
     };
@@ -1684,6 +1722,7 @@ fn builtin_number_to_string(_vm: &mut VM, args: &[Value]) -> Value {
         Value::Rational(n, d) => Value::String(format!("{}/{}", n, d).into()),
         Value::Float(n) => Value::String(format!("{:?}", n).into()),
         Value::Complex(re, im) => Value::String(format!("{}{:+}i", re, im).into()),
+        Value::BigInt(value) => Value::String(value.to_string().into()),
         other => runtime_error(
             "type",
             format!("number->string: expected number, got {}", other.type_name()),
@@ -3512,6 +3551,28 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
         current = value_pair.1.clone();
     }
     Value::Nil
+}
+
+fn builtin_bigint(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("bigint", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::BigInt(value) => Value::BigInt(value.clone()),
+        Value::Number(value) => Value::BigInt(Rc::new(BigInt::from_i64(*value))),
+        Value::String(text) | Value::Symbol(text) => match BigInt::parse(text) {
+            Ok(value) => Value::BigInt(Rc::new(value)),
+            Err(err) => runtime_error("type", err),
+        },
+        other => runtime_error(
+            "type",
+            format!("bigint: expected string or integer, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_bignum_p(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(matches!(args[0], Value::BigInt(_)))
 }
 
 fn builtin_complex(_vm: &mut VM, args: &[Value]) -> Value {

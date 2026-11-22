@@ -156,6 +156,7 @@ fn trace_value(value: &Value, marked: &mut HashSet<usize>) {
         | Value::Rational(_, _)
         | Value::Float(_)
         | Value::Complex(_, _)
+        | Value::BigInt(_)
         | Value::Char(_)
         | Value::Bool(_)
         | Value::String(_)

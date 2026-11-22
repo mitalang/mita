@@ -2001,6 +2001,8 @@ impl Compiler {
             "real-part" => Some(185),
             "imag-part" => Some(186),
             "conjugate" => Some(187),
+            "bigint" => Some(188),
+            "bignum?" => Some(189),
             _ => None,
         }
     }

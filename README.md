@@ -204,6 +204,21 @@ Complex values are constructed from real and imaginary parts:
 - `sqrt`, `expt`, `mod`, and rounding reject complex operands.
 - Complex values are VM-only.
 
+Arbitrary-precision integers are constructed from strings or integers:
+
+```lisp
+(bigint "123456789012345678901234567890")
+(celi (bigint "99999999999999999999") 1) ; => 100000000000000000000
+(kuzi (bigint "12345678901234567890") (bigint "9876543210"))
+; => 121932631124828532111263526900
+```
+
+- `bigint` accepts a decimal string or an integer; `bignum?` tests the type.
+- Bignums are exact with integers and other bignums; mixing with floats or
+  rationals promotes to float.
+- `abs`, `mod`, `expt`, `number->string`, comparisons, and hash keys work.
+- Bignums are VM-only and have no reader literal syntax yet.
+
 Decimal literals such as `1.5` and `0.25` are reader-level `Float` values
 (`Value::Float(f64)`); integer literals stay exact `Number` values.
 

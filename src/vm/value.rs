@@ -3,6 +3,8 @@ use std::fmt;
 use std::rc::Rc;
 use std::cell::RefCell;
 
+use crate::vm::bigint::BigInt;
+
 #[derive(Clone)]
 pub enum Value {
     Nil,
@@ -10,6 +12,7 @@ pub enum Value {
     Rational(i64, i64),
     Float(f64),
     Complex(f64, f64),
+    BigInt(Rc<BigInt>),
     Char(char),
     Bool(bool),
     String(Rc<str>),
@@ -81,6 +84,7 @@ pub enum HashKey {
     Rational(i64, i64),
     Float(u64),
     Complex(u64, u64),
+    BigInt(String),
     Char(char),
     String(Rc<str>),
     Symbol(Rc<str>),
@@ -95,6 +99,7 @@ impl HashKey {
             Value::Rational(n, d) => Some(HashKey::Rational(*n, *d)),
             Value::Float(n) => Some(HashKey::Float(n.to_bits())),
             Value::Complex(re, im) => Some(HashKey::Complex(re.to_bits(), im.to_bits())),
+            Value::BigInt(value) => Some(HashKey::BigInt(value.to_string())),
             Value::Char(c) => Some(HashKey::Char(*c)),
             Value::String(s) => Some(HashKey::String(s.clone())),
             Value::Symbol(s) => Some(HashKey::Symbol(s.clone())),
@@ -112,6 +117,9 @@ impl HashKey {
             HashKey::Complex(re, im) => {
                 Value::Complex(f64::from_bits(*re), f64::from_bits(*im))
             }
+            HashKey::BigInt(text) => Value::BigInt(Rc::new(
+                BigInt::parse(text).expect("normalized bigint key"),
+            )),
             HashKey::Char(c) => Value::Char(*c),
             HashKey::String(s) => Value::String(s.clone()),
             HashKey::Symbol(s) => Value::Symbol(s.clone()),
@@ -178,6 +186,9 @@ impl Value {
                     )
                 }
             }
+            Value::BigInt(value) => value.to_i64().unwrap_or_else(|| {
+                crate::vm::error::runtime_error("type", "expect integer, got bignum")
+            }),
             Value::Nil => 0,
             _ => crate::vm::error::runtime_error(
                 "type",
@@ -189,7 +200,11 @@ impl Value {
     pub fn is_numeric(&self) -> bool {
         matches!(
             self,
-            Value::Number(_) | Value::Rational(_, _) | Value::Float(_) | Value::Complex(_, _)
+            Value::Number(_)
+                | Value::Rational(_, _)
+                | Value::Float(_)
+                | Value::Complex(_, _)
+                | Value::BigInt(_)
         )
     }
 
@@ -202,6 +217,7 @@ impl Value {
                 "type",
                 "expect real number, got complex",
             ),
+            Value::BigInt(value) => value.to_f64(),
             Value::Nil => 0.0,
             _ => crate::vm::error::runtime_error(
                 "type",
@@ -217,6 +233,7 @@ impl Value {
             Value::Rational(_, _) => "rational",
             Value::Float(_) => "float",
             Value::Complex(_, _) => "complex",
+            Value::BigInt(_) => "bignum",
             Value::Char(_) => "char",
             Value::Bool(_) => "bool",
             Value::String(_) => "string",
@@ -246,6 +263,7 @@ impl fmt::Debug for Value {
                 }
             }
             Value::Float(n) => write!(f, "{:?}", n),
+            Value::BigInt(value) => write!(f, "{}", value),
             Value::Complex(re, im) => {
                 if *re == 0.0 {
                     if *im == 1.0 {
@@ -363,6 +381,7 @@ pub enum NumericPair {
     Rationals(i64, i64, i64, i64),
     Floats(f64, f64),
     Complexs(f64, f64, f64, f64),
+    BigInts(Rc<BigInt>, Rc<BigInt>),
 }
 
 pub fn as_complex(value: &Value) -> (f64, f64) {
@@ -377,6 +396,22 @@ pub fn numeric_pair(a: &Value, b: &Value) -> NumericPair {
         let (ar, ai) = as_complex(a);
         let (br, bi) = as_complex(b);
         return NumericPair::Complexs(ar, ai, br, bi);
+    }
+    if matches!(a, Value::BigInt(_)) || matches!(b, Value::BigInt(_)) {
+        if matches!(a, Value::Rational(_, _) | Value::Float(_))
+            || matches!(b, Value::Rational(_, _) | Value::Float(_))
+        {
+            return NumericPair::Floats(a.as_f64(), b.as_f64());
+        }
+        let a = match a {
+            Value::BigInt(value) => value.clone(),
+            other => Rc::new(BigInt::from_i64(other.as_number())),
+        };
+        let b = match b {
+            Value::BigInt(value) => value.clone(),
+            other => Rc::new(BigInt::from_i64(other.as_number())),
+        };
+        return NumericPair::BigInts(a, b);
     }
     if matches!(a, Value::Float(_)) || matches!(b, Value::Float(_)) {
         return NumericPair::Floats(a.as_f64(), b.as_f64());
@@ -472,6 +507,7 @@ pub fn numeric_add(a: &Value, b: &Value) -> Value {
         NumericPair::Rationals(an, ad, bn, bd) => rational_add(an, ad, bn, bd),
         NumericPair::Floats(a, b) => Value::Float(a + b),
         NumericPair::Complexs(ar, ai, br, bi) => Value::Complex(ar + br, ai + bi),
+        NumericPair::BigInts(a, b) => Value::BigInt(Rc::new(a.add(&b))),
     }
 }
 
@@ -481,6 +517,7 @@ pub fn numeric_sub(a: &Value, b: &Value) -> Value {
         NumericPair::Rationals(an, ad, bn, bd) => rational_sub(an, ad, bn, bd),
         NumericPair::Floats(a, b) => Value::Float(a - b),
         NumericPair::Complexs(ar, ai, br, bi) => Value::Complex(ar - br, ai - bi),
+        NumericPair::BigInts(a, b) => Value::BigInt(Rc::new(a.sub(&b))),
     }
 }
 
@@ -492,6 +529,7 @@ pub fn numeric_mul(a: &Value, b: &Value) -> Value {
         NumericPair::Complexs(ar, ai, br, bi) => {
             Value::Complex(ar * br - ai * bi, ar * bi + ai * br)
         }
+        NumericPair::BigInts(a, b) => Value::BigInt(Rc::new(a.mul(&b))),
     }
 }
 
@@ -517,6 +555,12 @@ pub fn numeric_div(a: &Value, b: &Value) -> Value {
             }
             Value::Complex((ar * br + ai * bi) / denom, (ai * br - ar * bi) / denom)
         }
+        NumericPair::BigInts(a, b) => {
+            match a.div_rem(&b) {
+                Ok((quotient, _)) => Value::BigInt(Rc::new(quotient)),
+                Err(_) => crate::vm::error::runtime_error("division-by-zero", "div 0"),
+            }
+        }
     }
 }
 
@@ -528,6 +572,10 @@ pub fn numeric_rem(a: &Value, b: &Value) -> Value {
             }
             Value::Number(int_rem(a, b))
         }
+        NumericPair::BigInts(a, b) => match a.div_rem(&b) {
+            Ok((_, remainder)) => Value::BigInt(Rc::new(remainder)),
+            Err(_) => crate::vm::error::runtime_error("division-by-zero", "mod 0"),
+        },
         _ => crate::vm::error::runtime_error(
             "type",
             "mod: rational and float remainders are not supported",
@@ -541,6 +589,7 @@ pub fn numeric_cmp(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
         NumericPair::Rationals(an, ad, bn, bd) => Some(rational_cmp(an, ad, bn, bd)),
         NumericPair::Floats(a, b) => a.partial_cmp(&b),
         NumericPair::Complexs(_, _, _, _) => None,
+        NumericPair::BigInts(a, b) => Some(a.cmp_value(&b)),
     }
 }
 
@@ -550,6 +599,7 @@ pub fn numeric_equal(a: &Value, b: &Value) -> bool {
         NumericPair::Rationals(an, ad, bn, bd) => an == bn && ad == bd,
         NumericPair::Floats(a, b) => a == b,
         NumericPair::Complexs(ar, ai, br, bi) => ar == br && ai == bi,
+        NumericPair::BigInts(a, b) => a == b,
     }
 }
 

@@ -134,6 +134,11 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Big integers use a minimal base-1e9 magnitude representation with schoolbook
+  arithmetic and long division. `Value::BigInt(Rc<BigInt>)` is exact with
+  integers and other bignums; mixing with rationals or floats promotes to
+  float (lossy), and mixing with complex promotes to complex. Literals are
+  constructed with `(bigint "...")` rather than reader syntax.
 - Complex numbers are a first-class `Value::Complex(f64, f64)`. Any operand
   pair containing a complex promotes to complex (`(real, 0)` for real
   operands); division uses the standard conjugate formula. Complex values are

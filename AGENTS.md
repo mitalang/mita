@@ -27,6 +27,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   ├── pkg.rs       # Manifest, registry install, semver resolution, lockfile
 │   ├── vm/          # Register-based VM
 │   │   ├── mod.rs   # VM module exports
+│   │   ├── bigint.rs # Arbitrary-precision integers
 │   │   ├── value.rs # Value enum (Nil, Number, Float, Char, Bool, String, Symbol, Cons, Closure, Builtin)
 │   │   ├── exec.rs  # VM execution loop, CallFrame, register file
 │   │   ├── isa.rs   # Instruction encoding/decoding (RISC-V style)
@@ -88,7 +89,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 - **Type hints**: `sama` is an erased compiler directive in `src/type_hint.rs`. Type tags are Hilichurlian machine-dialect words (`mani` number, `sadaberu` string, `da` bool, `unusi` symbol, `upa` cons, `nya` nil, `muhe` closure, `beru` builtin, `todo` any). Tree interpreter, VM, and native backend all validate them and ignore the values at runtime; the native backend currently erases them and may use them for optimization later.
 - **External dependencies**: `libloading` for C FFI, `libc` for VM syscalls/signals
 - **Expr enum**: Uses `Rc<Expr>` for shared ownership (no GC, reference counted)
-- **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`); `Value::Rational(i64, i64)` holds exact normalized rationals; `Value::Complex(f64, f64)` holds complex numbers; `Value::Char(char)` holds char literals (`TokenType::Char`, `#\a`). Mixed arithmetic/comparison promotes ints to float; native rejects float and char literals for now
+- **VM Value enum**: Uses `Rc<str>`, `Rc<(Value, Value)>`, `Rc<Closure>` for shared ownership; `Value::Float(f64)` holds decimals (`TokenType::Float`); `Value::Rational(i64, i64)` holds exact normalized rationals; `Value::Complex(f64, f64)` holds complex numbers; `Value::BigInt(Rc<BigInt>)` holds arbitrary-precision integers; `Value::Char(char)` holds char literals (`TokenType::Char`, `#\a`). Mixed arithmetic/comparison promotes ints to float; native rejects float and char literals for now
 - **Register allocation**: Lambda params mapped to X18+ to avoid arg register clobbering
 - **Special forms**: `muhe` (lambda), `dala` (cond), `plata` (quote), `sada` (defun), `zido` (let), `zidokuzi` (letrec), `ka` (if), `in` (progn), `movo` (setq), `sama` (type hint / declaration), `muhemovo` (funcall), `domusi` (while), `zidodomu` (do loop), `dalasi` (case), `tigadala` (pattern match), `platasi` (guard), `plataunta` (unwind-protect), `upano` (raise), `platashato`/`nyeplata`/`nyeplatatomo` (quasiquote/unquote/splicing), `samasada` (defmacro), `tigasada` (module), `movoin` (import), `valomovo` (export). Old English spellings are not keywords
 
@@ -135,6 +136,7 @@ Plus system calls: `syscall`, `sys_getpid`, `sys_getppid`, `sys_getuid`, `sys_ge
 Plus file helpers: `sys_read_file`, `sys_file_exists`; string suffix helper: `sys_string_ends_with`
 Plus rationals: `ratio`, `rational?`, `numerator`, `denominator`
 Plus complex numbers: `complex`, `complex?`, `real-part`, `imag-part`, `conjugate`
+Plus bignums: `bigint`, `bignum?`
 Plus logging helpers: `sys_log` (raw line to stdout), `sys_peer_addr` (client IP of an accepted socket), `sys_access_log` (Common Log Format access line), `sys_time_clf` (Common Log Format timestamp), `sys_http_body_length` (HTTP response body size)
 
 ## C FFI (mite)

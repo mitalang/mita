@@ -4,6 +4,7 @@ pub mod isa;
 pub mod exec;
 pub mod builtins;
 pub mod signal;
+pub mod bigint;
 pub mod error;
 
 pub use value::{Value, Closure, FuncObject, UpvalueDesc};

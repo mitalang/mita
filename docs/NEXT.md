@@ -793,7 +793,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/complex_test.rs`
 - [x] full `cargo test` green (608 tests)
 
+## R4.7c — bignum (complete)
+
+- [x] base-1e9 arbitrary-precision signed integers in `src/vm/bigint.rs`
+- [x] `Value::BigInt(Rc<BigInt>)`
+- [x] `bigint` (string/int) and `bignum?` builtins
+- [x] exact add/sub/mul/div/rem and `expt`
+- [x] exact comparisons with ints/bignums and lossy float promotion for mixed rational/float operands
+- [x] `abs`, `mod`, `number->string`, hash keys, and list/display formatting
+- [x] clean parse, arity, type, exponent, and division-by-zero errors
+- [x] permanent tests in `src/vm/bigint.rs` and `tests/bignum_test.rs`
+- [x] full `cargo test` green (616 tests)
+
 ## Deferred (documented, not blockers for this session)
 
-- R4.7c: bignum
 - R11: cooperative tasks or threads; Windows/macOS support
