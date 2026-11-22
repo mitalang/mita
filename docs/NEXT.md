@@ -627,11 +627,23 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/fmt_test.rs`
 - [x] full `cargo test` green (566 tests)
 
+## R9.4 — native closure environments (complete)
+
+- [x] every native parameter, rest binding, and `zido` binding is boxed in a mutable cell
+- [x] lambdas capture free enclosing locals into a heap environment array
+- [x] captured cells are shared by the defining frame, sibling closures, and nested closures
+- [x] `movo` on a captured binding updates the shared cell
+- [x] `sada` functions and non-capturing lambdas keep empty environments
+- [x] native `mita_call` passes the closure environment to the compiled function
+- [x] parity tests cover simple capture, let capture, nested capture, and mutation
+- [x] permanent tests in `tests/native_build.rs` and `tests/parity_test.rs`
+- [x] full `cargo test` green (567 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: closure environments/upvalues; FFI/socket/string parity; conditions/macros
+- R9: FFI/socket/string parity; conditions/macros
 - R10: completion/paren matching, debugger, LSP
 - R11: package registry/download/version resolution, concurrency/async,
   Windows/macOS support

@@ -154,6 +154,10 @@ fn vm_and_native_agree_on_the_supported_subset() {
                 (call-it (muhe (fn) (muhemovo fn 1 2 3)))))
          (call-it f)",
         "(muhemovo (muhe (x) (celi x 1)) 2)",
+        "(sada ((make (muhe (n) (muhe () n))))) ((make 7))",
+        "(sada ((make (muhe (n) (muhe () (muhe () n)))))) (((make 5)))",
+        "(sada ((make (muhe (n) (upa (muhe () n) (muhe (x) (movo n x)))))))
+         (zido ((p (make 1))) (in ((kucha p) 9) ((lawa p))))",
     ] {
         assert_parity(source);
     }

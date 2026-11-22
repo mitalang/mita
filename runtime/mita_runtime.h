@@ -26,8 +26,8 @@ typedef struct {
     int64_t payload;
 } mita_value;
 
-/* A compiled MITA function: (args, argc) -> result. */
-typedef mita_value (*mita_fn)(mita_value *args, int64_t argc);
+/* A compiled MITA function: (env, args, argc) -> result. */
+typedef mita_value (*mita_fn)(void *env, mita_value *args, int64_t argc);
 
 /* Cons cell: payload points at one of these. */
 struct mita_cons {
@@ -41,11 +41,18 @@ struct mita_string {
     char data[];
 };
 
+/* Mutable cell used for captured variables. */
+struct mita_cell {
+    mita_value value;
+};
+
 /* Closure: payload points at one of these. */
 struct mita_closure {
     mita_fn fn;
     int64_t arity;
     int64_t variadic;
+    void *env;
+    int64_t env_len;
 };
 
 /* Constructors. */
@@ -80,8 +87,18 @@ mita_value mita_ge(mita_value a, mita_value b);
 /* Only bool true (tag=1, payload=1) is truthy. */
 int64_t mita_truthy(mita_value v);
 
+/* Cells for captured variables. */
+int64_t mita_cell_new(mita_value value);
+mita_value mita_cell_get(int64_t cell);
+mita_value mita_cell_set(int64_t cell, mita_value value);
+
 /* Closures and calls. */
 mita_value mita_make_closure(void *fn, int64_t arity, int64_t variadic);
+mita_value mita_make_closure_env(void *fn, int64_t arity, int64_t variadic,
+                                 void *env, int64_t env_len);
+void *mita_env_alloc(int64_t len);
+void *mita_env_set(void *env, int64_t index, int64_t cell);
+int64_t mita_env_cell(void *env, int64_t index);
 mita_value mita_call(mita_value fn, mita_value *args, int64_t argc);
 
 /* Printing. mita_print emits args space-separated + newline; mita_print_value

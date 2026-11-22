@@ -112,6 +112,12 @@ and the roadmap, write it down here, and continue.
   `tigadala` compile branch bodies into a reserved result register, and list
   patterns reuse the source register for the cdr. Pathological car-position
   pattern nesting can still exhaust the 64-register file and fails cleanly.
+- Native closures use boxed locals: every parameter, rest binding, and `zido`
+  binding is allocated as a runtime cell, and closure environments are heap
+  arrays of cell pointers. `movo` updates the cell, so sibling and nested
+  closures observe the same mutation as the defining frame. `sada` functions
+  and non-capturing lambdas pass a null environment; the generated function ABI
+  is `(env, args, argc)`.
 - `mita fmt` is a conservative token-level formatter rather than an AST
   pretty-printer: it preserves comments and literal spellings, normalizes
   indentation/spacing, separates top-level forms, and keeps original line

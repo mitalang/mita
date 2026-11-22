@@ -465,25 +465,37 @@ fn builds_and_runs_type_hint_tail_call() {
 }
 
 #[test]
-fn native_rejects_capturing_lambda() {
-    let dir = tempdir();
-    let src = dir.join("capture.mita");
-    std::fs::write(&src, "(sada ((make (muhe (n) (muhe () n))))) ((make 1))").unwrap();
-    let exe = dir.join("capture");
-    let result = build_files(
-        &[src.display().to_string()],
-        &BuildOptions {
-            target: "x86_64-unknown-linux-gnu".into(),
-            output: exe,
-            emit_mlir: None,
-            keep_temps: false,
-        },
+fn native_runs_capturing_lambdas() {
+    if !tools_available() {
+        return;
+    }
+    assert_eq!(
+        run_program("(sada ((make (muhe (n) (muhe () n))))) ((make 7))"),
+        "7\n"
     );
-    let err = result.expect_err("expected native capture error");
-    assert!(
-        err.contains("lambda captures outer variable"),
-        "unexpected error: {err}"
+    assert_eq!(
+        run_program(
+            "(sada ((make (muhe (n) (zido ((k (celi n 1))) (muhe () k)))))) ((make 7))"
+        ),
+        "8\n"
     );
+    assert_eq!(
+        run_program("(sada ((make (muhe (n) (muhe () (muhe () n)))))) (((make 5)))"),
+        "5\n"
+    );
+}
+
+#[test]
+fn native_captured_cells_are_shared_and_mutable() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(sada ((make (muhe (n) (upa (muhe () n) (muhe (x) (movo n x)))))))
+      (zido ((p (make 1)))
+        (in
+          ((kucha p) 9)
+          ((lawa p))))";
+    assert_eq!(run_program(source), "9\n");
 }
 
 #[test]

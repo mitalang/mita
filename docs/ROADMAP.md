@@ -121,7 +121,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] TCO (covered by deep recursion tests)
 - [x] R9.2: native `muhemovo`
 - [x] R9.3: native `domusi`/`dalasi`
-- [ ] Closure environments / upvalues (deferred)
+- [x] Closure environments / upvalues (boxed cells + heap env arrays)
 - [ ] FFI (`mite`), sockets/HTTP, string builtins (deferred)
 - [ ] Conditions and macros (deferred)
 - [ ] GC / memory management (deferred)

@@ -193,12 +193,47 @@ int64_t mita_truthy(mita_value v) {
     return (v.tag == MITA_TAG_BOOL && v.payload == 1) ? 1 : 0;
 }
 
+int64_t mita_cell_new(mita_value value) {
+    struct mita_cell *cell = (struct mita_cell *)xmalloc(sizeof(struct mita_cell));
+    cell->value = value;
+    return (int64_t)(intptr_t)cell;
+}
+
+mita_value mita_cell_get(int64_t cell) {
+    return ((struct mita_cell *)(intptr_t)cell)->value;
+}
+
+mita_value mita_cell_set(int64_t cell, mita_value value) {
+    ((struct mita_cell *)(intptr_t)cell)->value = value;
+    return value;
+}
+
 mita_value mita_make_closure(void *fn, int64_t arity, int64_t variadic) {
+    return mita_make_closure_env(fn, arity, variadic, 0, 0);
+}
+
+mita_value mita_make_closure_env(void *fn, int64_t arity, int64_t variadic,
+                                 void *env, int64_t env_len) {
     struct mita_closure *c = (struct mita_closure *)xmalloc(sizeof(struct mita_closure));
     c->fn = (mita_fn)fn;
     c->arity = arity;
     c->variadic = variadic;
+    c->env = env;
+    c->env_len = env_len;
     return make_tagged(MITA_TAG_CLOSURE, (int64_t)(intptr_t)c);
+}
+
+void *mita_env_alloc(int64_t len) {
+    return xmalloc(sizeof(int64_t) * (size_t)len);
+}
+
+void *mita_env_set(void *env, int64_t index, int64_t cell) {
+    ((int64_t *)env)[index] = cell;
+    return env;
+}
+
+int64_t mita_env_cell(void *env, int64_t index) {
+    return ((int64_t *)env)[index];
 }
 
 mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
@@ -209,7 +244,7 @@ mita_value mita_call(mita_value fn, mita_value *args, int64_t argc) {
     if (c->variadic ? argc < c->arity : c->arity != argc) {
         mita_panic("call: arity mismatch");
     }
-    return c->fn(args, argc);
+    return c->fn(c->env, args, argc);
 }
 
 static void print_string(const struct mita_string *s) {

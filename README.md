@@ -742,13 +742,14 @@ Type tags:
 * `sama` (shaman / classification) and `sadaberu` (solid speech) are MITA
   machine-dialect words documented in `docs/hilichurlian-naming.md`.
 
-### Closures (VM)
+### Closures (VM and native)
 
 `muhe` captures the local bindings visible where it is created. Named locals
 are stored in shared cells, so closures, the defining frame, and sibling
 closures all observe `movo` updates to the same binding. Free globals are not
-captured; they remain live and see later `movo` changes. Capturing closures are
-a VM feature; the tree interpreter and native backend do not support them yet.
+captured; they remain live and see later `movo` changes. The VM and the native
+backend support capturing closures and shared mutable cells; the legacy tree
+interpreter does not.
 
 ```lisp
 (sada ((make_adder (muhe (n) (muhe (x) (celi x n))))))

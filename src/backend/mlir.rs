@@ -13,7 +13,7 @@
 //! `sada` functions with two-phase name resolution, non-capturing `muhe`
 //! lambdas, and closure creation / dynamic calls through `mita_call`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::expr::Expr;
@@ -44,7 +44,14 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_print_value(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_string(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_symbol(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_cell_new(!llvm.struct<(i64, i64)>) -> i64",
+    "llvm.func @mita_cell_get(i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_cell_set(i64, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_make_closure(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_closure_env(!llvm.ptr, i64, i64, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_env_alloc(i64) -> !llvm.ptr",
+    "llvm.func @mita_env_set(!llvm.ptr, i64, i64) -> !llvm.ptr",
+    "llvm.func @mita_env_cell(!llvm.ptr, i64) -> i64",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -69,9 +76,8 @@ struct FnDef {
     /// Dotted rest parameter, if any.
     rest: Option<String>,
     body: Rc<Expr>,
-    /// Names of enclosing locals at the definition site. Referencing any of
-    /// these from the body is an upvalue capture and a compile error.
-    banned: Vec<String>,
+    /// Enclosing locals captured by this function, in environment order.
+    captures: Vec<String>,
 }
 
 /// Module-wide state shared across every emitted function.
@@ -98,8 +104,6 @@ struct FnCtx<'a> {
     body: String,
     /// Lexical variable scopes, mapping a name to its alloca slot SSA name.
     scopes: Vec<HashMap<String, String>>,
-    /// Capturing any of these names is a compile error (lambda bodies only).
-    banned: Vec<String>,
 }
 
 /// Builds the `module { ... }` text for the given top-level expressions.
@@ -190,7 +194,7 @@ fn collect_muhe(
                 params,
                 rest: rest_param,
                 body,
-                banned: Vec::new(),
+                captures: Vec::new(),
             });
             current = rest.clone();
         }
@@ -258,7 +262,7 @@ fn mlir_symbol(name: &str) -> String {
 /// Compiles the `main` function: runs each top-level expression in order
 /// (skipping `sada`), auto-prints the final result, and returns 0.
 fn compile_main(shared: &mut Shared, exprs: &[Rc<Expr>]) -> Result<String, String> {
-    let mut ctx = FnCtx::new(shared, Vec::new());
+    let mut ctx = FnCtx::new(shared);
 
     let mut last: Option<String> = None;
     for expr in exprs {
@@ -298,27 +302,43 @@ fn is_muhe(expr: &Rc<Expr>) -> bool {
 
 /// Compiles one function (a `sada` def or a lambda) into a full `llvm.func`.
 fn emit_function(shared: &mut Shared, def: FnDef, out: &mut Vec<String>) -> Result<(), String> {
-    let mut ctx = FnCtx::new(shared, def.banned);
+    let mut ctx = FnCtx::new(shared);
 
-    // Map each parameter to an alloca slot and load it from the args array.
+    // Captured names arrive as an array of cell pointers. Keep the pointer in
+    // a slot so reads and writes share the same cell with outer closures.
+    for (i, name) in def.captures.iter().enumerate() {
+        let slot = ctx.alloca_i64();
+        ctx.scopes[0].insert(name.clone(), slot.clone());
+        let index = ctx.emit_const_i64(i as i64);
+        let cell = ctx.fresh();
+        ctx.body.push_str(&format!(
+            "    {} = llvm.call @mita_env_cell(%env, {}) : (!llvm.ptr, i64) -> i64\n",
+            cell, index
+        ));
+        ctx.emit_store_i64(&slot, &cell);
+    }
+
+    // Map each parameter to a boxed cell and load it from the args array.
     for (i, pname) in def.params.iter().enumerate() {
-        let slot = ctx.alloca_value();
-        ctx.scopes[0].insert(pname.clone(), slot.clone());
         let gep = ctx.emit_gep("%args", i);
         let val = ctx.emit_load(&gep);
-        ctx.emit_store(&slot, &val);
+        let cell = ctx.emit_cell_new(&val);
+        let slot = ctx.alloca_i64();
+        ctx.emit_store_i64(&slot, &cell);
+        ctx.scopes[0].insert(pname.clone(), slot);
     }
 
     if let Some(rest_name) = &def.rest {
-        let slot = ctx.alloca_value();
-        ctx.scopes[0].insert(rest_name.clone(), slot.clone());
         let start = ctx.emit_const_i64(def.params.len() as i64);
         let list = ctx.fresh();
         ctx.body.push_str(&format!(
             "    {} = llvm.call @mita_rest_list(%args, {}, %argc) : (!llvm.ptr, i64, i64) -> {}\n",
             list, start, VALUE_TY
         ));
-        ctx.emit_store(&slot, &list);
+        let cell = ctx.emit_cell_new(&list);
+        let slot = ctx.alloca_i64();
+        ctx.emit_store_i64(&slot, &cell);
+        ctx.scopes[0].insert(rest_name.clone(), slot);
     }
 
     let result = ctx.gen_expr(&def.body)?;
@@ -327,7 +347,7 @@ fn emit_function(shared: &mut Shared, def: FnDef, out: &mut Vec<String>) -> Resu
 
     let mut s = String::new();
     s.push_str(&format!(
-        "  llvm.func {}(%args: !llvm.ptr, %argc: i64) -> {} {{\n",
+        "  llvm.func {}(%env: !llvm.ptr, %args: !llvm.ptr, %argc: i64) -> {} {{\n",
         def.name, VALUE_TY
     ));
     s.push_str(&ctx.prologue);
@@ -338,14 +358,71 @@ fn emit_function(shared: &mut Shared, def: FnDef, out: &mut Vec<String>) -> Resu
 }
 
 impl<'a> FnCtx<'a> {
-    fn new(shared: &'a mut Shared, banned: Vec<String>) -> Self {
+    fn new(shared: &'a mut Shared) -> Self {
         FnCtx {
             shared,
             prologue: String::new(),
             body: String::new(),
             scopes: vec![HashMap::new()],
-            banned,
         }
+    }
+
+    /// Allocates one i64 slot in the entry block.
+    fn alloca_i64(&mut self) -> String {
+        let cnt = self.fresh();
+        self.prologue.push_str(&format!(
+            "    {} = llvm.mlir.constant(1 : i64) : i64\n",
+            cnt
+        ));
+        let slot = self.fresh();
+        self.prologue.push_str(&format!(
+            "    {} = llvm.alloca {} x i64 {{alignment = 8 : i64}} : (i64) -> !llvm.ptr\n",
+            slot, cnt
+        ));
+        slot
+    }
+
+    fn emit_store_i64(&mut self, slot: &str, value: &str) {
+        self.body.push_str(&format!(
+            "    llvm.store {}, {} : i64, !llvm.ptr\n",
+            value, slot
+        ));
+    }
+
+    fn emit_load_i64(&mut self, slot: &str) -> String {
+        let value = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.load {} : !llvm.ptr -> i64\n",
+            value, slot
+        ));
+        value
+    }
+
+    fn emit_cell_new(&mut self, value: &str) -> String {
+        let cell = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_cell_new({}) : ({}) -> i64\n",
+            cell, value, VALUE_TY
+        ));
+        cell
+    }
+
+    fn emit_cell_get(&mut self, cell: &str) -> String {
+        let value = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_cell_get({}) : (i64) -> {}\n",
+            value, cell, VALUE_TY
+        ));
+        value
+    }
+
+    fn emit_cell_set(&mut self, cell: &str, value: &str) -> String {
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_cell_set({}, {}) : (i64, {}) -> {}\n",
+            result, cell, value, VALUE_TY, VALUE_TY
+        ));
+        result
     }
 
     fn fresh(&mut self) -> String {
@@ -413,6 +490,16 @@ impl<'a> FnCtx<'a> {
             name, v
         ));
         name
+    }
+
+    fn emit_null_ptr(&mut self) -> String {
+        let zero = self.emit_const_i64(0);
+        let ptr = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.inttoptr {} : i64 to !llvm.ptr\n",
+            ptr, zero
+        ));
+        ptr
     }
 
     /// Emits `llvm.store` of `value` into slot `slot`.
@@ -627,16 +714,12 @@ impl<'a> FnCtx<'a> {
                     // error -> unbound symbol (falsy, matching the VM).
                     _ => {
                         if let Some(slot) = self.lookup_var(&tok.text) {
-                            Ok(self.emit_load(&slot))
+                            let cell = self.emit_load_i64(&slot);
+                            Ok(self.emit_cell_get(&cell))
                         } else if let Some((arity, variadic)) =
                             self.shared.known_fns.get(&tok.text).copied()
                         {
                             Ok(self.emit_closure(&mlir_symbol(&tok.text), arity, variadic))
-                        } else if self.banned.contains(&tok.text) {
-                            Err(format!(
-                                "lambda captures outer variable: {}",
-                                tok.text
-                            ))
                         } else {
                             Ok(self.emit_symbol(&tok.text))
                         }
@@ -778,11 +861,13 @@ impl<'a> FnCtx<'a> {
             self.emit_store(&gep, val);
         }
         let argc = self.emit_const_i64(vals.len() as i64);
+        let env = self.emit_null_ptr();
         let result = self.fresh();
         self.body.push_str(&format!(
-            "    {} = llvm.call {}({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            "    {} = llvm.call {}({}, {}, {}) : (!llvm.ptr, !llvm.ptr, i64) -> {}\n",
             result,
             mlir_symbol(name),
+            env,
             arr,
             argc,
             VALUE_TY
@@ -843,12 +928,7 @@ impl<'a> FnCtx<'a> {
         let arity = params.len();
         let variadic = rest.is_some();
 
-        // Capture ban: any enclosing local is off-limits.
-        let banned: Vec<String> = self
-            .scopes
-            .iter()
-            .flat_map(|s| s.keys().cloned())
-            .collect();
+        let captures = self.capture_names(&body, &params, rest.as_ref());
 
         let name = format!("@lambda{}", self.shared.lambda_count);
         self.shared.lambda_count += 1;
@@ -857,10 +937,69 @@ impl<'a> FnCtx<'a> {
             params,
             rest,
             body,
-            banned,
+            captures: captures.clone(),
         });
 
-        Ok(self.emit_closure(&name, arity, variadic))
+        self.emit_closure_env(&name, arity, variadic, &captures)
+    }
+
+    fn capture_names(
+        &self,
+        body: &Rc<Expr>,
+        params: &[String],
+        rest: Option<&String>,
+    ) -> Vec<String> {
+        let mut bound: HashSet<String> = params.iter().cloned().collect();
+        if let Some(rest) = rest {
+            bound.insert(rest.clone());
+        }
+        let mut found = Vec::new();
+        let mut seen = HashSet::new();
+        collect_captures(self, body.as_ref(), &mut bound, &mut found, &mut seen);
+        found
+    }
+
+    fn emit_closure_env(
+        &mut self,
+        name: &str,
+        arity: usize,
+        variadic: bool,
+        captures: &[String],
+    ) -> Result<String, String> {
+        if captures.is_empty() {
+            return Ok(self.emit_closure(name, arity, variadic));
+        }
+        let len = self.emit_const_i64(captures.len() as i64);
+        let env = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_env_alloc({}) : (i64) -> !llvm.ptr\n",
+            env, len
+        ));
+        for (i, capture) in captures.iter().enumerate() {
+            let slot = self.lookup_var(capture).ok_or_else(|| {
+                format!("native backend lost captured variable: {}", capture)
+            })?;
+            let cell = self.emit_load_i64(&slot);
+            let index = self.emit_const_i64(i as i64);
+            let stored = self.fresh();
+            self.body.push_str(&format!(
+                "    {} = llvm.call @mita_env_set({}, {}, {}) : (!llvm.ptr, i64, i64) -> !llvm.ptr\n",
+                stored, env, index, cell
+            ));
+        }
+        let ptr = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.mlir.addressof {} : !llvm.ptr\n",
+            ptr, name
+        ));
+        let arity_val = self.emit_const_i64(arity as i64);
+        let variadic_val = self.emit_const_i64(if variadic { 1 } else { 0 });
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_make_closure_env({}, {}, {}, {}, {}) : (!llvm.ptr, i64, i64, !llvm.ptr, i64) -> {}\n",
+            result, ptr, arity_val, variadic_val, env, len, VALUE_TY
+        ));
+        Ok(result)
     }
 
     fn gen_binary(&mut self, args: &[Rc<Expr>], fname: &str) -> Result<String, String> {
@@ -1259,8 +1398,9 @@ impl<'a> FnCtx<'a> {
                     .ok_or_else(|| "zido: expected variable name".to_string())?;
                 let val_expr = lawa.kucha().lawa();
                 let val = self.gen_expr(val_expr.as_ref())?;
-                let slot = self.alloca_value();
-                self.emit_store(&slot, &val);
+                let cell = self.emit_cell_new(&val);
+                let slot = self.alloca_i64();
+                self.emit_store_i64(&slot, &cell);
                 if let Some(scope) = self.scopes.last_mut() {
                     scope.insert(var_name, slot);
                 }
@@ -1302,7 +1442,8 @@ impl<'a> FnCtx<'a> {
             let slot = self
                 .lookup_var(&var_name)
                 .ok_or_else(|| format!("movo: undefined variable {}", var_name))?;
-            self.emit_store(&slot, &val);
+            let cell = self.emit_load_i64(&slot);
+            self.emit_cell_set(&cell, &val);
             result = val;
             current = match kucha.as_ref() {
                 Expr::Cons { kucha, .. } => kucha.clone(),
@@ -1365,6 +1506,97 @@ fn is_special_form(name: &str) -> bool {
             | "dalasi"
             | "tigadala"
     )
+}
+
+fn is_predefined_name(name: &str) -> bool {
+    matches!(
+        name,
+        "nil" | "nya" | "da" | "nye" | "unu" | "du" | "unudu" | "dudu" | "mani"
+    )
+}
+
+/// Collects enclosing locals referenced by a lambda body. The walk is
+/// deliberately conservative: names bound by the lambda, by nested lambdas,
+/// by `zido`, or by quote are not captured.
+fn collect_captures(
+    ctx: &FnCtx,
+    expr: &Expr,
+    bound: &mut HashSet<String>,
+    found: &mut Vec<String>,
+    seen: &mut HashSet<String>,
+) {
+    match expr {
+        Expr::Nil => {}
+        Expr::Atom(tok) => {
+            if tok.typ != TokenType::Tiga
+                || bound.contains(&tok.text)
+                || is_predefined_name(&tok.text)
+            {
+                return;
+            }
+            if ctx.lookup_var(&tok.text).is_some() {
+                if seen.insert(tok.text.clone()) {
+                    found.push(tok.text.clone());
+                }
+            }
+        }
+        Expr::Cons { lawa, kucha } => {
+            if let Some(head) = lawa.get_atom() {
+                match head.text.as_str() {
+                    "plata" => return,
+                    "muhe" => {
+                        let formals = kucha.lawa();
+                        let mut inner = bound.clone();
+                        if let Ok((params, rest)) = parse_formals(&formals) {
+                            inner.extend(params);
+                            if let Some(rest) = rest {
+                                inner.insert(rest);
+                            }
+                        }
+                        let mut body = kucha.kucha();
+                        while let Expr::Cons { lawa, kucha } = body.as_ref() {
+                            collect_captures(ctx, lawa.as_ref(), &mut inner, found, seen);
+                            body = kucha.clone();
+                        }
+                        return;
+                    }
+                    "zido" => {
+                        let bindings = kucha.lawa();
+                        let body = kucha.kucha().lawa();
+                        let mut inner = bound.clone();
+                        let mut current = bindings;
+                        while let Expr::Cons { lawa: binding, kucha } = current.as_ref() {
+                            let var = binding
+                                .lawa()
+                                .get_atom()
+                                .map(|tok| tok.text.clone());
+                            collect_captures(
+                                ctx,
+                                binding.kucha().lawa().as_ref(),
+                                &mut inner,
+                                found,
+                                seen,
+                            );
+                            if let Some(var) = var {
+                                inner.insert(var);
+                            }
+                            current = kucha.clone();
+                        }
+                        collect_captures(ctx, body.as_ref(), &mut inner, found, seen);
+                        return;
+                    }
+                    "sada" | "samasada" | "tigasada" | "movoin" | "valomovo" => return,
+                    _ => {}
+                }
+            }
+            collect_captures(ctx, lawa.as_ref(), bound, found, seen);
+            let mut current = kucha.clone();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                collect_captures(ctx, lawa.as_ref(), bound, found, seen);
+                current = kucha.clone();
+            }
+        }
+    }
 }
 
 /// Maps a builtin call name to its runtime lowering, if it is one.
