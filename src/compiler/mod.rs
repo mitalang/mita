@@ -587,6 +587,9 @@ impl Compiler {
                         "case" => {
                             self.compile_case(kucha.clone(), is_tail)
                         }
+                        "funcall" => {
+                            self.compile_funcall(kucha.clone(), is_tail)
+                        }
                         "in" => {
                             self.compile_progn(kucha.clone(), is_tail)
                         }
@@ -1356,6 +1359,71 @@ impl Compiler {
         }
     }
 
+    fn compile_funcall(&mut self, args: Rc<Expr>, is_tail: bool) -> u8 {
+        if args.is_nil() {
+            panic!("funcall: expected a target expression");
+        }
+        let target_expr = args.lawa();
+        let call_args = args.kucha();
+
+        let mut declared_argc = 0;
+        let mut counter = call_args.clone();
+        while !counter.is_nil() {
+            declared_argc += 1;
+            counter = counter.kucha();
+        }
+        assert!(
+            declared_argc <= 54,
+            "call: at most 54 arguments fit in the register file, got {}",
+            declared_argc
+        );
+
+        let target_reg = self.compile_expr(target_expr, false);
+
+        let mut argc = 0;
+        let mut current = call_args;
+        let mut arg_regs = Vec::new();
+        while !current.is_nil() {
+            let arg_reg = self.compile_expr(current.lawa(), false);
+            arg_regs.push(arg_reg);
+            argc += 1;
+            current = current.kucha();
+        }
+
+        let call_reg = if target_reg >= X10 && target_reg < X10 + argc as u8 {
+            for i in 0..argc {
+                if arg_regs[i] == X3 {
+                    let scratch = self.alloc_temp();
+                    self.emit_mv(scratch, X3);
+                    arg_regs[i] = scratch;
+                    break;
+                }
+            }
+            self.emit_mv(X3, target_reg);
+            X3
+        } else if is_tail && !self.is_toplevel && target_reg < X8 {
+            self.emit_mv(X20, target_reg);
+            X20
+        } else {
+            target_reg
+        };
+
+        for (i, arg_reg) in arg_regs.iter().enumerate() {
+            if *arg_reg != X10 + i as u8 {
+                self.emit_mv(X10 + i as u8, *arg_reg);
+            }
+        }
+
+        let result_reg = self.alloc_temp();
+        if is_tail && !self.is_toplevel {
+            self.emit_tail(call_reg, argc as u8);
+        } else {
+            self.emit_call(result_reg, call_reg, argc as u8);
+        }
+        self.next_reg = result_reg.saturating_add(1);
+        result_reg
+    }
+
     fn compile_call(&mut self, name: &str, args: Rc<Expr>, is_tail: bool) -> u8 {
         let mut declared_argc = 0;
         let mut counter = args.clone();
@@ -1468,6 +1536,7 @@ impl Compiler {
                 | "letrec"
                 | "while"
                 | "case"
+                | "funcall"
                 | "muhe"
                 | "sama"
                 | "sada"

@@ -275,27 +275,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/internal_define_test.rs`
 - [x] full `cargo test` green, commit with R7.8
 
-## Next: R6.6a — funcall
+## R6.6a — funcall (complete)
 
-Add `(funcall f arg ...)` as a special form that calls a runtime function
-value.
+- [x] `(funcall f arg ...)` evaluates target then arguments
+- [x] closures, builtin values, and global functions are callable
+- [x] tail-position funcall reuses the frame
+- [x] left-to-right evaluation and clean type/arity/limit errors
+- [x] permanent tests in `tests/funcall_test.rs`
+- [x] full `cargo test` green, commit with R6.6a
 
-- The target and arguments evaluate left to right.
-- `f` may be a closure, a builtin value (`celi`, `lawa`, ...), or a global
-  function name.
-- Supports tail position (reuses the frame).
-- Reuses the existing call argument limit (54).
-- Non-callable targets and arity mismatches are clean runtime errors.
-- `apply`/`eval`/`read` remain deferred.
+## Next: R6.6b — read
+
+Add `(read string)` to parse one datum from a string.
+
+- `read` returns the first datum in the string, or `nil` for empty input.
+- Supports numbers, floats, strings, chars, symbols, booleans, nil, lists,
+  dotted pairs, and the `plata` quote sugar (returns the quoted datum).
+- Malformed input raises a clean `read` runtime error.
+- Trailing data after the first datum is ignored in this slice.
+- No ports yet; input is a string.
+- Native backend support is deferred.
 
 Acceptance:
-- [ ] `(funcall (muhe (x) (celi x 1)) 2)` → `3`
-- [ ] `(funcall celi 1 2)` → `3`
-- [ ] `(funcall (lawa (upa (muhe () 5) '())))` → `5`
-- [ ] a function passed as an argument can be called with `funcall`
-- [ ] tail calls through `funcall` do not grow the frame stack
-- [ ] non-callable targets and bad arity are clean errors
-- [ ] permanent tests in `tests/funcall_test.rs`
-- [ ] full `cargo test` green, commit with R6.6a
+- [ ] `(read "42")` → `42`; `(read "1.5")` → `1.5`
+- [ ] `(read "\"hi\"")` → `"hi"`; `(read "#\a")` → `#\a`
+- [ ] `(read "foo")` → symbol `foo`
+- [ ] `(read "'foo")` → symbol `foo`
+- [ ] `(read "(1 2 3)")` prints `(1 2 3)`
+- [ ] `(read "(1 . 2)")` prints `(1 . 2)`
+- [ ] `(read "")` → `nil`
+- [ ] malformed input and non-string arguments are clean errors
+- [ ] permanent tests in `tests/read_test.rs`
+- [ ] full `cargo test` green, commit with R6.6b
 
 ## Deferred (documented, not blockers for this session)

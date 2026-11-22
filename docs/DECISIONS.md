@@ -94,6 +94,8 @@ and the roadmap, write it down here, and continue.
   change VM semantics when they resume.
 - Internal defines are `(sada ...)` blocks inside `in`; they desugar to
   `letrec` over the remaining forms and never leak out of that `in` scope.
+- `funcall` evaluates the target before arguments. `read` parses one datum
+  from a string and unwraps `plata` quote sugar; ports are deferred.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

@@ -374,6 +374,20 @@ forms:
 - A `sada` later in the body only affects forms after it.
 - A bare `sada` directly in a lambda/branch body is still an error; use `in`.
 
+### Calling function values (VM)
+
+```lisp
+(funcall (muhe (x) (celi x 1)) 2)   ; => 3
+(funcall celi 1 2)                  ; => 3
+(funcall (lawa (upa (muhe () 5) '())))   ; => 5
+```
+
+- `(funcall f arg ...)` evaluates `f` first, then the arguments left to right.
+- `f` may be a closure, builtin value, or global function name.
+- Tail-position `funcall` calls reuse the frame.
+- Non-callable targets and arity mismatches are clean runtime errors.
+- `apply`/`eval`/`read` are still deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp
