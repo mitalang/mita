@@ -747,9 +747,20 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] parity tests for URL decoding, string suffix, body length, and request parsing
 - [x] full `cargo test` green (594 tests)
 
+## R9.10 — native conditions (complete)
+
+- [x] runtime handler stack with `setjmp`/`longjmp`
+- [x] `upano` raises arbitrary MITA values
+- [x] `platasi` catches raised values and runtime panics
+- [x] `plataunta` runs cleanup on success and failure; cleanup errors override
+- [x] runtime errors become `(error "runtime" "message")`
+- [x] nested guards and cleanup thunks share captured cells
+- [x] native and VM parity for explicit raise/cleanup
+- [x] native tests cover success, raise, runtime error, and cleanup ordering
+- [x] full `cargo test` green (595 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - R4.7: bignum / rational / complex
 - Native runtime memory model / GC
-- R9: native conditions
 - R11: cooperative tasks or threads; Windows/macOS support

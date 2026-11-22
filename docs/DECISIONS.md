@@ -134,6 +134,13 @@ and the roadmap, write it down here, and continue.
   stdio with full-document sync, structural/parser diagnostics, and static
   keyword/builtin completion. It does not implement hover, rename, incremental
   sync, or UTF-16 position mapping beyond ASCII code units.
+- Native conditions use a fixed handler stack of `jmp_buf`s. `mita_throw`
+  longjmps to the innermost guard; `mita_panic` converts runtime failures to
+  `(error "runtime" "message")` when a guard is active and aborts otherwise.
+  `mita_guard` invokes the handler outside its guard, and
+  `mita_unwind_protect` keeps its handler active while the body runs, then
+  runs cleanup before rethrowing. Native error kinds are coarse (`runtime`)
+  compared with the VM's specific kinds.
 - Native HTTP helpers mirror the VM's list shape
   `(method path query version headers body)` and include URL decoding, body
   length, CLF timestamps/access logs, and response formatting. `sys_read_http`

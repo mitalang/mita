@@ -171,6 +171,8 @@ fn vm_and_native_agree_on_the_supported_subset() {
         "(sys_string_ends_with \"hello\" \"llo\")",
         "(sys_http_body_length \"HTTP/1.1 200 OK\r\n\r\nhello\")",
         "(sys_http_parse_request \"GET /a?b=1 HTTP/1.1\r\nX: y\r\nZ: w\r\n\r\nbody\")",
+        "(platasi (muhe (e) e) (upano 'boom))",
+        "(zido ((n 0)) (in (platasi (muhe (e) n) (plataunta (upano 'x) (movo n 1))) n))",
     ] {
         assert_parity(source);
     }

@@ -127,7 +127,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R9.7: native TCP sockets (`sys_listen`/`accept`/`connect`/`read`/`write`/`close`/`peer_addr`)
 - [x] R9.9: native HTTP helpers (`sys_read_http`, `sys_http_parse_request`, `sys_http_response`, URL/CLF helpers)
 - [x] R9.8: native macro expansion (`samasada`)
-- [ ] Native conditions (`upano`/`platasi`/`plataunta`) (deferred)
+- [x] R9.10: native conditions (`upano`/`platasi`/`plataunta`)
 - [ ] GC / memory management (deferred)
 - [x] Parity test matrix for the currently supported VM/native subset
 

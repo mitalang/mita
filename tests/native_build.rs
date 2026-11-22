@@ -703,6 +703,29 @@ fn native_http_helpers_serve_a_request() {
 }
 
 #[test]
+fn native_conditions_raise_catch_and_cleanup() {
+    if !tools_available() {
+        return;
+    }
+    let source = "(beru (platasi (muhe (e) 'caught) 42))
+      (beru (platasi (muhe (e) e) (upano 'boom)))
+      (beru (platasi (muhe (e) (lawa (kucha e))) (gusha 1 0)))
+      (zido ((n 0))
+        (in
+          (platasi (muhe (e) 0)
+            (plataunta (upano 'x) (movo n 1)))
+          (beru n)))
+      (zido ((n 0))
+        (in
+          (plataunta (movo n 2) (movo n 3))
+          (beru n)))";
+    assert_eq!(
+        run_program(source),
+        "42\nboom\nruntime\n1\n3\nnil\n"
+    );
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

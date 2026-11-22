@@ -22,6 +22,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <time.h>
+#include <setjmp.h>
 #include <unistd.h>
 
 #ifndef NSIG
@@ -35,9 +36,77 @@ static mita_value make_tagged(int64_t tag, int64_t payload) {
     return v;
 }
 
+#define MITA_MAX_HANDLERS 32
+static jmp_buf mita_handlers[MITA_MAX_HANDLERS];
+static int mita_handler_depth = 0;
+static mita_value mita_handler_value;
+
+static void print_value(mita_value v, int display);
+
+static mita_value error_value(const char *kind, const char *message) {
+    return mita_cons(
+        mita_symbol("error", 5),
+        mita_cons(mita_symbol(kind, (int64_t)strlen(kind)),
+                  mita_cons(mita_string(message, (int64_t)strlen(message)),
+                            mita_nil())));
+}
+
 _Noreturn void mita_panic(const char *msg) {
+    if (mita_handler_depth > 0) {
+        mita_handler_value = error_value("runtime", msg);
+        longjmp(mita_handlers[mita_handler_depth - 1], 1);
+    }
     fprintf(stderr, "mita: %s\n", msg);
     abort();
+}
+
+mita_value mita_throw(mita_value value) {
+    if (mita_handler_depth > 0) {
+        mita_handler_value = value;
+        longjmp(mita_handlers[mita_handler_depth - 1], 1);
+    }
+    fprintf(stderr, "mita: uncaught raise: ");
+    print_value(value, 0);
+    putchar('\n');
+    fflush(stderr);
+    abort();
+}
+
+mita_value mita_guard(mita_value handler, mita_value body) {
+    if (mita_handler_depth >= MITA_MAX_HANDLERS) {
+        mita_panic("guard nesting too deep");
+    }
+    int slot = mita_handler_depth++;
+    if (setjmp(mita_handlers[slot]) == 0) {
+        mita_value result = mita_call(body, 0, 0);
+        mita_handler_depth--;
+        return result;
+    }
+    mita_value error = mita_handler_value;
+    mita_handler_depth--;
+    return mita_call(handler, &error, 1);
+}
+
+mita_value mita_unwind_protect(mita_value body, mita_value cleanup) {
+    if (mita_handler_depth >= MITA_MAX_HANDLERS) {
+        mita_panic("guard nesting too deep");
+    }
+    int slot = mita_handler_depth++;
+    int failed = 0;
+    mita_value result;
+    if (setjmp(mita_handlers[slot]) == 0) {
+        result = mita_call(body, 0, 0);
+        mita_handler_depth--;
+    } else {
+        failed = 1;
+        result = mita_handler_value;
+        mita_handler_depth--;
+    }
+    mita_call(cleanup, 0, 0);
+    if (failed) {
+        mita_throw(result);
+    }
+    return result;
 }
 
 static void *xmalloc(size_t n) {

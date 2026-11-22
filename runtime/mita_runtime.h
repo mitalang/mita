@@ -117,6 +117,11 @@ mita_value mita_number_to_string(mita_value value);
 mita_value mita_display(mita_value *args, int64_t argc);
 mita_value mita_write(mita_value *args, int64_t argc);
 
+/* Conditions. */
+mita_value mita_guard(mita_value handler, mita_value body);
+mita_value mita_unwind_protect(mita_value body, mita_value cleanup);
+mita_value mita_throw(mita_value value);
+
 /* Predicates. */
 mita_value mita_null(mita_value value);
 mita_value mita_consp(mita_value value);

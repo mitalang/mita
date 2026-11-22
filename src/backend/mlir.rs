@@ -83,6 +83,9 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_sys_read_http(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_sys_http_parse_request(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_sys_access_log(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_guard(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_unwind_protect(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_throw(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_rest_list(!llvm.ptr, i64, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_call(!llvm.struct<(i64, i64)>, !llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_panic(!llvm.ptr)",
@@ -827,6 +830,9 @@ impl<'a> FnCtx<'a> {
             "tigadala" => {
                 return Err("tigadala is not supported by the native backend".to_string());
             }
+            "platasi" => return self.gen_guard(&args),
+            "plataunta" => return self.gen_unwind(&args),
+            "upano" => return self.gen_throw(&args),
             "muhe" => {
                 if args.len() < 2 {
                     return Err("muhe expects formals and a body".to_string());
@@ -1125,6 +1131,47 @@ impl<'a> FnCtx<'a> {
         self.body.push_str(&format!(
             "    {} = llvm.call @mita_string_eq({}, {}) : (!llvm.ptr, i64) -> {}\n",
             result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_guard(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 2 {
+            return Err("platasi: expected handler and body".to_string());
+        }
+        let handler = self.gen_expr(&args[0])?;
+        let body = self.gen_lambda(Rc::new(Expr::Nil), args[1].clone())?;
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_guard({}, {}) : ({}, {}) -> {}\n",
+            result, handler, body, VALUE_TY, VALUE_TY, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_unwind(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 2 {
+            return Err("plataunta: expected body and cleanup".to_string());
+        }
+        let body = self.gen_lambda(Rc::new(Expr::Nil), args[0].clone())?;
+        let cleanup = self.gen_lambda(Rc::new(Expr::Nil), args[1].clone())?;
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_unwind_protect({}, {}) : ({}, {}) -> {}\n",
+            result, body, cleanup, VALUE_TY, VALUE_TY, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_throw(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 1 {
+            return Err("upano: expected exactly one value".to_string());
+        }
+        let value = self.gen_expr(&args[0])?;
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_throw({}) : ({}) -> {}\n",
+            result, value, VALUE_TY, VALUE_TY
         ));
         Ok(result)
     }
@@ -1642,6 +1689,9 @@ fn is_special_form(name: &str) -> bool {
             | "domusi"
             | "dalasi"
             | "tigadala"
+            | "platasi"
+            | "plataunta"
+            | "upano"
     )
 }
 
