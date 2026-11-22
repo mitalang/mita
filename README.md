@@ -425,6 +425,20 @@ forms:
   readable.
 - File/input ports and native parity are deferred.
 
+### Docstrings and multi-form bodies (VM)
+
+```lisp
+(sada ((add1 (muhe (x) "add one to x" (celi x 1)))))
+(function-doc add1)   ; => "add one to x"
+(add1 2)              ; => 3
+```
+
+- A leading string followed by at least one more body form is a docstring.
+- Multiple body forms evaluate in order and return the last value.
+- `(function-doc f)` returns a closure's docstring or `nil`.
+- A lone string body is a normal result, not a docstring.
+- Native multi-form bodies/docstrings are deferred.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

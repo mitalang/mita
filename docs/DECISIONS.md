@@ -105,6 +105,8 @@ and the roadmap, write it down here, and continue.
   deferred.
 - Lambda docstrings are the first body form only when it is a string and at
   least one body form follows. Multiple body forms imply `in`.
+- Native variadic closures store a minimum arity plus a variadic flag; rest
+  lists are packed by the C runtime, not by MLIR loops.
 - Internal defines and `apply`/`eval`/`read` remain deferred.
 - Bignum/rational/complex are later slices.
 - Native backend parity for floats is deferred until the VM semantics are

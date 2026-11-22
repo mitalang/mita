@@ -196,6 +196,9 @@ fn collect_muhe(exprs: &[Rc<Expr>]) -> Result<(Vec<FnDef>, HashMap<String, usize
 fn parse_lambda(lambda: &Rc<Expr>) -> Result<(Vec<String>, Rc<Expr>), String> {
     let formals = lambda.kucha().lawa();
     let body = lambda.kucha().kucha().lawa();
+    if !lambda.kucha().kucha().kucha().is_nil() {
+        return Err("native backend does not support multi-form lambda bodies".to_string());
+    }
     let params = parse_formals(&formals)?;
     Ok((params, body))
 }

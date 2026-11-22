@@ -40,6 +40,7 @@ pub struct FuncObject {
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
     pub spans: Vec<(usize, usize)>,
+    pub doc: Option<String>,
 }
 
 #[derive(Clone)]

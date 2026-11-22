@@ -320,28 +320,37 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] permanent tests in `tests/port_test.rs`
 - [x] full `cargo test` green, commit with R5.5
 
-## Next: R10.4 — docstrings and multi-form lambda bodies
+## R10.4 — docstrings and multi-form bodies (complete)
 
-Support a docstring convention and multiple body forms in lambdas.
+- [x] leading string + more body forms becomes a docstring
+- [x] multiple body forms evaluate in order (implicit `in`)
+- [x] `function-doc` returns the docstring or nil
+- [x] lone string bodies remain normal results
+- [x] native rejects multi-form bodies with a clear error
+- [x] permanent tests in `tests/docstring_test.rs`
+- [x] full `cargo test` green, commit with R10.4
 
-- `(muhe (args) "doc" body...)` stores `"doc"` as the function's docstring.
-- Multiple body forms evaluate in order; the last value is returned (implicit
-  `in`).
-- The docstring is only recognized when the first body form is a string and at
-  least one more body form follows; otherwise the string is a normal result.
-- `(function-doc f)` returns the docstring for a closure, or `nil`.
-- `sada` definitions get the same treatment because they use `muhe`.
-- Existing single-body lambdas are unchanged.
-- Native docstrings/multi-body support is deferred.
+## Next: R9.1 — native variadic lambdas
+
+Teach the native backend fixed-plus-rest formals.
+
+- `(muhe (a b . rest) body)` binds fixed params and packs remaining
+  `argc - fixed` arguments into a list.
+- Pure rest `(muhe args body)` binds the whole argument list.
+- Add a C runtime helper for packing rest lists to avoid MLIR loops.
+- Extend closure metadata with a variadic flag; `mita_call` accepts
+  `argc >= fixed` for variadic closures.
+- Direct calls to known variadic `sada` functions allow extra arguments.
+- Too few fixed arguments remain an arity error.
+- Existing fixed-arity native tests must stay green.
 
 Acceptance:
-- [ ] `(sada ((f (muhe (x) "adds one" (celi x 1))))) (function-doc f)` → `"adds one"`
-- [ ] the same `f` still returns `3` for `(f 2)`
-- [ ] `(function-doc (muhe (x) x))` → `nil`
-- [ ] `((muhe (x) (beru x) (celi x 1)) 2)` prints `2` and returns `3`
-- [ ] `((muhe () "just a string"))` returns the string and has no docstring
-- [ ] non-closure arguments are clean type errors
-- [ ] permanent tests in `tests/docstring_test.rs`
-- [ ] full `cargo test` green, commit with R10.4
+- [ ] native `(muhe (a . rest) ...)` packs the tail
+- [ ] native `(muhe args ...)` receives the full list
+- [ ] variadic recursion works (e.g. sum a list)
+- [ ] too few fixed args still errors
+- [ ] all existing native tests (including cross builds) stay green
+- [ ] permanent tests in `tests/native_build.rs`
+- [ ] full `cargo test` green, commit with R9.1
 
 ## Deferred (documented, not blockers for this session)

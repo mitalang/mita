@@ -78,6 +78,7 @@ impl Compiler {
                 variadic: false,
                 upvalues: Vec::new(),
                 spans: Vec::new(),
+                doc: None,
             },
             locals: HashMap::new(),
             upvalues: Vec::new(),
@@ -417,7 +418,28 @@ impl Compiler {
         compiler.capture_env = Some(CaptureEnv { bindings });
 
         let formals = lambda.kucha().lawa();
-        let body = lambda.kucha().kucha().lawa();
+        let mut body_forms = Vec::new();
+        let mut body_cursor = lambda.kucha().kucha();
+        while !body_cursor.is_nil() {
+            body_forms.push(body_cursor.lawa());
+            body_cursor = body_cursor.kucha();
+        }
+        let mut doc = None;
+        if body_forms.len() >= 2 {
+            if let Some(tok) = body_forms[0].get_atom() {
+                if tok.typ == TokenType::String {
+                    doc = Some(tok.text.clone());
+                    body_forms.remove(0);
+                }
+            }
+        }
+        let body = if body_forms.is_empty() {
+            Rc::new(Expr::Nil)
+        } else if body_forms.len() == 1 {
+            body_forms.remove(0)
+        } else {
+            upa(tiga_expr(make_tiga("in")), Self::expr_list(body_forms))
+        };
         let mut num_fixed = 0usize;
         let mut variadic = false;
         if formals.is_atom() {
@@ -463,6 +485,7 @@ impl Compiler {
         compiler.func.num_locals = compiler.next_cell;
         compiler.func.used_regs = compiler.next_reg;
         compiler.func.upvalues = compiler.upvalues.clone();
+        compiler.func.doc = doc;
         compiler.func
     }
 
@@ -1363,6 +1386,7 @@ impl Compiler {
             "write-string" => Some(140),
             "get-output-string" => Some(141),
             "close-port" => Some(142),
+            "function-doc" => Some(143),
             _ => None,
         }
     }

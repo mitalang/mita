@@ -150,6 +150,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("write-string", builtin_write_string);
     vm.register_builtin("get-output-string", builtin_get_output_string);
     vm.register_builtin("close-port", builtin_close_port);
+    vm.register_builtin("function-doc", builtin_function_doc);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2493,4 +2494,20 @@ fn builtin_close_port(_vm: &mut VM, args: &[Value]) -> Value {
     let port = expect_port("close-port", &args[0]);
     port.borrow_mut().open = false;
     Value::Nil
+}
+
+fn builtin_function_doc(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("function-doc", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Closure(closure) => match &closure.func.doc {
+            Some(doc) => Value::String(doc.clone().into()),
+            None => Value::Nil,
+        },
+        other => runtime_error(
+            "type",
+            format!("function-doc: expected closure, got {}", other.type_name()),
+        ),
+    }
 }
