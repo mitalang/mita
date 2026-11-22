@@ -67,6 +67,9 @@ and the roadmap, write it down here, and continue.
   rule (only `da`/`Bool(true)`). Native `domusi` is deferred.
 - Cons pairs are immutable. Mutable state uses vectors, structs, or hash tables;
   no `set-car!`/`set-cdr!` will be added to the core.
+- JSON objects are hash tables with string keys; arrays are vectors; `null`
+  maps to nil. Stringify accepts proper lists, vectors, and string-keyed hash
+  tables; object key order is unspecified.
 - Date/time uses UTC only: `sys_utc_time` returns six numbers and
   `sys_sleep_ms` accepts non-negative integers.
 - Multiple values are represented as lists: `(values ...)` builds the list and

@@ -563,6 +563,24 @@ Load `odomu.mita` and `test.mita`, then use:
   `passed failed`, and returns `(passed . failed)`.
 - Runtime errors in a test count as failures.
 
+### JSON (VM)
+
+```lisp
+(json-parse "{\"a\":[1,2],\"b\":true}")
+; => #<hash-table 2>
+
+(json-stringify (vector 1 "x" da))
+; => "[1,\"x\",true]"
+```
+
+- Objects become hash tables with string keys; arrays become vectors.
+- `null` → `nil`, `true`/`false` → `da`/`nye`.
+- Numbers without `.`/`e` stay integers; otherwise floats.
+- String escapes and UTF-16 surrogate pairs are decoded.
+- `json-stringify` accepts nil/bools/numbers/strings/chars, proper lists,
+  vectors, and hash tables with string/symbol keys.
+- Malformed JSON and unsupported stringify values raise clean `json` errors.
+
 ### Built in function
 
 * `muhe` anonymous function, same as `lambda` in lisp

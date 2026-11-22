@@ -172,6 +172,8 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_unix_time_ms", builtin_unix_time_ms);
     vm.register_builtin("sys_sleep_ms", builtin_sleep_ms);
     vm.register_builtin("sys_utc_time", builtin_utc_time);
+    vm.register_builtin("json-parse", builtin_json_parse);
+    vm.register_builtin("json-stringify", builtin_json_stringify);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -2872,4 +2874,318 @@ fn builtin_utc_time(_vm: &mut VM, args: &[Value]) -> Value {
         Value::Number(tm.tm_min as i64),
         Value::Number(tm.tm_sec as i64),
     ])))
+}
+
+struct JsonParser<'a> {
+    chars: Vec<char>,
+    pos: usize,
+    text: &'a str,
+}
+
+impl<'a> JsonParser<'a> {
+    fn new(text: &'a str) -> Self {
+        JsonParser {
+            chars: text.chars().collect(),
+            pos: 0,
+            text,
+        }
+    }
+
+    fn error(&self, message: &str) -> ! {
+        runtime_error(
+            "json",
+            format!("json-parse: {} at position {}", message, self.pos),
+        )
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.chars.get(self.pos).copied()
+    }
+
+    fn next(&mut self) -> Option<char> {
+        let ch = self.peek();
+        if ch.is_some() {
+            self.pos += 1;
+        }
+        ch
+    }
+
+    fn skip_ws(&mut self) {
+        while matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r')) {
+            self.pos += 1;
+        }
+    }
+
+    fn expect(&mut self, expected: char) {
+        if self.next() != Some(expected) {
+            self.error(&format!("expected '{}'", expected));
+        }
+    }
+
+    fn parse(&mut self) -> Value {
+        self.skip_ws();
+        let value = self.parse_value(0);
+        self.skip_ws();
+        if self.peek().is_some() {
+            self.error("trailing data");
+        }
+        value
+    }
+
+    fn parse_value(&mut self, depth: usize) -> Value {
+        if depth > 256 {
+            self.error("nesting too deep");
+        }
+        self.skip_ws();
+        match self.peek() {
+            Some('{') => self.parse_object(depth + 1),
+            Some('[') => self.parse_array(depth + 1),
+            Some('"') => Value::String(self.parse_string().into()),
+            Some('t') => {
+                self.parse_literal("true");
+                Value::Bool(true)
+            }
+            Some('f') => {
+                self.parse_literal("false");
+                Value::Bool(false)
+            }
+            Some('n') => {
+                self.parse_literal("null");
+                Value::Nil
+            }
+            Some('-' | '0'..='9') => self.parse_number(),
+            Some(other) => self.error(&format!("unexpected character '{}'", other)),
+            None => self.error("unexpected end of input"),
+        }
+    }
+
+    fn parse_literal(&mut self, text: &str) {
+        for expected in text.chars() {
+            if self.next() != Some(expected) {
+                self.error(&format!("expected '{}'", text));
+            }
+        }
+    }
+
+    fn parse_string(&mut self) -> String {
+        self.expect('"');
+        let mut out = String::new();
+        loop {
+            match self.next() {
+                Some('"') => return out,
+                Some('\\') => match self.next() {
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some('/') => out.push('/'),
+                    Some('b') => out.push('\u{0008}'),
+                    Some('f') => out.push('\u{000C}'),
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some('u') => {
+                        let mut code = self.parse_hex4();
+                        if (0xD800..=0xDBFF).contains(&code) {
+                            if self.next() != Some('\\') || self.next() != Some('u') {
+                                self.error("invalid surrogate pair");
+                            }
+                            let low = self.parse_hex4();
+                            if !(0xDC00..=0xDFFF).contains(&low) {
+                                self.error("invalid surrogate pair");
+                            }
+                            code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                        }
+                        match char::from_u32(code) {
+                            Some(ch) => out.push(ch),
+                            None => self.error("invalid unicode escape"),
+                        }
+                    }
+                    _ => self.error("invalid escape"),
+                },
+                Some(ch) if ch < '\u{0020}' => self.error("control character in string"),
+                Some(ch) => out.push(ch),
+                None => self.error("unterminated string"),
+            }
+        }
+    }
+
+    fn parse_hex4(&mut self) -> u32 {
+        let mut code = 0u32;
+        for _ in 0..4 {
+            let ch = self.next().unwrap_or('\0');
+            let digit = ch.to_digit(16).unwrap_or_else(|| self.error("invalid hex digit"));
+            code = (code << 4) | digit;
+        }
+        code
+    }
+
+    fn parse_number(&mut self) -> Value {
+        let start = self.pos;
+        while matches!(self.peek(), Some('-' | '+' | '.' | 'e' | 'E' | '0'..='9')) {
+            self.pos += 1;
+        }
+        let raw: String = self.chars[start..self.pos].iter().collect();
+        let is_float = raw.contains('.') || raw.contains('e') || raw.contains('E');
+        if !is_float {
+            if let Ok(n) = raw.parse::<i64>() {
+                return Value::Number(n);
+            }
+        }
+        match raw.parse::<f64>() {
+            Ok(n) if n.is_finite() => Value::Float(n),
+            _ => self.error("invalid number"),
+        }
+    }
+
+    fn parse_array(&mut self, depth: usize) -> Value {
+        self.expect('[');
+        self.skip_ws();
+        let mut items = Vec::new();
+        if self.peek() == Some(']') {
+            self.pos += 1;
+            return Value::Vector(Rc::new(RefCell::new(items)));
+        }
+        loop {
+            items.push(self.parse_value(depth));
+            self.skip_ws();
+            match self.next() {
+                Some(',') => continue,
+                Some(']') => break,
+                _ => self.error("expected ',' or ']'"),
+            }
+        }
+        Value::Vector(Rc::new(RefCell::new(items)))
+    }
+
+    fn parse_object(&mut self, depth: usize) -> Value {
+        self.expect('{');
+        self.skip_ws();
+        let mut map = std::collections::HashMap::new();
+        if self.peek() == Some('}') {
+            self.pos += 1;
+            return Value::HashTable(Rc::new(RefCell::new(map)));
+        }
+        loop {
+            self.skip_ws();
+            if self.peek() != Some('"') {
+                self.error("object key must be a string");
+            }
+            let key = self.parse_string();
+            self.skip_ws();
+            self.expect(':');
+            let value = self.parse_value(depth);
+            map.insert(HashKey::String(key.into()), value);
+            self.skip_ws();
+            match self.next() {
+                Some(',') => continue,
+                Some('}') => break,
+                _ => self.error("expected ',' or '}'"),
+            }
+        }
+        let _ = self.text;
+        Value::HashTable(Rc::new(RefCell::new(map)))
+    }
+}
+
+fn builtin_json_parse(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("json-parse", "exactly 1 argument", args.len());
+    }
+    let text = expect_string("json-parse", &args[0]);
+    JsonParser::new(text).parse()
+}
+
+fn json_escape(text: &str) -> String {
+    let mut out = String::new();
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{0008}' => out.push_str("\\b"),
+            '\u{000C}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch < '\u{0020}' => out.push_str(&format!("\\u{:04x}", ch as u32)),
+            ch => out.push(ch),
+        }
+    }
+    out
+}
+
+fn json_stringify_value(value: &Value, depth: usize) -> String {
+    if depth > 256 {
+        runtime_error("json", "json-stringify: nesting too deep");
+    }
+    match value {
+        Value::Nil => "null".to_string(),
+        Value::Bool(true) => "true".to_string(),
+        Value::Bool(false) => "false".to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::Float(f) => {
+            if !f.is_finite() {
+                runtime_error("json", "json-stringify: non-finite float");
+            }
+            format!("{:?}", f)
+        }
+        Value::String(s) | Value::Symbol(s) => format!("\"{}\"", json_escape(s)),
+        Value::Char(c) => format!("\"{}\"", json_escape(&c.to_string())),
+        Value::Cons(_) => {
+            let mut items = Vec::new();
+            let mut current = value.clone();
+            while !current.is_nil() {
+                match current {
+                    Value::Cons(pair) => {
+                        items.push(json_stringify_value(&pair.0, depth + 1));
+                        current = pair.1.clone();
+                    }
+                    other => runtime_error(
+                        "json",
+                        format!(
+                            "json-stringify: expected a proper list, got {} tail",
+                            other.type_name()
+                        ),
+                    ),
+                }
+            }
+            format!("[{}]", items.join(","))
+        }
+        Value::Vector(items) => {
+            let items = items.borrow();
+            let rendered: Vec<String> = items
+                .iter()
+                .map(|item| json_stringify_value(item, depth + 1))
+                .collect();
+            format!("[{}]", rendered.join(","))
+        }
+        Value::HashTable(table) => {
+            let table = table.borrow();
+            let mut fields = Vec::new();
+            for (key, value) in table.iter() {
+                let key = match key {
+                    HashKey::String(s) | HashKey::Symbol(s) => s.to_string(),
+                    _ => runtime_error(
+                        "json",
+                        "json-stringify: object keys must be strings or symbols",
+                    ),
+                };
+                fields.push(format!(
+                    "\"{}\":{}",
+                    json_escape(&key),
+                    json_stringify_value(value, depth + 1)
+                ));
+            }
+            format!("{{{}}}", fields.join(","))
+        }
+        other => runtime_error(
+            "json",
+            format!("json-stringify: unsupported value {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_json_stringify(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("json-stringify", "exactly 1 argument", args.len());
+    }
+    Value::String(json_stringify_value(&args[0], 0).into())
 }

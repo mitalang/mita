@@ -1546,6 +1546,8 @@ impl Compiler {
             "sys_unix_time_ms" => Some(159),
             "sys_sleep_ms" => Some(160),
             "sys_utc_time" => Some(161),
+            "json-parse" => Some(162),
+            "json-stringify" => Some(163),
             _ => None,
         }
     }
