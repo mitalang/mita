@@ -545,6 +545,11 @@ idle or slow clients instead of blocking the accept loop.
 Load `http_tls.mita` after `http.mita`:
 
 ```bash
+openssl req -x509 -newkey rsa:2048 -nodes \
+  -keyout key.pem -out cert.pem -days 365 \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+
 mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- \
   8443 cert.pem key.pem
 ```

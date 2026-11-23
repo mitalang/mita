@@ -57,4 +57,17 @@
          (key (lawa (kucha tls))))
     (dala ((nyasi cert)
             (run_server "0.0.0.0" port handler))
-          (da (run_server_tls "0.0.0.0" port handler cert key)))))
+          (da
+            (ka (nyasi key)
+                (in
+                  (sys_log "fileserver: usage: [port] [root] [cert.pem key.pem]")
+                  (sys_exit 1))
+                (ka (shato (sys_file_exists cert) nye)
+                    (in
+                      (sys_log (sys_string_concat "fileserver: certificate not found: " cert))
+                      (sys_exit 1))
+                    (ka (shato (sys_file_exists key) nye)
+                        (in
+                          (sys_log (sys_string_concat "fileserver: key not found: " key))
+                          (sys_exit 1))
+                        (run_server_tls "0.0.0.0" port handler cert key))))))))
