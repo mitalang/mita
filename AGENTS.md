@@ -171,7 +171,7 @@ mita sada sys.mita signal.mita app.mita -o app
 - Native `muhe` capture analysis boxes all locals in runtime cells; closure environments are heap arrays of cell pointers, so sibling and nested closures share mutations. `sada` functions receive a null environment.
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.
-- Static file server: `examples/fileserver.mita` (VM only) with `examples/public/` content; run `mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public`.
+- Static file server: `examples/fileserver.mita` with `examples/public/` content; HTTP or HTTPS based on optional cert/key arguments. VM: `mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- 8080 examples/public`; native: `mita sada http.mita http_tls.mita examples/fileserver.mita -o fileserver`.
 
 ## CLI COMMANDS
 Hilichurlian subcommands: `domu` (run files/expressions), `sada` (native

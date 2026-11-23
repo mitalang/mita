@@ -884,7 +884,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] native TLS sockets: `mita_sys_tls_listen` + TLS-aware accept/read/write/close/read_http
 - [x] OpenSSL is loaded with `dlopen`, so native builds need no TLS link flags
 - [x] native `https_server.mita` integration test
-- [x] full `cargo test` green (629 tests)
+- [x] `fileserver.mita` switches to HTTPS when cert/key args are supplied
+- [x] VM and native HTTPS fileserver tests
+- [x] full `cargo test` green (631 tests)
 
 ## Deferred (documented, not blockers for this session)
 

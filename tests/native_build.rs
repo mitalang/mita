@@ -829,7 +829,11 @@ fn native_http_examples_serve_requests() {
         let dir = tempdir();
         let exe = dir.join("server");
         build_files(
-            &[http.display().to_string(), src.display().to_string()],
+            &[
+                http.display().to_string(),
+                root.join("http_tls.mita").display().to_string(),
+                src.display().to_string(),
+            ],
             &BuildOptions {
                 target: "x86_64-unknown-linux-gnu".into(),
                 output: exe.clone(),
@@ -957,6 +961,85 @@ fn native_https_example_accepts_tls_requests() {
     let body = String::from_utf8_lossy(&out.stdout);
     assert!(body.contains("hello https /native"), "body: {body}");
     assert!(body.trim_end().ends_with("200"), "body: {body}");
+    let _ = child.kill();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn native_https_fileserver_serves_static_files() {
+    if !tools_available() {
+        return;
+    }
+    if Command::new("openssl").arg("--version").output().is_err()
+        || Command::new("curl").arg("--version").output().is_err()
+    {
+        return;
+    }
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = tempdir();
+    let cert = dir.join("cert.pem");
+    let key = dir.join("key.pem");
+    assert!(
+        Command::new("openssl")
+            .args([
+                "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                "-keyout", key.to_str().unwrap(),
+                "-out", cert.to_str().unwrap(),
+                "-days", "1", "-subj", "/CN=localhost",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    );
+    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let exe = dir.join("fileserver");
+    build_files(
+        &[
+            root.join("http.mita").display().to_string(),
+            root.join("http_tls.mita").display().to_string(),
+            root.join("examples/fileserver.mita").display().to_string(),
+        ],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe.clone(),
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    )
+    .unwrap();
+    let mut child = Command::new(&exe)
+        .current_dir(&root)
+        .arg(port.to_string())
+        .arg("examples/public")
+        .arg(cert.to_str().unwrap())
+        .arg(key.to_str().unwrap())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(Instant::now() < deadline, "https fileserver did not start");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = Command::new("curl")
+        .args([
+            "-k",
+            "-sS",
+            &format!("https://127.0.0.1:{}/", port),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let body = String::from_utf8_lossy(&out.stdout);
+    assert!(body.contains("MITA File Server"), "body: {body}");
     let _ = child.kill();
     let _ = std::fs::remove_dir_all(&dir);
 }

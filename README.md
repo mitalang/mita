@@ -1107,10 +1107,17 @@ Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends
 `examples/fileserver.mita` is a complete static file server written in MITA:
 
 ```bash
-mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public
+mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- 8080 examples/public
 ```
 
-Open <http://127.0.0.1:8080/>. It serves `examples/public/index.html` for `/`, maps other paths under the root, sends `text/css` for `.css`, and rejects `..` traversal. Each request is logged to stdout in Common Log Format:
+Open <http://127.0.0.1:8080/>. For HTTPS, append a PEM certificate and key:
+
+```bash
+mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- \
+  8443 examples/public cert.pem key.pem
+# https://127.0.0.1:8443/
+```
+ It serves `examples/public/index.html` for `/`, maps other paths under the root, sends `text/css` for `.css`, and rejects `..` traversal. Each request is logged to stdout in Common Log Format:
 
 ```text
 Server listening on 0.0.0.0:8080
@@ -1119,7 +1126,14 @@ Server listening on 0.0.0.0:8080
 127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET /missing HTTP/1.1" 404 13
 ```
 
-The native backend can build the blocking HTTP examples with `mita sada http.mita examples/fileserver.mita -o fileserver`. TLS works in both the VM and native backends on Linux. Text files only: binary files are decoded as lossy UTF-8.
+The native backend can build the same server:
+
+```bash
+mita sada http.mita http_tls.mita examples/fileserver.mita -o fileserver
+./fileserver 8443 examples/public cert.pem key.pem
+```
+
+TLS works in both the VM and native backends on Linux. Text files only: binary files are decoded as lossy UTF-8.
 
 ### Pre-defined variables
 
