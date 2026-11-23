@@ -1,8 +1,8 @@
 # MITA Gap Roadmap
 
 This is the persistent list of remaining work relative to mainstream Lisp
-dialects. Each phase should ship with permanent tests and a spec/plan under
-`docs/superpowers/`.
+dialects. Each phase should ship with permanent tests and, when useful, a
+design note under `docs/`.
 
 ## Done
 
