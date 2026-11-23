@@ -4,3 +4,4 @@
 (movoin "odomu/core.mita")
 (movoin "odomu/macros.mita")
 (movoin "odomu/lib.mita")
+(movoin "odomu/seq.mita")

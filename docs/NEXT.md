@@ -829,6 +829,35 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
       formatter, debugger, and GC compile on all three platforms
 - [x] full Linux `cargo test` green (620 tests)
 
+## R12 — standard library completion (complete)
+
+### R12.1 — sequence and functional helpers
+
+- [x] `sitomo`: map over one or more lists
+- [x] `mosiunta`: right fold
+- [x] `tigatakekasi` / `tigadropkasi`: take/drop while
+- [x] `tigadu`: zip two lists
+- [x] `manitiga`: half-open numeric range with step
+- [x] `tigamaplawa`: map and keep non-nil results
+- [x] `odomu/seq.mita` loaded after `odomu/lib.mita`
+
+### R12.2 — string and character helpers
+
+- [x] `string-upcase`, `string-downcase`
+- [x] `string->list`, `list->string`, `string-append`
+- [x] `char?`, `char->integer`, `integer->char`
+- [x] alphabetic/numeric/whitespace/upper/lower predicates
+- [x] `char-upcase`, `char-downcase`
+- [x] `sadaberusi`, `sadaberudomu` library helpers
+
+### R12.3 — vector helpers
+
+- [x] `vector-map`, `vector-for-each`
+- [x] `vector-copy`, `vector-fill!`, `vector-append`
+
+- [x] permanent tests in `tests/stdlib_test.rs`
+- [x] full `cargo test` green (625 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - None.

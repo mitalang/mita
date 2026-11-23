@@ -794,6 +794,16 @@ Phase 1 is a non-moving cycle collector:
 * `sama` type hint / declaration — carries a type tag that is erased at runtime
 * `beru` print
 
+Additional string/char/vector builtins:
+
+* `string-upcase`, `string-downcase`, `string->list`, `list->string`,
+  `string-append`
+* `char?`, `char->integer`, `integer->char`, `char-alphabetic?`,
+  `char-numeric?`, `char-whitespace?`, `char-upper-case?`,
+  `char-lower-case?`, `char-upcase`, `char-downcase`
+* `vector-map`, `vector-for-each`, `vector-copy`, `vector-fill!`,
+  `vector-append`
+
 ### Type hints (erased)
 
 MITA is dynamically typed. `sama` (shaman / classification) is a compiler
@@ -952,8 +962,8 @@ returns the syntax tree to compile.
 
 ### Library functions (odomu.mita)
 
-`odomu.mita` is now a loader for `odomu/core.mita`, `odomu/macros.mita`, and
-`odomu/lib.mita`. Run it from the project root (or make the `odomu/` directory
+`odomu.mita` is now a loader for `odomu/core.mita`, `odomu/macros.mita`,
+`odomu/lib.mita`, and `odomu/seq.mita`. Run it from the project root (or make the `odomu/` directory
 available via `MITA_PATH`).
 
 * `lawakucha` cadr (car of cdr)
@@ -998,6 +1008,16 @@ Additional list/predicate/set functions:
 * `nyekasi` unless
 * `inusi` prog1
 * `indu` prog2
+
+Sequence helpers (`odomu/seq.mita`):
+
+* `sitomo` map over one or more lists: `(sitomo celi '(1 2) '(10 20))` => `(11 22)`
+* `mosiunta` right fold
+* `tigatakekasi` / `tigadropkasi` take/drop while a predicate holds
+* `tigadu` zip two lists into pairs
+* `manitiga` numeric range: `(manitiga 0 5)` => `(0 1 2 3 4)`
+* `tigamaplawa` map and discard nil results
+* `sadaberusi` / `sadaberudomu` string map / string for-each
 
 ### Network library (net.mita)
 

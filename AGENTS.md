@@ -54,7 +54,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │       └── rust.yml      # Rust build/test workflow
 ├── runtime/         # Embedded C runtime (mita_runtime.c/.h)
 ├── odomu.mita       # Standard-library loader
-├── odomu/           # core.mita, macros.mita, lib.mita
+├── odomu/           # core.mita, macros.mita, lib.mita, seq.mita
 ├── net.mita         # Socket primitives
 ├── http.mita        # HTTP server library
 ├── sys.mita         # Syscall / process library
@@ -276,7 +276,9 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 
 ## NOTES
 - ~~Self-hosted `riscv-builders` runner used in CI (non-standard)~~ → Now uses `ubuntu-latest`
-- `odomu.mita` uses Hilichurlian names for all library functions (not English)
+- `odomu.mita` uses Hilichurlian names for all library functions (not English);
+`odomu/seq.mita` adds `sitomo`, `mosiunta`, `tigatakekasi`, `tigadropkasi`,
+`tigadu`, `manitiga`, `tigamaplawa`, `sadaberusi`, `sadaberudomu`
 - `sada` is now defun (solidify); the atom/symbol concept is `unusi` (one-thing)
 - `eval_condition` treats the last clause as an implicit else (returns unevaluated if no remaining clauses)
 - `shato` uses structural equality via `equal_expr` (not numeric equality)

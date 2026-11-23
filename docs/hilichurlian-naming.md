@@ -57,6 +57,15 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | background GC | `pupudomu` | `pupu` + `domu`（dance/继续跑），后台标记 |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
 | pattern match | `tigadala` | `tiga`（bundle）+ `dala`（which），which-bundle |
+| multi-list map | `sitomo` | `si`（thing/map）+ `tomo`（join），join maps |
+| right fold | `mosiunta` | `mosi`（eat/fold）+ `unta`（after/right） |
+| take while | `tigatakekasi` | `tiga` + `take` + `kasi`（when） |
+| drop while | `tigadropkasi` | `tiga` + `drop` + `kasi`（when） |
+| zip | `tigadu` | `tiga`（bundle）+ `du`（two），pairs |
+| range | `manitiga` | `mani`（number）+ `tiga`（bundle） |
+| map non-nil | `tigamaplawa` | `tiga` + `map` + `lawa`（head） |
+| string map | `sadaberusi` | `sadaberu`（string）+ `si`（map） |
+| string for-each | `sadaberudomu` | `sadaberu` + `domu`（dance/iterate） |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
 | raise | `upano` | 上方向/飞起，抛出 |

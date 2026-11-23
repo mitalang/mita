@@ -155,6 +155,12 @@ and the roadmap, write it down here, and continue.
   operands); division uses the standard conjugate formula. Complex values are
   unordered, so `aba`/`unta` comparisons return false. `abs` returns the real
   magnitude; `sqrt`/`expt`/`mod`/rounding reject complex operands.
+- R12 standard-library helpers use Hilichurlian names when they are written
+  in `odomu` (for example `sitomo`, `mosiunta`, `tigadu`, `manitiga`,
+  `sadaberusi`). Low-level primitives that mirror established string/char/
+  vector APIs stay English (`string-upcase`, `char->integer`, `vector-map`) to
+  match the existing builtin layer. The list-library `si` remains single-list;
+  `sitomo` is the multi-list map.
 - Rational numbers are a first-class `Value::Rational(i64, i64)` normalized
   by gcd with a positive denominator. Arithmetic uses checked `i128`
   intermediates and reports overflow rather than silently wrapping. Mixing

@@ -99,6 +99,7 @@ fn new_names_are_present() {
         "odomu/core.mita",
         "odomu/macros.mita",
         "odomu/lib.mita",
+        "odomu/seq.mita",
     ]
     .iter()
     .flat_map(|file| symbols_in(&root.join(file)))

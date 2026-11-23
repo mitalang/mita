@@ -159,6 +159,15 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R11.6: process-based concurrency (`sys_spawn`/`sys_waitpid`) plus async I/O
 - [x] R11.7: Windows/macOS compile support; Unix-only builtins return clean `platform` errors
 
+### R12. Standard library completion
+
+- [x] R12.1: multi-list `sitomo`, `mosiunta`, take/drop-while, `tigadu`, `manitiga`, `tigamaplawa`
+- [x] R12.2: string case/list/append and char predicates/conversions
+- [x] R12.3: vector map/for-each/copy/fill/append
+- [x] `odomu/seq.mita` loaded by `odomu.mita`
+- [x] permanent tests in `tests/stdlib_test.rs`
+- [x] full `cargo test` green (625 tests)
+
 ## Execution rule
 
 Do not start R(n+1) before R(n) has permanent tests and a green full suite,

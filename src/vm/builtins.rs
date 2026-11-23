@@ -234,6 +234,26 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("bigint", builtin_bigint);
     vm.register_builtin("bignum?", builtin_bignum_p);
     #[cfg(unix)]
+    vm.register_builtin("string-upcase", builtin_string_upcase);
+    vm.register_builtin("string-downcase", builtin_string_downcase);
+    vm.register_builtin("string->list", builtin_string_to_list);
+    vm.register_builtin("list->string", builtin_list_to_string);
+    vm.register_builtin("string-append", builtin_string_append);
+    vm.register_builtin("char?", builtin_char_p);
+    vm.register_builtin("char->integer", builtin_char_to_integer);
+    vm.register_builtin("integer->char", builtin_integer_to_char);
+    vm.register_builtin("char-alphabetic?", builtin_char_alphabetic);
+    vm.register_builtin("char-numeric?", builtin_char_numeric);
+    vm.register_builtin("char-whitespace?", builtin_char_whitespace);
+    vm.register_builtin("char-upper-case?", builtin_char_upper_case);
+    vm.register_builtin("char-lower-case?", builtin_char_lower_case);
+    vm.register_builtin("char-upcase", builtin_char_upcase);
+    vm.register_builtin("char-downcase", builtin_char_downcase);
+    vm.register_builtin("vector-map", builtin_vector_map);
+    vm.register_builtin("vector-for-each", builtin_vector_for_each);
+    vm.register_builtin("vector-copy", builtin_vector_copy);
+    vm.register_builtin("vector-fill!", builtin_vector_fill);
+    vm.register_builtin("vector-append", builtin_vector_append);
     vm.register_builtin("sys_spawn", builtin_sys_spawn);
     #[cfg(unix)]
     vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
@@ -3629,6 +3649,230 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
 }
 
 #[cfg(unix)]
+fn expect_char(name: &str, value: &Value) -> char {
+    match value {
+        Value::Char(ch) => *ch,
+        other => runtime_error(
+            "type",
+            format!("{}: expected char, got {}", name, other.type_name()),
+        ),
+    }
+}
+
+fn builtin_string_upcase(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("string-upcase", "exactly 1 argument", args.len());
+    }
+    Value::String(expect_string("string-upcase", &args[0]).to_uppercase().into())
+}
+
+fn builtin_string_downcase(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("string-downcase", "exactly 1 argument", args.len());
+    }
+    Value::String(expect_string("string-downcase", &args[0]).to_lowercase().into())
+}
+
+fn builtin_string_to_list(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("string->list", "exactly 1 argument", args.len());
+    }
+    let text = expect_string("string->list", &args[0]);
+    let mut list = Value::Nil;
+    for ch in text.chars().rev() {
+        list = Value::Cons(Rc::new((Value::Char(ch), list)));
+    }
+    list
+}
+
+fn builtin_list_to_string(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("list->string", "exactly 1 argument", args.len());
+    }
+    let mut out = String::new();
+    let mut current = args[0].clone();
+    while !current.is_nil() {
+        match current {
+            Value::Cons(pair) => {
+                match &pair.0 {
+                    Value::Char(ch) => out.push(*ch),
+                    Value::String(text) | Value::Symbol(text) => out.push_str(text),
+                    other => runtime_error(
+                        "type",
+                        format!("list->string: expected char, got {}", other.type_name()),
+                    ),
+                }
+                current = pair.1.clone();
+            }
+            other => runtime_error(
+                "type",
+                format!("list->string: expected proper list, got {}", other.type_name()),
+            ),
+        }
+    }
+    Value::String(out.into())
+}
+
+fn builtin_string_append(_vm: &mut VM, args: &[Value]) -> Value {
+    let mut out = String::new();
+    for arg in args {
+        match arg {
+            Value::String(text) | Value::Symbol(text) => out.push_str(text),
+            other => runtime_error(
+                "type",
+                format!("string-append: expected string, got {}", other.type_name()),
+            ),
+        }
+    }
+    Value::String(out.into())
+}
+
+fn builtin_char_p(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(matches!(args[0], Value::Char(_)))
+}
+
+fn builtin_char_to_integer(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("char->integer", "exactly 1 argument", args.len());
+    }
+    Value::Number(expect_char("char->integer", &args[0]) as u32 as i64)
+}
+
+fn builtin_integer_to_char(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("integer->char", "exactly 1 argument", args.len());
+    }
+    let code = args[0].as_number();
+    if code < 0 {
+        runtime_error("range", "integer->char: negative code point");
+    }
+    match char::from_u32(code as u32) {
+        Some(ch) => Value::Char(ch),
+        None => runtime_error("range", "integer->char: invalid code point"),
+    }
+}
+
+fn builtin_char_alphabetic(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(expect_char("char-alphabetic?", &args[0]).is_alphabetic())
+}
+
+fn builtin_char_numeric(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(expect_char("char-numeric?", &args[0]).is_numeric())
+}
+
+fn builtin_char_whitespace(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(expect_char("char-whitespace?", &args[0]).is_whitespace())
+}
+
+fn builtin_char_upper_case(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(expect_char("char-upper-case?", &args[0]).is_uppercase())
+}
+
+fn builtin_char_lower_case(_vm: &mut VM, args: &[Value]) -> Value {
+    Value::Bool(expect_char("char-lower-case?", &args[0]).is_lowercase())
+}
+
+fn builtin_char_upcase(_vm: &mut VM, args: &[Value]) -> Value {
+    let ch = expect_char("char-upcase", &args[0]);
+    Value::Char(ch.to_uppercase().next().unwrap_or(ch))
+}
+
+fn builtin_char_downcase(_vm: &mut VM, args: &[Value]) -> Value {
+    let ch = expect_char("char-downcase", &args[0]);
+    Value::Char(ch.to_lowercase().next().unwrap_or(ch))
+}
+
+fn builtin_vector_map(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("vector-map", "exactly 2 arguments", args.len());
+    }
+    let func = args[0].clone();
+    let items = match &args[1] {
+        Value::Vector(items) => items.borrow().clone(),
+        other => runtime_error(
+            "type",
+            format!("vector-map: expected vector, got {}", other.type_name()),
+        ),
+    };
+    let mapped = items
+        .into_iter()
+        .map(|item| vm.call_value(func.clone(), vec![item]))
+        .collect();
+    Value::new_vector(mapped)
+}
+
+fn builtin_vector_for_each(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("vector-for-each", "exactly 2 arguments", args.len());
+    }
+    let func = args[0].clone();
+    let items = match &args[1] {
+        Value::Vector(items) => items.borrow().clone(),
+        other => runtime_error(
+            "type",
+            format!("vector-for-each: expected vector, got {}", other.type_name()),
+        ),
+    };
+    for item in items {
+        vm.call_value(func.clone(), vec![item]);
+    }
+    Value::Nil
+}
+
+fn builtin_vector_copy(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 && args.len() != 3 {
+        arity_error("vector-copy", "1 or 3 arguments", args.len());
+    }
+    let items = match &args[0] {
+        Value::Vector(items) => items.borrow().clone(),
+        other => runtime_error(
+            "type",
+            format!("vector-copy: expected vector, got {}", other.type_name()),
+        ),
+    };
+    let (start, end) = if args.len() == 3 {
+        (expect_index("vector-copy", &args[1]), expect_index("vector-copy", &args[2]))
+    } else {
+        (0, items.len() as i64)
+    };
+    if start < 0 || end < start || end > items.len() as i64 {
+        runtime_error("index", "vector-copy: range out of bounds");
+    }
+    Value::new_vector(items[start as usize..end as usize].to_vec())
+}
+
+fn builtin_vector_fill(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("vector-fill!", "exactly 2 arguments", args.len());
+    }
+    match &args[0] {
+        Value::Vector(items) => {
+            for item in items.borrow_mut().iter_mut() {
+                *item = args[1].clone();
+            }
+            args[0].clone()
+        }
+        other => runtime_error(
+            "type",
+            format!("vector-fill!: expected vector, got {}", other.type_name()),
+        ),
+    }
+}
+
+fn builtin_vector_append(_vm: &mut VM, _args: &[Value]) -> Value {
+    let mut out = Vec::new();
+    for arg in _args {
+        match arg {
+            Value::Vector(items) => out.extend(items.borrow().iter().cloned()),
+            other => runtime_error(
+                "type",
+                format!("vector-append: expected vector, got {}", other.type_name()),
+            ),
+        }
+    }
+    Value::new_vector(out)
+}
+
 fn builtin_sys_spawn(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("sys_spawn", "exactly 1 argument", args.len());
