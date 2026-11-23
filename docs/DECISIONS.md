@@ -9,8 +9,9 @@ and the roadmap, write it down here, and continue.
 - Every slice: failing test first → minimal implementation → `cargo test` →
   commit → update `docs/ROADMAP.md` and `docs/NEXT.md`.
 - Do not ask questions; record choices in this file.
-- Never commit `CONTRIBUTING.md` or `docs/research/` unless the user explicitly
-  says they are part of the work.
+- Keep research notes under `~/mita-research/`, outside this repository.
+- Never commit `CONTRIBUTING.md` unless the user explicitly says it is part of
+  the work.
 - Keep the working tree focused; stage only files for the current slice.
 
 ## R3 modules

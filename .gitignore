@@ -12,3 +12,12 @@ target/
 *.test
 *.out
 main.wasm
+
+# Local research notes, test certificates, and built server binaries
+docs/research/
+.superpowers/
+cert.pem
+key.pem
+/file_server
+/fileserver
+/web_server
