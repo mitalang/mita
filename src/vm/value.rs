@@ -47,6 +47,7 @@ pub struct FuncObject {
     pub variadic: bool,
     pub upvalues: Vec<UpvalueDesc>,
     pub spans: Vec<(usize, usize)>,
+    pub files: Vec<Rc<str>>,
     pub doc: Option<String>,
 }
 

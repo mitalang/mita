@@ -125,7 +125,11 @@ and the roadmap, write it down here, and continue.
   Installs live under `.mita/packages/<name>/<version>`, and `tiga domu` adds
   locked package directories to `MITA_PATH`. There is no signature,
   checksum, or transitive dependency resolution yet.
-- The debugger is bytecode-oriented and source-line based. Breakpoints match
+- The debugger is bytecode-oriented and source-line based. `FuncObject.files`
+  parallels `FuncObject.spans`, so debug pauses and debugger backtraces show
+  `file:line:col` even across `movoin` imports. Breakpoint arguments remain
+  line-only; the file is shown for each hit, not used to filter breakpoints.
+ Breakpoints match
   `FuncObject.spans` line numbers, not file identities, so multi-file programs
   share line breakpoints. Stepping pauses before each instruction; there is no
   step-over/step-out or named-local view yet, but registers and cells are

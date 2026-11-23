@@ -89,7 +89,8 @@ mita tiga domu myproj           # run the manifest main
   sync, parser/paren diagnostics, and completion items for keywords and
   builtins.
 - `--debug` starts the bytecode debugger and pauses at the first instruction.
-  `--break <line>` adds a source-line breakpoint. Debugger commands: `c`/`continue`,
+  `--break <line>` adds a source-line breakpoint. Debug pauses and backtraces
+  show `file:line:col`, including functions loaded through `movoin`. Debugger commands: `c`/`continue`,
   `s`/`step`, `b <line>`, `d <line>`, `bt`, `i`, `h`, and `q`. Debug output and
   the prompt use stderr; the program's stdout is unchanged.
 - `--trace` prints closure calls and returns to stderr (stdout and results are

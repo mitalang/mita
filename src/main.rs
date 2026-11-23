@@ -166,7 +166,9 @@ fn main() {
     for action in &actions {
         let result = catch_suppressed(|| match action {
             Action::File(file) => load(&mut vm, file, macros.clone(), dump_bytecode),
-            Action::Eval(source) => run_source(&mut vm, source, macros.clone(), dump_bytecode),
+            Action::Eval(source) => {
+                run_source(&mut vm, source, macros.clone(), dump_bytecode, "<expr>")
+            }
         });
         if let Err(payload) = result {
             report_error(payload, &mut vm);
@@ -251,7 +253,8 @@ fn main() {
         if !source.trim().is_empty() {
             history.push(source.trim().to_string());
         }
-        let result = catch_suppressed(|| run_source(&mut vm, &source, macros.clone(), false));
+        let result =
+            catch_suppressed(|| run_source(&mut vm, &source, macros.clone(), false, "<repl>"));
         if let Err(e) = result {
             if !report_error(e, &mut vm) {
                 break;
@@ -266,7 +269,8 @@ fn main() {
         }
     }
     if !buffer.trim().is_empty() {
-        let result = catch_suppressed(|| run_source(&mut vm, &buffer, macros.clone(), false));
+        let result =
+            catch_suppressed(|| run_source(&mut vm, &buffer, macros.clone(), false, "<repl>"));
         if let Err(e) = result {
             report_error(e, &mut vm);
         }
@@ -362,7 +366,7 @@ struct CliDebugger {
     breakpoints: HashSet<usize>,
     step: bool,
     started: bool,
-    suspended: Option<(String, usize)>,
+    suspended: Option<(String, String, usize)>,
 }
 
 impl CliDebugger {
@@ -377,13 +381,13 @@ impl CliDebugger {
 
     fn suspend_here(&mut self, info: &mita::vm::DebugInfo) {
         self.step = false;
-        self.suspended = Some((info.function.clone(), info.line));
+        self.suspended = Some((info.function.clone(), info.file.clone(), info.line));
     }
 
     fn print_info(&self, info: &mita::vm::DebugInfo) {
         eprintln!(
-            "break at {}:{} in {} (pc={})",
-            info.line, info.col, info.function, info.pc
+            "break at {}:{}:{} in {} (pc={})",
+            info.file, info.line, info.col, info.function, info.pc
         );
         eprintln!("  {}", info.instruction);
         eprintln!("{}", info.stack);
@@ -420,7 +424,7 @@ impl CliDebugger {
 }
 
 impl mita::vm::DebugHook for CliDebugger {
-    fn should_pause(&mut self, function: &str, _pc: usize, line: usize) -> bool {
+    fn should_pause(&mut self, function: &str, file: &str, _pc: usize, line: usize) -> bool {
         if !self.started {
             self.started = true;
             return true;
@@ -428,8 +432,11 @@ impl mita::vm::DebugHook for CliDebugger {
         if self.step {
             return true;
         }
-        if let Some((suspended_function, suspended_line)) = &self.suspended {
-            if suspended_function == function && *suspended_line == line {
+        if let Some((suspended_function, suspended_file, suspended_line)) = &self.suspended {
+            if suspended_function == function
+                && suspended_file == file
+                && *suspended_line == line
+            {
                 return false;
             }
             self.suspended = None;
@@ -725,7 +732,7 @@ fn load(
     dump_bytecode: bool,
 ) {
     let content = std::fs::read_to_string(file).expect("Failed to read file");
-    run_source(vm, &content, macros, dump_bytecode);
+    run_source(vm, &content, macros, dump_bytecode, file);
 }
 
 fn dump_function(func: &mita::vm::value::FuncObject) {
@@ -749,6 +756,7 @@ fn run_source(
     content: &str,
     macros: mita::compiler::SharedMacros,
     dump_bytecode: bool,
+    file: &str,
 ) {
     let mut parser = mita::Parser::new(content);
     let mut exprs = Vec::new();
@@ -760,7 +768,8 @@ fn run_source(
         }
         exprs.push(parser.list());
     }
-    let (func, globals) = mita::compiler::Compiler::compile_toplevel_shared(&exprs, macros);
+    let (func, globals) =
+        mita::compiler::Compiler::compile_toplevel_shared_named(&exprs, macros, file);
     if dump_bytecode {
         dump_function(&func);
     }

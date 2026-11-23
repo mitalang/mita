@@ -20,6 +20,7 @@ pub enum Socket {
 
 pub struct DebugInfo {
     pub function: String,
+    pub file: String,
     pub pc: usize,
     pub line: usize,
     pub col: usize,
@@ -31,7 +32,7 @@ pub struct DebugInfo {
 
 pub trait DebugHook {
     /// Return true when execution should pause before this instruction.
-    fn should_pause(&mut self, function: &str, pc: usize, line: usize) -> bool;
+    fn should_pause(&mut self, function: &str, file: &str, pc: usize, line: usize) -> bool;
     /// Called after `should_pause` returns true. The hook owns the command
     /// loop and may update its breakpoint/step state.
     fn on_pause(&mut self, info: &DebugInfo);
@@ -298,6 +299,35 @@ impl VM {
         trace
     }
 
+    pub fn stack_trace_with_files(&self) -> String {
+        let mut trace = String::from("stack:");
+        for frame in self.frames.iter().rev() {
+            let span = frame
+                .closure
+                .func
+                .spans
+                .get(frame.pc)
+                .copied()
+                .unwrap_or((0, 0));
+            let file = frame
+                .closure
+                .func
+                .files
+                .get(frame.pc)
+                .map(|file| file.to_string())
+                .unwrap_or_else(|| "<unknown>".to_string());
+            if span.0 > 0 {
+                trace.push_str(&format!(
+                    "\n  in {} ({}:{}:{})",
+                    frame.closure.func.name, file, span.0, span.1
+                ));
+            } else {
+                trace.push_str(&format!("\n  in {} ({})", frame.closure.func.name, file));
+            }
+        }
+        trace
+    }
+
     pub fn run(&mut self, closure: Rc<Closure>) -> Value {
         self.frames.push(CallFrame {
             closure: closure.clone(),
@@ -316,7 +346,7 @@ impl VM {
             }
             let inst = self.frame().closure.func.bytecode[pc];
             if self.debug.is_some() {
-                let (name, line) = {
+                let (name, file, line) = {
                     let frame = self.frames.last().unwrap();
                     let span = frame
                         .closure
@@ -325,13 +355,20 @@ impl VM {
                         .get(pc)
                         .copied()
                         .unwrap_or((0, 0));
-                    (frame.closure.func.name.clone(), span.0)
+                    let file = frame
+                        .closure
+                        .func
+                        .files
+                        .get(pc)
+                        .map(|file| file.to_string())
+                        .unwrap_or_else(|| "<unknown>".to_string());
+                    (frame.closure.func.name.clone(), file, span.0)
                 };
                 let pause = self
                     .debug
                     .as_mut()
                     .unwrap()
-                    .should_pause(&name, pc, line);
+                    .should_pause(&name, &file, pc, line);
                 if pause {
                     let info = self.debug_info(pc, inst);
                     if let Some(debug) = self.debug.as_mut() {
@@ -815,13 +852,19 @@ impl VM {
         for (index, cell) in frame.cells.iter().enumerate() {
             cells.push((index, format!("{}", cell.borrow())));
         }
+        let file = func
+            .files
+            .get(pc)
+            .map(|file| file.to_string())
+            .unwrap_or_else(|| "<unknown>".to_string());
         DebugInfo {
             function: func.name.clone(),
+            file,
             pc,
             line: span.0,
             col: span.1,
             instruction: crate::vm::isa::disasm(inst, pc, &func.const_pool),
-            stack: self.stack_trace(),
+            stack: self.stack_trace_with_files(),
             registers,
             cells,
         }

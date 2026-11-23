@@ -66,8 +66,10 @@ fn pauses_at_entry_and_source_breakpoints() {
     let (stdout, stderr) = strings(&out);
     assert!(out.status.success(), "{stderr}");
     assert_eq!(stdout, "6\n");
-    assert!(stderr.contains("break at 1:"), "{stderr}");
-    assert!(stderr.contains("break at 2:"), "{stderr}");
+    let first = format!("{}:1:", path.display());
+    let second = format!("{}:2:", path.display());
+    assert!(stderr.contains(&first), "{stderr}");
+    assert!(stderr.contains(&second), "{stderr}");
     assert!(stderr.contains("stack:"), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -83,7 +85,8 @@ fn breakpoints_can_be_added_interactively() {
     assert!(out.status.success(), "{stderr}");
     assert_eq!(stdout, "6\n");
     assert!(stderr.contains("breakpoint added at line 2"), "{stderr}");
-    assert!(stderr.contains("break at 2:"), "{stderr}");
+    let second = format!("{}:2:", path.display());
+    assert!(stderr.contains(&second), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -94,7 +97,8 @@ fn step_pauses_on_the_next_instruction() {
     let (stdout, stderr) = strings(&out);
     assert!(out.status.success(), "{stderr}");
     assert_eq!(stdout, "3\n");
-    assert!(stderr.matches("break at 1:").count() >= 2, "{stderr}");
+    let first = format!("{}:1:", path.display());
+    assert!(stderr.matches(&first).count() >= 2, "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -105,7 +109,43 @@ fn quit_exits_without_running_the_rest() {
     let (stdout, stderr) = strings(&out);
     assert!(out.status.success(), "{stderr}");
     assert!(stdout.is_empty(), "{stdout}");
-    assert!(stderr.contains("break at 1:"), "{stderr}");
+    let first = format!("{}:1:", path.display());
+    assert!(stderr.contains(&first), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn debug_output_includes_file_names() {
+    let (dir, _) = source_file("");
+    let imported = dir.join("b.mita");
+    std::fs::write(
+        &imported,
+        "(sada ((inner (muhe ()\n  (celi 1 2)))))",
+    )
+    .unwrap();
+    let main = dir.join("a.mita");
+    std::fs::write(
+        &main,
+        format!("(movoin \"{}\")\n(inner)\n", imported.display()),
+    )
+    .unwrap();
+    let out = run(
+        &[
+            "--debug".into(),
+            "--break".into(),
+            "2".into(),
+            main.display().to_string(),
+        ],
+        "c\nc\nbt\nq\n",
+    );
+    let (stdout, stderr) = strings(&out);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stdout.is_empty(), "{stdout}");
+    let main_break = format!("{}:2:", main.display());
+    let imported_break = format!("{}:2:", imported.display());
+    assert!(stderr.contains(&main_break), "{stderr}");
+    assert!(stderr.contains(&imported_break), "{stderr}");
+    assert!(stderr.contains("in inner"), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -55,6 +55,7 @@ pub struct Compiler {
     macro_depth: Rc<Cell<usize>>,
     top_level_origin: bool,
     current_span: (usize, usize),
+    current_file: Rc<str>,
     current_module: Option<String>,
     module_defs: HashSet<String>,
     import_cache: HashSet<String>,
@@ -88,6 +89,7 @@ impl Compiler {
                 variadic: false,
                 upvalues: Vec::new(),
                 spans: Vec::new(),
+                files: Vec::new(),
                 doc: None,
             },
             locals: HashMap::new(),
@@ -98,6 +100,7 @@ impl Compiler {
             macro_depth: Rc::new(Cell::new(0)),
             top_level_origin: is_toplevel,
             current_span: (0, 0),
+            current_file: Rc::from("<unknown>"),
             current_module: None,
             module_defs: HashSet::new(),
             import_cache: HashSet::new(),
@@ -194,15 +197,35 @@ impl Compiler {
     }
 
     pub fn compile_toplevel(exprs: &[Rc<Expr>]) -> (FuncObject, HashMap<String, Value>) {
-        Self::compile_toplevel_shared(exprs, Rc::new(RefCell::new(MacroEnv::new())))
+        Self::compile_toplevel_named(exprs, "<unknown>")
+    }
+
+    pub fn compile_toplevel_named(
+        exprs: &[Rc<Expr>],
+        file: &str,
+    ) -> (FuncObject, HashMap<String, Value>) {
+        Self::compile_toplevel_shared_named(
+            exprs,
+            Rc::new(RefCell::new(MacroEnv::new())),
+            file,
+        )
     }
 
     pub fn compile_toplevel_shared(
         exprs: &[Rc<Expr>],
         macros: SharedMacros,
     ) -> (FuncObject, HashMap<String, Value>) {
+        Self::compile_toplevel_shared_named(exprs, macros, "<unknown>")
+    }
+
+    pub fn compile_toplevel_shared_named(
+        exprs: &[Rc<Expr>],
+        macros: SharedMacros,
+        file: &str,
+    ) -> (FuncObject, HashMap<String, Value>) {
         let mut globals = HashMap::new();
         let mut compiler = Compiler::new_with_macros("__toplevel__", true, macros);
+        compiler.current_file = Rc::from(file);
         // X10-X17 are reserved for call arguments; keep temps above them.
         compiler.next_reg = X18;
 
@@ -353,7 +376,7 @@ impl Compiler {
             .clone();
         let resolved = Self::resolve_import(&path);
         let key = resolved.display().to_string();
-        if !self.import_cache.insert(key) {
+        if !self.import_cache.insert(key.clone()) {
             return;
         }
         let source = std::fs::read_to_string(&resolved)
@@ -363,7 +386,10 @@ impl Compiler {
         for expr in exprs.into_iter().rev() {
             body = upa(expr, body);
         }
+        let previous_file = self.current_file.clone();
+        self.current_file = Rc::from(key.as_str());
         self.compile_module_forms(body, globals, true);
+        self.current_file = previous_file;
     }
 
     fn parse_source(source: &str) -> Vec<Rc<Expr>> {
@@ -491,6 +517,7 @@ impl Compiler {
         compiler.top_level_origin = top_level_origin;
         compiler.current_module = self.current_module.clone();
         compiler.module_defs = self.module_defs.clone();
+        compiler.current_file = self.current_file.clone();
 
         let mut bindings = HashMap::new();
         for (name, &reg) in &self.locals {
@@ -2449,6 +2476,7 @@ impl Compiler {
     fn push_inst(&mut self, inst: Inst) {
         self.func.bytecode.push(inst);
         self.func.spans.push(self.current_span);
+        self.func.files.push(self.current_file.clone());
     }
 
     fn emit_mv(&mut self, rd: u8, rs1: u8) {

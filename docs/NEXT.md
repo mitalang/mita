@@ -659,6 +659,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] source-line breakpoints via `--break <line>`
 - [x] entry pause, single-instruction `step`, and `continue`
 - [x] stack trace, registers, cells, and current disassembly on pause
+- [x] debug pauses and backtraces include `file:line:col`, including imports
 - [x] interactive `b`/`d` breakpoint commands and `bt`/`i`/`h`/`q`
 - [x] debug prompt and output use stderr so program stdout is unchanged
 - [x] clean errors for missing/invalid breakpoint arguments
