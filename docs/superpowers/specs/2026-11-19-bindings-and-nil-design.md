@@ -158,7 +158,7 @@ MITA 有三个容易混淆的值：
   - `(shato '() nil)` → `da`
   - `(shato nye '())` → `nye`
   - `(sada ((f (muhe (x y) (celi x y))))) (f 1)` → arity mismatch
-- `mita build` 的现有 native 测试不回归（本里程碑不新增 native 全局能力）。
+- `mita sada` 的现有 native 测试不回归（本里程碑不新增 native 全局能力）。
 
 ## 实施记录（2026-11-19）
 

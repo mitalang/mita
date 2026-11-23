@@ -122,7 +122,7 @@ and the roadmap, write it down here, and continue.
   install selects the highest satisfying version. Registries are directories,
   or `http(s)://`/`file://` tarballs with `<name>/<version>/...` entries at the
   top level; downloaded tarballs are cached under `~/.mita/cache` by URL hash.
-  Installs live under `.mita/packages/<name>/<version>`, and `pkg run` adds
+  Installs live under `.mita/packages/<name>/<version>`, and `tiga domu` adds
   locked package directories to `MITA_PATH`. There is no signature,
   checksum, or transitive dependency resolution yet.
 - The debugger is bytecode-oriented and source-line based. Breakpoints match
@@ -155,6 +155,10 @@ and the roadmap, write it down here, and continue.
   operands); division uses the standard conjugate formula. Complex values are
   unordered, so `aba`/`unta` comparisons return false. `abs` returns the real
   magnitude; `sqrt`/`expt`/`mod`/rounding reject complex operands.
+- CLI subcommands are Hilichurlian: `domu` (run), `sada` (native build),
+  `dada` (formatter), `tiga` (package manager) with `zido`/`tomo`/`domu`
+  for init/install/run. `lsp` remains the protocol name. English subcommand
+  aliases are removed.
 - R12 standard-library helpers use Hilichurlian names when they are written
   in `odomu` (for example `sitomo`, `mosiunta`, `tigadu`, `manitiga`,
   `sadaberusi`). Low-level primitives that mirror established string/char/
@@ -209,7 +213,7 @@ and the roadmap, write it down here, and continue.
   closures observe the same mutation as the defining frame. `sada` functions
   and non-capturing lambdas pass a null environment; the generated function ABI
   is `(env, args, argc)`.
-- `mita fmt` is a conservative token-level formatter rather than an AST
+- `mita dada` is a conservative token-level formatter rather than an AST
   pretty-printer: it preserves comments and literal spellings, normalizes
   indentation/spacing, separates top-level forms, and keeps original line
   breaks (collapsing runs to one blank line). It does not wrap or reflow long
@@ -243,13 +247,13 @@ and the roadmap, write it down here, and continue.
   cache; imported `sada` forms are also evaluated into the macro tree context.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
   directories. The cache key is the canonical path. Packages installed by
-  `mita pkg install` are added to `MITA_PATH` by `mita pkg run`.
+  `mita tiga tomo` are added to `MITA_PATH` by `mita tiga domu`.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
   writes, and socket creation are blocked with a clean `sandbox` error. It is
   not a per-path or per-host policy engine.
 - `mita.pkg` is a line-oriented manifest with `path`, `main`, `registry`, and
-  `dep` directives. `mita pkg install` resolves dependencies into
-  `.mita/packages` and writes `mita.lock`; `mita pkg run` prepends manifest and
+  `dep` directives. `mita tiga tomo` resolves dependencies into
+  `.mita/packages` and writes `mita.lock`; `mita tiga domu` prepends manifest and
   locked package paths to `MITA_PATH`.
 - Deferred phases are recorded in `docs/NEXT.md`; they must not silently
   change VM semantics when they resume.

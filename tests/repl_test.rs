@@ -105,3 +105,13 @@ fn unclosed_paren_at_eof_is_reported() {
     assert!(stdout.is_empty(), "stdout: {stdout}");
     assert!(stderr.contains("unclosed"), "stderr: {stderr}");
 }
+
+#[test]
+fn domu_subcommand_runs_expressions() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_mita"))
+        .args(["domu", "-e", "(celi 1 2)"])
+        .output()
+        .expect("spawn mita domu");
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "3\n");
+}

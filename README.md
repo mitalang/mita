@@ -44,6 +44,18 @@ mita odomu.mita net.mita app.mita
 
 ### CLI
 
+CLI subcommands use Hilichurlian names:
+
+| Command | Meaning |
+|---|---|
+| `mita domu ...` | run files/expressions (same as the default invocation) |
+| `mita sada ...` | compile to a native Linux ELF |
+| `mita dada ...` | format source |
+| `mita tiga zido` | create a package |
+| `mita tiga tomo` | install package dependencies |
+| `mita tiga domu` | run a package |
+| `mita lsp` | language server (protocol name) |
+
 ```bash
 mita --help
 mita --version
@@ -53,12 +65,12 @@ mita program.mita -- arg1 arg2 # script args via sys_args
 mita --debug app.mita          # pause at entry; use c/s/bt/q
 mita --debug --break 12 app.mita
 mita lsp                       # Language Server Protocol on stdin/stdout
-mita fmt app.mita              # print formatted source
-mita fmt --check app.mita      # exit 1 if formatting differs
-mita fmt -w app.mita lib.mita  # rewrite files in place
-mita pkg init myproj           # create myproj/mita.pkg + main.mita
-mita pkg install myproj        # resolve deps from the registry into .mita/packages
-mita pkg run myproj            # run the manifest main
+mita dada app.mita              # print formatted source
+mita dada --check app.mita      # exit 1 if formatting differs
+mita dada -w app.mita lib.mita  # rewrite files in place
+mita tiga zido myproj           # create myproj/mita.pkg + main.mita
+mita tiga tomo myproj           # resolve deps from the registry into .mita/packages
+mita tiga domu myproj           # run the manifest main
 ```
 
 - `-e <expr>` may be repeated and runs interleaved with file arguments in the
@@ -88,16 +100,16 @@ mita pkg run myproj            # run the manifest main
   before running.
 - `--profile` counts closure calls (including calls through `muhemovo`/`apply`)
   and prints a summary to stderr.
-- `mita fmt` re-indents and normalizes whitespace without changing tokens.
+- `mita dada` re-indents and normalizes whitespace without changing tokens.
   Strings, character literals, line comments, and block comments are preserved
   verbatim. It reads stdin by default; `--check` reports files that would
   change, and `-w`/`--write` rewrites files in place.
 - `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
   path, `main <file>` selects the entry (default `main.mita`), `registry
   <dir-or-url>` selects the package registry, and `dep <name> <requirement>`
-  declares a dependency. `pkg install` resolves versions to the highest match,
+  declares a dependency. `tiga tomo` resolves versions to the highest match,
   copies packages under `.mita/packages/<name>/<version>`, and writes
-  `mita.lock`. `pkg run` adds manifest paths and locked package directories to
+  `mita.lock`. `tiga domu` adds manifest paths and locked package directories to
   `MITA_PATH`, then exits after the program. Registries may be directories or
   `http(s)://`/`file://` tarballs containing `<name>/<version>/...` at the top
   level; `MITA_REGISTRY` supplies the default. Requirements accept `*`,
@@ -105,19 +117,19 @@ mita pkg run myproj            # run the manifest main
 
 ### Native builds
 
-`mita build` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), arithmetic, lists, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
+`mita sada` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), arithmetic, lists, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
 
 ```bash
-mita build --target x86_64-unknown-linux-gnu app.mita -o app
-mita build --target aarch64-unknown-linux-gnu app.mita -o app-arm64
-mita build --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
+mita sada --target x86_64-unknown-linux-gnu app.mita -o app
+mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
+mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
 ```
 
 The VM, compiler, standard library, formatter, LSP, debugger, package tools,
 and GC are portable Rust and compile on Linux, macOS, and Windows. Unix-only
 facilities (`syscall`, uid/gid, signals, `sys_spawn`/`sys_waitpid`, poll-based
 socket waits, POSIX regex) are disabled on Windows with clean `platform`
-errors. Native `mita build` targets Linux ELF and requires the LLVM toolchain
+errors. Native `mita sada` targets Linux ELF and requires the LLVM toolchain
 below.
 
 Requirements:
@@ -1039,7 +1051,7 @@ Process and syscall helpers are in `sys.mita`; signal handlers are in `signal.mi
 
 ```bash
 mita sys.mita signal.mita app.mita
-mita build sys.mita signal.mita app.mita -o app
+mita sada sys.mita signal.mita app.mita -o app
 ```
 
 ```lisp
@@ -1106,7 +1118,7 @@ This project is inspired by Rob Pike https://github.com/robpike/lisp
 ### TODO
 - [ ] more easy example
 - [ ] pretty mitalang.org
-- [ ] helpful librarys (odomu.mita)
+- [x] standard-library helpers (R12)
 - [ ] complete manual in [Wiki](https://github.com/mitalang/mita/wiki/MITA-Programmer's-Manual)
 - [ ] actual Automaton controll script (system call, io, GPIO)
 

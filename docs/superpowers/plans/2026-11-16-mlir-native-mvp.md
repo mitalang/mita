@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 让 `mita build` 把 MITA 源码编译成 x86-64 / aarch64 / riscv64 的 Linux ELF。
+**Goal:** 让 `mita sada` 把 MITA 源码编译成 x86-64 / aarch64 / riscv64 的 Linux ELF。
 
 **Architecture:** 新增 `src/backend/`：`mlir.rs` 生成 MLIR LLVM dialect，`build.rs` 调用 `mlir-translate`、`llc` 和目标 C 编译器；`runtime/mita_runtime.c` 提供 `{i64,i64}` 值、列表、字符串、闭包和打印。LLVM 负责 native 寄存器分配与 spill。
 
@@ -197,7 +197,7 @@ git commit -m "feat: add native C runtime for MLIR backend"
 
 ---
 
-### Task 3: 最小端到端 `mita build`
+### Task 3: 最小端到端 `mita sada`
 
 **Files:**
 - Create: `src/backend/mod.rs`
@@ -215,7 +215,7 @@ git commit -m "feat: add native C runtime for MLIR backend"
   - `src/backend/build.rs`:
     - `pub struct BuildOptions { pub target: String, pub output: PathBuf, pub emit_mlir: Option<PathBuf>, pub keep_temps: bool }`
     - `pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>`
-  - `mita build [--target <triple>] [--emit-mlir <path>] [--keep-temps] [-o <path>] <inputs...>`
+  - `mita sada [--target <triple>] [--emit-mlir <path>] [--keep-temps] [-o <path>] <inputs...>`
 
 - [ ] **Step 1: 写失败测试**
 
@@ -543,12 +543,12 @@ README 增加：
 ```markdown
 ### Native builds
 
-mita build --target x86_64-unknown-linux-gnu app.mita -o app
-mita build --target aarch64-unknown-linux-gnu app.mita -o app-arm64
-mita build --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
+mita sada --target x86_64-unknown-linux-gnu app.mita -o app
+mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
+mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
 ```
 
-AGENTS.md 增加 `src/backend/`、`runtime/`、`mita build` 和工具链说明。
+AGENTS.md 增加 `src/backend/`、`runtime/`、`mita sada` 和工具链说明。
 
 - [ ] **Step 5: 三平台验证**
 

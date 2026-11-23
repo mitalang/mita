@@ -22,7 +22,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   ├── expr.rs      # Expr enum (Nil, Atom, Cons)
 │   ├── eval.rs      # Tree interpreter (Context, Scope, apply)
 │   ├── elementary.rs # Built-in functions (lawa, kucha, celi, etc.)
-│   ├── format.rs    # Conservative source formatter (`mita fmt`)
+│   ├── format.rs    # Conservative source formatter (`mita dada`)
 │   ├── lsp.rs       # Minimal Language Server Protocol server (`mita lsp`)
 │   ├── pkg.rs       # Manifest, registry install, semver resolution, lockfile
 │   ├── vm/          # Register-based VM
@@ -37,7 +37,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   └── backend/     # Native (MLIR/LLVM) codegen + build pipeline
 │       ├── mod.rs   # Backend module exports
 │       ├── mlir.rs  # MITA -> LLVM-dialect MLIR codegen
-│       └── build.rs # `mita build` pipeline (mlir-translate/llc/cc/link)
+│       └── build.rs # `mita sada` pipeline (mlir-translate/llc/cc/link)
 ├── tests/           # Integration tests
 │   ├── parse_tests.rs  # Parser unit tests
 │   ├── eval_tests.rs   # Tree interpreter unit tests
@@ -116,9 +116,9 @@ cargo install --path .
 clang -shared -fPIC -o tests/libmita_test.so tests/ffi_test_lib.c
 
 # Native build (MITA -> MLIR -> LLVM -> ELF), per target
-./target/release/mita build --target x86_64-unknown-linux-gnu app.mita -o app
-./target/release/mita build --target aarch64-unknown-linux-gnu app.mita -o app-arm64
-./target/release/mita build --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
+./target/release/mita sada --target x86_64-unknown-linux-gnu app.mita -o app
+./target/release/mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
+./target/release/mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
 
 # Cross-build tests (requires qemu-user + cross libc/libgcc)
 MITA_TEST_CROSS=1 cargo test --test native_build -- --nocapture
@@ -153,7 +153,7 @@ Load explicitly; neither is auto-included:
 
 ```bash
 mita sys.mita signal.mita app.mita
-mita build sys.mita signal.mita app.mita -o app
+mita sada sys.mita signal.mita app.mita -o app
 ```
 
 - `sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`
@@ -171,8 +171,14 @@ mita build sys.mita signal.mita app.mita -o app
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.
 - Static file server: `examples/fileserver.mita` (VM only) with `examples/public/` content; run `mita odomu.mita http.mita examples/fileserver.mita -- 8080 examples/public`.
 
-## NATIVE BUILD (mita build)
-`mita build --target <triple> file.mita -o out` compiles MITA to a native Linux ELF:
+## CLI COMMANDS
+Hilichurlian subcommands: `domu` (run files/expressions), `sada` (native
+build), `dada` (formatter), `tiga zido` (package init), `tiga tomo` (install
+dependencies), `tiga domu` (package run). `lsp` keeps its protocol name; no
+English subcommand aliases.
+
+## NATIVE BUILD (mita sada)
+`mita sada --target <triple> file.mita -o out` compiles MITA to a native Linux ELF:
 
 MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate --mlir-to-llvmir` → `llc -O2 -filetype=obj -mtriple=<triple> -relocation-model=pic` → object. The embedded C runtime (`runtime/mita_runtime.c/.h`, `include_str!`-ed into the binary) is compiled by `clang` and linked with `ld.lld`; no `cc`/`gcc` executable is invoked.
 

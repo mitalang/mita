@@ -59,7 +59,7 @@
 
 ```bash
 mita sys.mita signal.mita odomu.mita app.mita
-mita build sys.mita signal.mita app.mita -o app
+mita sada sys.mita signal.mita app.mita -o app
 ```
 
 ## 内建名 / native 符号 / arity

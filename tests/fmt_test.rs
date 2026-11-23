@@ -7,13 +7,13 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn run_stdin(args: &[&str], input: &str) -> std::process::Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_mita"))
-        .arg("fmt")
+        .arg("dada")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn mita fmt");
+        .expect("spawn mita dada");
     child
         .stdin
         .as_mut()
@@ -25,10 +25,10 @@ fn run_stdin(args: &[&str], input: &str) -> std::process::Output {
 
 fn run(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_mita"))
-        .arg("fmt")
+        .arg("dada")
         .args(args)
         .output()
-        .expect("spawn mita fmt")
+        .expect("spawn mita dada")
 }
 
 fn stdout(out: &std::process::Output) -> String {

@@ -257,8 +257,8 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R11.3 — minimal package runner (complete)
 
-- [x] `mita pkg init [dir]` creates `mita.pkg` + `main.mita` and refuses overwrite
-- [x] `mita pkg run [dir]` reads `path`/`main` directives
+- [x] `mita tiga zido [dir]` creates `mita.pkg` + `main.mita` and refuses overwrite
+- [x] `mita tiga domu [dir]` reads `path`/`main` directives
 - [x] manifest paths are prepended to `MITA_PATH`
 - [x] default `main.mita`; exits after the program
 - [x] clean errors for missing manifest/main, bad directives, unknown subcommands
@@ -616,7 +616,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R10 — source formatter (complete)
 
-- [x] `mita fmt` reads stdin or files and writes formatted source
+- [x] `mita dada` reads stdin or files and writes formatted source
 - [x] `--check` reports files that differ and exits 1
 - [x] `-w`/`--write` rewrites one or more files in place
 - [x] two-space indentation by parenthesis depth
@@ -674,8 +674,8 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `http(s)://` and `file://` registry tarballs downloaded with curl and
       extracted with tar into a cache
 - [x] packages copied to `.mita/packages/<name>/<version>`
-- [x] generated `mita.lock`; `pkg run` adds locked package paths to `MITA_PATH`
-- [x] `pkg run` refuses to run with uninstalled dependencies
+- [x] generated `mita.lock`; `tiga domu` adds locked package paths to `MITA_PATH`
+- [x] `tiga domu` refuses to run with uninstalled dependencies
 - [x] permanent tests in `src/pkg.rs` and `tests/pkg_test.rs`
 - [x] full `cargo test` green (587 tests)
 
@@ -856,7 +856,19 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `vector-copy`, `vector-fill!`, `vector-append`
 
 - [x] permanent tests in `tests/stdlib_test.rs`
-- [x] full `cargo test` green (625 tests)
+- [x] full `cargo test` green (626 tests)
+
+## R13 — Hilichurlian CLI commands (complete)
+
+- [x] `mita domu [options] [file ...]` runs files/expressions
+- [x] `mita sada ...` is the native-build subcommand
+- [x] `mita dada ...` is the formatter
+- [x] `mita tiga zido|tomo|domu` handles package init/install/run
+- [x] old English subcommands are removed (no aliases)
+- [x] `lsp` remains the protocol name
+- [x] `mita --help` documents the new names
+- [x] tests cover `domu`, `sada`, `dada`, and `tiga`
+- [x] full `cargo test` green (626 tests)
 
 ## Deferred (documented, not blockers for this session)
 

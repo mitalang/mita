@@ -109,7 +109,7 @@ fn build_does_not_require_cc_env() {
     let out = Command::new(env!("CARGO_BIN_EXE_mita"))
         .env("CC", "/definitely/not/a/compiler")
         .args([
-            "build",
+            "sada",
             src.to_str().unwrap(),
             "-o",
             exe.to_str().unwrap(),
@@ -118,7 +118,7 @@ fn build_does_not_require_cc_env() {
         .unwrap();
     assert!(
         out.status.success(),
-        "mita build should not need CC:\n{}",
+        "mita sada should not need CC:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
     let run = Command::new(&exe).output().unwrap();

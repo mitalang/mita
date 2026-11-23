@@ -141,7 +141,7 @@ pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>
     result
 }
 
-/// CLI entry point for `mita build ...`. `args` excludes the `build` token.
+/// CLI entry point for `mita sada ...`. `args` excludes the `build` token.
 pub fn run_cli(args: &[String]) -> Result<(), String> {
     let mut opts = BuildOptions::default();
     let mut inputs: Vec<String> = Vec::new();

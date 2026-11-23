@@ -56,6 +56,13 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | parallel GC | `pupukuzi` | `pupu` + `kuzi`（增强/并行） |
 | background GC | `pupudomu` | `pupu` + `domu`（dance/继续跑），后台标记 |
 | case | `dalasi` | `dala`（which）+ `si`（thing），which-thing |
+| CLI run | `domu` | dance/turn，执行 |
+| CLI build | `sada` | solidify，把源码固化成原生程序 |
+| CLI formatter | `dada` | good，整理好 |
+| CLI package manager | `tiga` | bundle，包的集合 |
+| package init | `zido` | here，建立在这里 |
+| package install | `tomo` | join，把依赖接进来 |
+| package run | `domu` | dance/turn，运行包 |
 | pattern match | `tigadala` | `tiga`（bundle）+ `dala`（which），which-bundle |
 | multi-list map | `sitomo` | `si`（thing/map）+ `tomo`（join），join maps |
 | right fold | `mosiunta` | `mosi`（eat/fold）+ `unta`（after/right） |

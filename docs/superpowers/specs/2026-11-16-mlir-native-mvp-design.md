@@ -9,12 +9,12 @@
 让 MITA 程序能编译成真正的目标平台可执行文件，而不是只由字节码 VM 解释：
 
 ```bash
-mita build --target x86_64-unknown-linux-gnu app.mita -o app
-mita build --target aarch64-unknown-linux-gnu app.mita -o app-arm64
-mita build --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
+mita sada --target x86_64-unknown-linux-gnu app.mita -o app
+mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
+mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
 ```
 
-`mita build` 直接生成 MLIR，使用 MLIR/LLVM 工具链 lower 到 LLVM IR，再生成目标文件和 ELF。物理寄存器分配与 spill 由 LLVM 负责，不手写 native spill。
+`mita sada` 直接生成 MLIR，使用 MLIR/LLVM 工具链 lower 到 LLVM IR，再生成目标文件和 ELF。物理寄存器分配与 spill 由 LLVM 负责，不手写 native spill。
 
 ## 目标
 
@@ -182,7 +182,7 @@ void mita_panic(const char* msg);
 
 ### 构建流程
 
-`mita build` 的流程：
+`mita sada` 的流程：
 
 1. 解析输入文件，合并为顶层表达式列表。
 2. `src/backend/mlir.rs` 生成 MLIR 文本。

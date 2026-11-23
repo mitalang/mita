@@ -4,8 +4,12 @@ use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
-    if args.len() > 1 && args[1] == "build" {
+    let mut args: Vec<String> = env::args().collect();
+    let force_run = args.len() > 1 && args[1] == "domu";
+    if force_run {
+        args.remove(1);
+    }
+    if !force_run && args.len() > 1 && args[1] == "sada" {
         match mita::backend::build::run_cli(&args[2..]) {
             Ok(()) => std::process::exit(0),
             Err(e) => {
@@ -15,7 +19,7 @@ fn main() {
         }
     }
 
-    if args.len() > 1 && args[1] == "lsp" {
+    if !force_run && args.len() > 1 && args[1] == "lsp" {
         match mita::lsp::run() {
             Ok(code) => std::process::exit(code),
             Err(e) => {
@@ -25,22 +29,22 @@ fn main() {
         }
     }
 
-    if args.len() > 1 && args[1] == "fmt" {
+    if !force_run && args.len() > 1 && args[1] == "dada" {
         match handle_fmt(&args[2..]) {
             Ok(code) => std::process::exit(code),
             Err(e) => {
-                eprintln!("mita fmt: {}", e);
+                eprintln!("mita dada: {}", e);
                 std::process::exit(1);
             }
         }
     }
 
-    let pkg_main = if args.len() > 1 && args[1] == "pkg" {
+    let pkg_main = if !force_run && args.len() > 1 && args[1] == "tiga" {
         match handle_pkg(&args[2..]) {
             Ok(PkgAction::InitDone) | Ok(PkgAction::InstallDone) => std::process::exit(0),
             Ok(PkgAction::Run(path)) => Some(path),
             Err(err) => {
-                eprintln!("mita pkg: {}", err);
+                eprintln!("mita tiga: {}", err);
                 std::process::exit(1);
             }
         }
@@ -340,11 +344,13 @@ fn print_usage() {
          \x20 --break <line>    add a source-line breakpoint (repeatable)\n\
          \n\
          subcommands:\n\
+         \x20 domu [options] [file ...]  run files (same as default invocation)\n\
+         \x20 sada [build options] ...  compile sources to a native ELF\n\
+         \x20 dada [--check] [-w] [file ...]  format source (stdin by default)\n\
+         \x20 tiga zido [dir]   create mita.pkg and main.mita\n\
+         \x20 tiga tomo [dir]   install manifest dependencies from MITA_REGISTRY\n\
+         \x20 tiga domu [dir]   run the manifest main file\n\
          \x20 lsp                run the language server on stdin/stdout\n\
-         \x20 fmt [--check] [-w] [file ...]  format source (stdin by default)\n\
-         \x20 pkg init [dir]    create mita.pkg and main.mita\n\
-         \x20 pkg install [dir] install manifest dependencies from MITA_REGISTRY\n\
-         \x20 pkg run [dir]     run the manifest main file\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
          \x20 -prompt <text>   set the REPL prompt\n\
          \x20 -h, --help       show this help\n\
@@ -504,7 +510,7 @@ fn handle_fmt(args: &[String]) -> Result<i32, String> {
             "-w" | "--write" => write = true,
             "-h" | "--help" => {
                 println!(
-                    "usage: mita fmt [--check] [-w|--write] [file ...]\n\
+                    "usage: mita dada [--check] [-w|--write] [file ...]\n\
                      \n\
                      Without files, reads source from stdin and writes it to stdout.\n\
                      --check  print files whose formatting differs and exit 1\n\
@@ -593,12 +599,12 @@ fn handle_pkg(args: &[String]) -> Result<PkgAction, String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     match sub {
-        "init" => pkg_init(&dir),
-        "install" => pkg_install(&dir),
-        "run" => pkg_run(&dir),
-        "" => Err("usage: mita pkg <init|install|run> [dir]".to_string()),
+        "zido" => pkg_init(&dir),
+        "tomo" => pkg_install(&dir),
+        "domu" => pkg_run(&dir),
+        "" => Err("usage: mita tiga <zido|tomo|domu> [dir]".to_string()),
         other => Err(format!(
-            "unknown subcommand '{}' (expected init, install, or run)",
+            "unknown subcommand '{}' (expected zido, tomo, or domu)",
             other
         )),
     }
@@ -672,7 +678,7 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
         let lock = mita::pkg::read_lock(&mita::pkg::lock_path(&root))?;
         if lock.is_empty() {
             return Err(
-                "dependencies are not installed; run `mita pkg install` first".to_string(),
+                "dependencies are not installed; run `mita tiga tomo` first".to_string(),
             );
         }
         for (name, version) in lock {
@@ -681,7 +687,7 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
                 .join(version.to_string());
             if !package.is_dir() {
                 return Err(format!(
-                    "installed package {} {} is missing; run `mita pkg install`",
+                    "installed package {} {} is missing; run `mita tiga tomo`",
                     name,
                     version.to_string()
                 ));

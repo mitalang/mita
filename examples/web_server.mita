@@ -1,6 +1,6 @@
 ; MITA Web Server Example
 ; Usage (VM):     mita odomu.mita http.mita examples/web_server.mita -- [port]
-; Usage (native): mita build http.mita examples/web_server.mita -o web_server
+; Usage (native): mita sada http.mita examples/web_server.mita -o web_server
 ;                 ./web_server [port]
 
 (sada (

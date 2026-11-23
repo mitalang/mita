@@ -38,7 +38,7 @@ fn tempdir() -> PathBuf {
 fn pkg_init_creates_a_skeleton_and_refuses_to_overwrite() {
     let dir = tempdir();
     let path = dir.display().to_string();
-    let out = run(&["pkg", "init", &path]);
+    let out = run(&["tiga", "zido", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let manifest = dir.join("mita.pkg");
     let main = dir.join("main.mita");
@@ -47,7 +47,7 @@ fn pkg_init_creates_a_skeleton_and_refuses_to_overwrite() {
     assert!(std::fs::read_to_string(&manifest).unwrap().contains("path lib"));
     let before = std::fs::read_to_string(&main).unwrap();
 
-    let out = run(&["pkg", "init", &path]);
+    let out = run(&["tiga", "zido", &path]);
     assert!(!out.status.success());
     assert!(stderr(&out).contains("already exists"));
     assert_eq!(std::fs::read_to_string(&main).unwrap(), before);
@@ -70,7 +70,7 @@ fn pkg_run_uses_manifest_paths_and_main() {
     .unwrap();
     std::fs::write(dir.join("mita.pkg"), "path lib\nmain app.mita\n").unwrap();
 
-    let out = run(&["pkg", "run", &dir.display().to_string()]);
+    let out = run(&["tiga", "domu", &dir.display().to_string()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert_eq!(stdout(&out).trim(), "7");
     let _ = std::fs::remove_dir_all(&dir);
@@ -81,7 +81,7 @@ fn pkg_run_defaults_to_main_mita() {
     let dir = tempdir();
     std::fs::write(dir.join("main.mita"), "(celi 1 2)").unwrap();
     std::fs::write(dir.join("mita.pkg"), "# no main directive\n").unwrap();
-    let out = run(&["pkg", "run", &dir.display().to_string()]);
+    let out = run(&["tiga", "domu", &dir.display().to_string()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert_eq!(stdout(&out), "3\n");
     let _ = std::fs::remove_dir_all(&dir);
@@ -92,12 +92,12 @@ fn pkg_errors_are_clean() {
     let dir = tempdir();
     let path = dir.display().to_string();
 
-    let out = run(&["pkg", "run", &path]);
+    let out = run(&["tiga", "domu", &path]);
     assert!(!out.status.success());
     assert!(stderr(&out).contains("mita.pkg"), "stderr: {}", stderr(&out));
 
     std::fs::write(dir.join("mita.pkg"), "bogus value\n").unwrap();
-    let out = run(&["pkg", "run", &path]);
+    let out = run(&["tiga", "domu", &path]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("unknown directive"),
@@ -106,7 +106,7 @@ fn pkg_errors_are_clean() {
     );
 
     std::fs::write(dir.join("mita.pkg"), "main missing.mita\n").unwrap();
-    let out = run(&["pkg", "run", &path]);
+    let out = run(&["tiga", "domu", &path]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("main file not found"),
@@ -114,7 +114,7 @@ fn pkg_errors_are_clean() {
         stderr(&out)
     );
 
-    let out = run(&["pkg", "wat"]);
+    let out = run(&["tiga", "wat"]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("unknown subcommand"),
@@ -159,14 +159,14 @@ fn pkg_install_resolves_versions_and_run_uses_the_lock() {
     .unwrap();
 
     let path = project.display().to_string();
-    let out = run(&["pkg", "install", &path]);
+    let out = run(&["tiga", "tomo", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = stdout(&out);
     assert!(text.contains("installed liba 1.2.0"), "stdout: {text}");
     let lock = std::fs::read_to_string(project.join("mita.lock")).unwrap();
     assert!(lock.contains("liba 1.2.0"), "lock: {lock}");
 
-    let out = run(&["pkg", "run", &path]);
+    let out = run(&["tiga", "domu", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert_eq!(stdout(&out).trim(), "12");
     let _ = std::fs::remove_dir_all(&dir);
@@ -177,10 +177,10 @@ fn pkg_run_requires_install_when_dependencies_exist() {
     let dir = tempdir();
     std::fs::write(dir.join("mita.pkg"), "dep missing ^1.0.0\n").unwrap();
     std::fs::write(dir.join("main.mita"), "1\n").unwrap();
-    let out = run(&["pkg", "run", &dir.display().to_string()]);
+    let out = run(&["tiga", "domu", &dir.display().to_string()]);
     assert!(!out.status.success());
     assert!(
-        stderr(&out).contains("pkg install"),
+        stderr(&out).contains("tiga tomo"),
         "stderr: {}",
         stderr(&out)
     );
@@ -201,7 +201,7 @@ fn pkg_install_reports_registry_errors() {
         format!("registry {}\ndep nope ^1.0.0\n", registry.display()),
     )
     .unwrap();
-    let out = run(&["pkg", "install", &project.display().to_string()]);
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
     assert!(!out.status.success());
     assert!(stderr(&out).contains("not found"), "stderr: {}", stderr(&out));
 
@@ -210,7 +210,7 @@ fn pkg_install_reports_registry_errors() {
         format!("registry {}\ndep liba ^9.0.0\n", registry.display()),
     )
     .unwrap();
-    let out = run(&["pkg", "install", &project.display().to_string()]);
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("no version satisfies"),
@@ -219,7 +219,7 @@ fn pkg_install_reports_registry_errors() {
     );
 
     std::fs::write(project.join("mita.pkg"), "dep liba\n").unwrap();
-    let out = run(&["pkg", "install", &project.display().to_string()]);
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("needs a version requirement"),
@@ -263,14 +263,14 @@ fn pkg_install_downloads_a_tarball_registry() {
     std::fs::write(project.join("app.mita"), "(movoin \"a.mita\")\n(a/value)\n").unwrap();
 
     let path = project.display().to_string();
-    let out = run(&["pkg", "install", &path]);
+    let out = run(&["tiga", "tomo", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("installed liba 1.2.0"),
         "stdout: {}",
         stdout(&out)
     );
-    let out = run(&["pkg", "run", &path]);
+    let out = run(&["tiga", "domu", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert_eq!(stdout(&out).trim(), "12");
     let _ = std::fs::remove_dir_all(&dir);

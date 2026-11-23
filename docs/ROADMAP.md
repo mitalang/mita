@@ -145,7 +145,7 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R10.6: call-count profiler (`--profile`)
 - [x] Debugger (`--debug`, `--break`, step/continue/bt)
 - [x] LSP (`mita lsp`: diagnostics + completion)
-- [x] Formatter (`mita fmt`: reindent + whitespace normalization)
+- [x] Formatter (`mita dada`: reindent + whitespace normalization)
 - [x] In-language test framework (`test.mita`)
 - [x] Function metadata: `function?`, `function-name`, `function-arity`
 
@@ -153,8 +153,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 
 - [x] R11.1: `MITA_PATH` import search paths and canonical import cache
 - [x] R11.2: `--sandbox` capability switch for FFI/shell/fs/env/sockets
-- [x] R11.3: `mita.pkg` manifest + `pkg init` / `pkg run`
-- [x] Package registry/download/version resolution (`pkg install`, `mita.lock`)
+- [x] R11.3: `mita.pkg` manifest + `tiga zido` / `tiga domu`
+- [x] Package registry/download/version resolution (`tiga tomo`, `mita.lock`)
 - [x] R11.5: non-blocking HTTP server (`sys_wait_readable`, read timeouts)
 - [x] R11.6: process-based concurrency (`sys_spawn`/`sys_waitpid`) plus async I/O
 - [x] R11.7: Windows/macOS compile support; Unix-only builtins return clean `platform` errors
@@ -166,7 +166,16 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] R12.3: vector map/for-each/copy/fill/append
 - [x] `odomu/seq.mita` loaded by `odomu.mita`
 - [x] permanent tests in `tests/stdlib_test.rs`
-- [x] full `cargo test` green (625 tests)
+- [x] full `cargo test` green (626 tests)
+
+### R13. Hilichurlian CLI commands
+
+- [x] `mita domu ...` runs files/expressions
+- [x] `mita sada ...` native build
+- [x] `mita dada ...` formatter
+- [x] `mita tiga zido|tomo|domu` package init/install/run
+- [x] English subcommand names removed; `lsp` keeps its protocol name
+- [x] tests updated and full suite green (626 tests)
 
 ## Execution rule
 

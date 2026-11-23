@@ -1,7 +1,7 @@
 ; fileserver.mita — static file server written in MITA
 ; Usage:
 ;   VM:     mita odomu.mita http.mita examples/fileserver.mita -- [port] [root]
-;   Native: mita build http.mita examples/fileserver.mita -o fileserver
+;   Native: mita sada http.mita examples/fileserver.mita -o fileserver
 ;           ./fileserver [port] [root]
 ; Defaults: port 8080, root examples/public
 ; Text files only; binary files are served as lossy UTF-8.

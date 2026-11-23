@@ -254,6 +254,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("vector-copy", builtin_vector_copy);
     vm.register_builtin("vector-fill!", builtin_vector_fill);
     vm.register_builtin("vector-append", builtin_vector_append);
+    #[cfg(unix)]
     vm.register_builtin("sys_spawn", builtin_sys_spawn);
     #[cfg(unix)]
     vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
@@ -3648,7 +3649,6 @@ fn builtin_kw_ref(_vm: &mut VM, args: &[Value]) -> Value {
     Value::Nil
 }
 
-#[cfg(unix)]
 fn expect_char(name: &str, value: &Value) -> char {
     match value {
         Value::Char(ch) => *ch,
@@ -3873,6 +3873,7 @@ fn builtin_vector_append(_vm: &mut VM, _args: &[Value]) -> Value {
     Value::new_vector(out)
 }
 
+#[cfg(unix)]
 fn builtin_sys_spawn(vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
         arity_error("sys_spawn", "exactly 1 argument", args.len());
