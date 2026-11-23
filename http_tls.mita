@@ -1,0 +1,15 @@
+; http_tls.mita — TLS server wrapper
+; Load after http.mita. Requires OpenSSL support on Linux.
+
+(sada (
+  (run_server_tls (muhe (host port handler cert key)
+    (zido ((fd (sys_tls_listen port host cert key)))
+      (dala ((aba fd 0) nye)
+        (da (in
+          (sys_log (sys_string_concat "TLS server listening on " host ":" port))
+          (serve_loop fd handler)
+          nye))
+        (da (in
+          (sys_log (sys_string_concat "Failed to bind " host ":" port))
+          nye))))))
+))

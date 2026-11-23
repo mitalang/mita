@@ -30,6 +30,7 @@ pub mod signal {
     }
 }
 pub mod bigint;
+pub mod tls;
 pub mod error;
 
 pub use value::{Value, Closure, FuncObject, UpvalueDesc};

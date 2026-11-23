@@ -2052,6 +2052,7 @@ impl Compiler {
             "vector-append" => Some(209),
             "sys_spawn" => Some(210),
             "sys_waitpid" => Some(211),
+            "sys_tls_listen" => Some(212),
             _ => None,
         }
     }

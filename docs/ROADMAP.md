@@ -177,6 +177,16 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] English subcommand names removed; `lsp` keeps its protocol name
 - [x] tests updated and full suite green (626 tests)
 
+### R14. HTTPS / TLS server
+
+- [x] Linux OpenSSL-backed TLS listener and stream sockets
+- [x] `sys_tls_listen` + TLS-aware accept/read/write/close/HTTP reads
+- [x] `http_tls.mita` `run_server_tls`
+- [x] `examples/https_server.mita`
+- [x] HTTPS integration test using a generated self-signed certificate
+- [x] plain-TCP probes do not kill the TLS accept loop
+- [x] full `cargo test` green (628 tests)
+
 ## Execution rule
 
 Do not start R(n+1) before R(n) has permanent tests and a green full suite,

@@ -1,0 +1,12 @@
+; https_server.mita — HTTPS server example
+; Usage: mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- [port] cert.pem key.pem
+
+(sada (
+  (handler (muhe (req)
+    (http_ok (sys_string_concat "hello https " (lawa (kucha req))))))))
+
+(zido ((args (sys_args)))
+  (zido ((port (dala ((shato args nya) 8443) (da (lawa args))))
+         (cert (lawa (kucha args)))
+         (key (lawa (kucha (kucha args)))))
+    (run_server_tls "0.0.0.0" port handler cert key)))

@@ -871,6 +871,18 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] tests cover `domu`, `sada`, `dada`, and `tiga`
 - [x] full `cargo test` green (626 tests)
 
+## R14 — HTTPS / TLS server (complete)
+
+- [x] `sys_tls_listen(port host cert key)` loads PEM cert/key through OpenSSL
+- [x] TLS-aware `sys_accept`, `sys_read`, `sys_write`, `sys_close`,
+      `sys_peer_addr`, and `sys_read_http`
+- [x] `http_tls.mita` provides `run_server_tls`
+- [x] `examples/https_server.mita`
+- [x] failed TLS handshakes return -1 instead of killing the accept loop
+- [x] integration test with `openssl req` and `curl -k`
+- [x] Linux links `libssl`/`libcrypto`; other platforms get a clean error
+- [x] full `cargo test` green (628 tests)
+
 ## Deferred (documented, not blockers for this session)
 
 - None.

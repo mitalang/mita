@@ -16,6 +16,8 @@ use crate::vm::isa::*;
 pub enum Socket {
     Listener(std::net::TcpListener),
     Stream(std::net::TcpStream),
+    TlsListener(crate::vm::tls::Listener),
+    TlsStream(crate::vm::tls::Stream),
 }
 
 pub struct DebugInfo {
@@ -1180,6 +1182,7 @@ fn is_sandboxed_builtin(name: &str) -> bool {
             | "sys_listen"
             | "sys_accept"
             | "sys_connect"
+            | "sys_tls_listen"
             | "sys_set_nonblocking"
             | "sys_wait_readable"
             | "sys_read_http_timeout"

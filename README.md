@@ -135,6 +135,7 @@ below.
 
 Requirements:
 
+- `libssl-dev` for the Linux TLS/HTTPS server.
 - `mlir-translate`, `llc`, `clang`, and `ld.lld` from LLVM/MLIR 19 (`apt install llvm-19 mlir-19-tools clang-19 lld-19`), on PATH or in `/usr/lib/llvm-19/bin`.
 - For cross targets, the target libc and GCC runtime libraries: `libc6-dev-arm64-cross`, `libc6-dev-riscv64-cross`, and `libgcc-*-dev-{arm64,riscv64}-cross`. `clang` drives `ld.lld`; no `gcc`/`cc` executable is invoked.
 - To *run* cross binaries on the host, use `qemu-aarch64 -L /usr/aarch64-linux-gnu <exe>` or `qemu-riscv64 -L /usr/riscv64-linux-gnu <exe>`.
@@ -538,6 +539,26 @@ idle or slow clients instead of blocking the accept loop.
 ```
 
 `examples/nonblock_server.mita` is a complete example.
+
+### HTTPS / TLS (VM, Linux)
+
+Load `http_tls.mita` after `http.mita`:
+
+```bash
+mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- \
+  8443 cert.pem key.pem
+```
+
+- `sys_tls_listen` takes `(port host cert.pem key.pem)` and loads PEM files via
+  OpenSSL.
+- TLS listeners reuse `sys_accept`, `sys_read_http`, `sys_write`,
+  `sys_close`, and `sys_peer_addr` through the normal HTTP server loop.
+- `run_server_tls` is in `http_tls.mita`; `examples/https_server.mita` is a
+  complete example.
+- Linux builds require OpenSSL development libraries (`libssl-dev`); other
+  platforms return a clean platform error for TLS.
+- Plain TCP probes do not kill the server: failed TLS handshakes return -1 and
+  the accept loop continues.
 
 ### OS helpers (VM)
 
@@ -1094,7 +1115,7 @@ Server listening on 0.0.0.0:8080
 127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET /missing HTTP/1.1" 404 13
 ```
 
-It is a VM example; the native backend does not yet implement the socket/HTTP builtins. Text files only: binary files are decoded as lossy UTF-8.
+The native backend can build the blocking HTTP examples with `mita sada http.mita examples/fileserver.mita -o fileserver`. TLS remains VM-only. Text files only: binary files are decoded as lossy UTF-8.
 
 ### Pre-defined variables
 

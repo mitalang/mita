@@ -159,6 +159,12 @@ and the roadmap, write it down here, and continue.
   operands); division uses the standard conjugate formula. Complex values are
   unordered, so `aba`/`unta` comparisons return false. `abs` returns the real
   magnitude; `sqrt`/`expt`/`mod`/rounding reject complex operands.
+- HTTPS support uses OpenSSL directly (`libssl`/`libcrypto`) on Linux. The TLS
+  listener stores an `SSL_CTX`; accepted connections become `TlsStream`s and
+  reuse the normal accept/read/write/HTTP paths. Certificates are PEM file
+  paths supplied to `sys_tls_listen`. TLS is blocking and Unix-only in this
+  build; non-Linux platforms return a clear platform error. Failed handshakes
+  return -1 so plain probes cannot terminate the accept loop.
 - CLI subcommands are Hilichurlian: `domu` (run), `sada` (native build),
   `dada` (formatter), `tiga` (package manager) with `zido`/`tomo`/`domu`
   for init/install/run. `lsp` remains the protocol name. English subcommand

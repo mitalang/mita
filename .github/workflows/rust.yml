@@ -19,7 +19,7 @@ jobs:
       uses: dtolnay/rust-toolchain@stable
     
     - name: Install system dependencies
-      run: sudo apt-get update && sudo apt-get install -y clang
+      run: sudo apt-get update && sudo apt-get install -y clang libssl-dev
     
     - name: Build FFI test library
       run: clang -shared -fPIC -o tests/libmita_test.so tests/ffi_test_lib.c

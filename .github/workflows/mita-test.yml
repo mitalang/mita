@@ -25,7 +25,8 @@ jobs:
             mlir-19-tools \
             qemu-user \
             libc6-dev-arm64-cross \
-            libc6-dev-riscv64-cross
+            libc6-dev-riscv64-cross \
+            libssl-dev
           sudo apt-get install -y libgcc-13-dev-arm64-cross libgcc-13-dev-riscv64-cross \
             || sudo apt-get install -y libgcc-14-dev-arm64-cross libgcc-14-dev-riscv64-cross
 

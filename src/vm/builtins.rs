@@ -258,6 +258,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("sys_spawn", builtin_sys_spawn);
     #[cfg(unix)]
     vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
+    vm.register_builtin("sys_tls_listen", builtin_sys_tls_listen);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -877,6 +878,10 @@ fn builtin_sys_peer_addr(vm: &mut VM, args: &[Value]) -> Value {
             Ok(addr) => Value::String(addr.ip().to_string().into()),
             Err(_) => Value::String("?".into()),
         },
+        Some(Socket::TlsStream(stream)) => match stream.stream.peer_addr() {
+            Ok(addr) => Value::String(addr.ip().to_string().into()),
+            Err(_) => Value::String("?".into()),
+        },
         _ => Value::String("?".into()),
     }
 }
@@ -1062,6 +1067,42 @@ fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
     }
 }
 
+fn builtin_sys_tls_listen(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 4 {
+        arity_error("sys_tls_listen", "exactly 4 arguments", args.len());
+    }
+    let port = match &args[0] {
+        Value::Number(n) => *n as u16,
+        Value::String(s) | Value::Symbol(s) => s.parse::<u16>().unwrap_or_else(|_| {
+            runtime_error("io", format!("sys_tls_listen: invalid port '{}'", s))
+        }),
+        _ => runtime_error(
+            "io",
+            format!("sys_tls_listen: expected port, got {}", args[0].type_name()),
+        ),
+    };
+    let host = expect_string("sys_tls_listen", &args[1]);
+    let cert = expect_string("sys_tls_listen", &args[2]);
+    let key = expect_string("sys_tls_listen", &args[3]);
+    let listener = std::net::TcpListener::bind((host, port)).unwrap_or_else(|err| {
+        runtime_error(
+            "io",
+            format!("sys_tls_listen: failed to bind {}:{}: {}", host, port, err),
+        )
+    });
+    let context = crate::vm::tls::Context::from_files(cert, key)
+        .unwrap_or_else(|err| runtime_error("tls", format!("sys_tls_listen: {}", err)));
+    let fd = vm.alloc_fd();
+    vm.sockets.insert(
+        fd,
+        Socket::TlsListener(crate::vm::tls::Listener {
+            listener,
+            context: Rc::new(context),
+        }),
+    );
+    Value::Number(fd)
+}
+
 fn builtin_sys_listen(vm: &mut VM, args: &[Value]) -> Value {
     let host = match args.get(1) {
         Some(Value::String(s) | Value::Symbol(s)) => s.as_ref(),
@@ -1101,6 +1142,28 @@ fn builtin_sys_accept(vm: &mut VM, args: &[Value]) -> Value {
                 }
             }
         }
+        Socket::TlsListener(listener) => {
+            match listener.listener.accept() {
+                Ok((stream, _)) => match listener.context.accept(&stream) {
+                    Ok(tls) => {
+                        vm.sockets.insert(fd, Socket::TlsListener(listener));
+                        let client_fd = vm.alloc_fd();
+                        vm.sockets.insert(client_fd, Socket::TlsStream(tls));
+                        Value::Number(client_fd)
+                    }
+                    Err(err) => {
+                        vm.sockets.insert(fd, Socket::TlsListener(listener));
+                        let _ = err;
+                        Value::Number(-1)
+                    }
+                },
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    vm.sockets.insert(fd, Socket::TlsListener(listener));
+                    Value::Number(-1)
+                }
+                Err(e) => runtime_error("io", format!("sys_accept: failed to accept: {}", e)),
+            }
+        }
         _ => runtime_error("io", format!("sys_accept: fd {} is not a listener", fd)),
     }
 }
@@ -1121,6 +1184,18 @@ fn builtin_sys_read(vm: &mut VM, args: &[Value]) -> Value {
                 _ => Value::Nil,
             };
             vm.sockets.insert(fd, Socket::Stream(stream));
+            result
+        }
+        Socket::TlsStream(mut stream) => {
+            let mut buf = [0u8; 65536];
+            let result = match stream.read(&mut buf) {
+                Ok(n) if n > 0 => {
+                    let s = String::from_utf8_lossy(&buf[..n]);
+                    Value::String(s.into_owned().into())
+                }
+                _ => Value::Nil,
+            };
+            vm.sockets.insert(fd, Socket::TlsStream(stream));
             result
         }
         _ => runtime_error("io", format!("sys_read: fd {} is not a stream", fd)),
@@ -1148,13 +1223,23 @@ fn builtin_sys_write(vm: &mut VM, args: &[Value]) -> Value {
             vm.sockets.insert(fd, Socket::Stream(stream));
             result
         }
+        Socket::TlsStream(mut stream) => {
+            let result = match stream.write_all(data.as_bytes()) {
+                Ok(()) => Value::Number(data.len() as i64),
+                Err(_) => Value::Number(-1),
+            };
+            vm.sockets.insert(fd, Socket::TlsStream(stream));
+            result
+        }
         _ => runtime_error("io", format!("sys_write: fd {} is not a stream", fd)),
     }
 }
 
 fn builtin_sys_close(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
-    vm.sockets.remove(&fd);
+    if let Some(Socket::TlsStream(mut stream)) = vm.sockets.remove(&fd) {
+        stream.shutdown();
+    }
     Value::Nil
 }
 
@@ -1353,72 +1438,86 @@ fn builtin_url_decode(_vm: &mut VM, args: &[Value]) -> Value {
     Value::String(result.into())
 }
 
+fn read_http_payload<R: std::io::Read>(stream: &mut R) -> Value {
+    let mut buffer = Vec::new();
+    let mut temp = [0u8; 4096];
+    loop {
+        match stream.read(&mut temp) {
+            Ok(0) => break,
+            Ok(n) => {
+                buffer.extend_from_slice(&temp[..n]);
+                if buffer.windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let content_length = {
+        let buf_str = String::from_utf8_lossy(&buffer);
+        if let Some(end) = buf_str.find("\r\n\r\n") {
+            let headers = &buf_str[..end];
+            headers
+                .lines()
+                .find_map(|line| {
+                    let line = line.to_lowercase();
+                    if line.starts_with("content-length:") {
+                        line[15..].trim().parse::<usize>().ok()
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0)
+        } else {
+            0
+        }
+    };
+    let header_end = buffer
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .map(|p| p + 4)
+        .unwrap_or(buffer.len());
+    let body_received = buffer.len() - header_end;
+    if content_length > body_received {
+        let mut remaining = content_length - body_received;
+        while remaining > 0 {
+            match stream.read(&mut temp) {
+                Ok(0) => break,
+                Ok(n) => {
+                    buffer.extend_from_slice(&temp[..n]);
+                    remaining -= n;
+                }
+                Err(_) => break,
+            }
+        }
+    }
+    if buffer.is_empty() {
+        Value::Nil
+    } else {
+        let s = String::from_utf8_lossy(&buffer);
+        Value::String(s.into_owned().into())
+    }
+}
+
 fn builtin_sys_read_http(vm: &mut VM, args: &[Value]) -> Value {
     let fd = args[0].as_number();
     let socket = vm.sockets.remove(&fd)
         .unwrap_or_else(|| runtime_error("io", format!("sys_read_http: invalid fd {}", fd)));
     match socket {
         Socket::Stream(mut stream) => {
-            use std::io::Read;
-            let mut buffer = Vec::new();
-            let mut temp = [0u8; 4096];
-            loop {
-                match stream.read(&mut temp) {
-                    Ok(0) => break,
-                    Ok(n) => {
-                        buffer.extend_from_slice(&temp[..n]);
-                        if buffer.windows(4).any(|w| w == b"\r\n\r\n") {
-                            break;
-                        }
-                    }
-                    Err(_) => break,
-                }
-            }
-            let content_length = {
-                let buf_str = String::from_utf8_lossy(&buffer);
-                if let Some(end) = buf_str.find("\r\n\r\n") {
-                    let headers = &buf_str[..end];
-                    headers.lines()
-                        .find_map(|line| {
-                            let line = line.to_lowercase();
-                            if line.starts_with("content-length:") {
-                                line[15..].trim().parse::<usize>().ok()
-                            } else {
-                                None
-                            }
-                        })
-                        .unwrap_or(0)
-                } else {
-                    0
-                }
-            };
-            let header_end = buffer.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4).unwrap_or(buffer.len());
-            let body_received = buffer.len() - header_end;
-            if content_length > body_received {
-                let mut remaining = content_length - body_received;
-                while remaining > 0 {
-                    match stream.read(&mut temp) {
-                        Ok(0) => break,
-                        Ok(n) => {
-                            buffer.extend_from_slice(&temp[..n]);
-                            remaining -= n;
-                        }
-                        Err(_) => break,
-                    }
-                }
-            }
-
-            let result = if buffer.is_empty() {
-                Value::Nil
-            } else {
-                let s = String::from_utf8_lossy(&buffer);
-                Value::String(s.into_owned().into())
-            };
-
+            let result = read_http_payload(&mut stream);
             vm.sockets.insert(fd, Socket::Stream(stream));
             result
         }
-        _ => runtime_error("io", format!("sys_read_http: fd {} is not a stream", fd)),
+        Socket::TlsStream(mut stream) => {
+            let result = read_http_payload(&mut stream);
+            vm.sockets.insert(fd, Socket::TlsStream(stream));
+            result
+        }
+        other => {
+            vm.sockets.insert(fd, other);
+            runtime_error("io", format!("sys_read_http: fd {} is not a stream", fd))
+        }
     }
 }
 
@@ -4015,6 +4114,8 @@ fn builtin_sys_set_nonblocking(vm: &mut VM, args: &[Value]) -> Value {
     let result = match socket {
         Socket::Listener(listener) => listener.set_nonblocking(enabled),
         Socket::Stream(stream) => stream.set_nonblocking(enabled),
+        Socket::TlsListener(listener) => listener.listener.set_nonblocking(enabled),
+        Socket::TlsStream(stream) => stream.stream.set_nonblocking(enabled),
     };
     match result {
         Ok(()) => Value::Bool(true),
@@ -4051,6 +4152,14 @@ fn builtin_sys_wait_readable(vm: &mut VM, args: &[Value]) -> Value {
             Socket::Stream(stream) => {
                 use std::os::unix::io::AsRawFd;
                 stream.as_raw_fd()
+            }
+            Socket::TlsListener(listener) => {
+                use std::os::unix::io::AsRawFd;
+                listener.listener.as_raw_fd()
+            }
+            Socket::TlsStream(stream) => {
+                use std::os::unix::io::AsRawFd;
+                stream.stream.as_raw_fd()
             }
         }
     };
