@@ -167,6 +167,7 @@ mita sada sys.mita signal.mita app.mita -o app
 - native GC: `mita_gc_collect`, `mita_gc_count` (conservative stack/register mark-sweep; tracked strings/conses/closures/cells/envs; explicit `pupu`/`pupumani`)
 - native conditions: `mita_guard`, `mita_unwind_protect`, `mita_throw` (setjmp/longjmp handler stack; runtime panics become `(error "runtime" "...")`)
 - native HTTP: `mita_sys_read_http`, `mita_sys_http_parse_request`, `mita_sys_http_response`, `mita_sys_url_decode`, `mita_sys_http_body_length`, `mita_sys_time_clf`, `mita_sys_access_log`, `mita_sys_string_concat`, `mita_sys_string_ends_with`, `mita_sys_log`; predicates `mita_null`/`mita_consp`/`mita_atom`
+- native TLS: `mita_sys_tls_listen`; TLS-aware accept/read/write/close/read_http; OpenSSL loaded with `dlopen`/`dlsym`
 - Native `muhe` capture analysis boxes all locals in runtime cells; closure environments are heap arrays of cell pointers, so sibling and nested closures share mutations. `sada` functions receive a null environment.
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.

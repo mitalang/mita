@@ -869,6 +869,99 @@ fn native_http_examples_serve_requests() {
 }
 
 #[test]
+fn native_https_example_accepts_tls_requests() {
+    if !tools_available() {
+        return;
+    }
+    if Command::new("openssl").arg("--version").output().is_err()
+        || Command::new("curl").arg("--version").output().is_err()
+    {
+        return;
+    }
+    use std::net::{TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = tempdir();
+    let cert = dir.join("cert.pem");
+    let key = dir.join("key.pem");
+    assert!(
+        Command::new("openssl")
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-keyout",
+                key.to_str().unwrap(),
+                "-out",
+                cert.to_str().unwrap(),
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    );
+    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let exe = dir.join("https_server");
+    build_files(
+        &[
+            root.join("http.mita").display().to_string(),
+            root.join("http_tls.mita").display().to_string(),
+            root.join("examples/https_server.mita")
+                .display()
+                .to_string(),
+        ],
+        &BuildOptions {
+            target: "x86_64-unknown-linux-gnu".into(),
+            output: exe.clone(),
+            emit_mlir: None,
+            keep_temps: false,
+        },
+    )
+    .unwrap();
+    let mut child = Command::new(&exe)
+        .arg(port.to_string())
+        .arg(cert.to_str().unwrap())
+        .arg(key.to_str().unwrap())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(Instant::now() < deadline, "native https server did not start");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = Command::new("curl")
+        .args([
+            "-k",
+            "-sS",
+            "-o",
+            "-",
+            "-w",
+            "\n%{http_code}",
+            &format!("https://127.0.0.1:{}/native", port),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "curl failed");
+    let body = String::from_utf8_lossy(&out.stdout);
+    assert!(body.contains("hello https /native"), "body: {body}");
+    assert!(body.trim_end().ends_with("200"), "body: {body}");
+    let _ = child.kill();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn native_rejects_float_literals() {
     if !tools_available() {
         return;

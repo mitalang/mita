@@ -70,6 +70,7 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_sys_write(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_sys_close(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_sys_peer_addr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_sys_tls_listen(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_null(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_consp(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_atom(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
@@ -1830,6 +1831,10 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "sys_write" => Builtin::Binary("mita_sys_write"),
         "sys_close" => Builtin::Unary("mita_sys_close"),
         "sys_peer_addr" => Builtin::Unary("mita_sys_peer_addr"),
+        "sys_tls_listen" => Builtin::Runtime {
+            name: "mita_sys_tls_listen",
+            arity: 4,
+        },
         "nyasi" => Builtin::Unary("mita_null"),
         "upasi" => Builtin::Unary("mita_consp"),
         "unusi" => Builtin::Unary("mita_atom"),

@@ -185,7 +185,8 @@ dialects. Each phase should ship with permanent tests and a spec/plan under
 - [x] `examples/https_server.mita`
 - [x] HTTPS integration test using a generated self-signed certificate
 - [x] plain-TCP probes do not kill the TLS accept loop
-- [x] full `cargo test` green (628 tests)
+- [x] native runtime TLS through dynamically loaded OpenSSL (`mita_sys_tls_listen`)
+- [x] full `cargo test` green (629 tests)
 
 ## Execution rule
 

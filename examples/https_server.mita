@@ -1,5 +1,7 @@
 ; https_server.mita — HTTPS server example
-; Usage: mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- [port] cert.pem key.pem
+; VM:     mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- [port] cert.pem key.pem
+; Native: mita sada http.mita http_tls.mita examples/https_server.mita -o https_server
+;         ./https_server [port] cert.pem key.pem
 
 (sada (
   (handler (muhe (req)

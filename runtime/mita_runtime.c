@@ -737,8 +737,119 @@ mita_value mita_sys_http_response(mita_value code, mita_value body,
 
 static int64_t as_fd(mita_value value, const char *what);
 
+
+/* ===== optional OpenSSL TLS support (loaded dynamically) ===== */
+
+struct tls_api {
+    int loaded;
+    int available;
+    void *ssl_lib;
+    void *crypto_lib;
+    void *(*server_method)(void);
+    void *(*ctx_new)(const void *);
+    void (*ctx_free)(void *);
+    int (*use_certificate_file)(void *, const char *, int);
+    int (*use_private_key_file)(void *, const char *, int);
+    int (*check_private_key)(const void *);
+    void *(*ssl_new)(void *);
+    void (*ssl_free)(void *);
+    int (*set_fd)(void *, int);
+    int (*accept)(void *);
+    int (*read)(void *, void *, int);
+    int (*write)(void *, const void *, int);
+    int (*shutdown)(void *);
+    unsigned long (*err_get_error)(void);
+};
+
+static struct tls_api mita_tls;
+static struct { int fd; void *ctx; } tls_listeners[256];
+static int tls_listener_count = 0;
+static struct { int fd; void *ssl; } tls_streams[256];
+static int tls_stream_count = 0;
+
+static void *tls_sym(void *lib, const char *name) {
+    void *symbol = dlsym(lib, name);
+    if (!symbol) {
+        mita_panic("TLS: OpenSSL symbol not found");
+    }
+    return symbol;
+}
+
+static void tls_init(void) {
+    if (mita_tls.loaded) {
+        return;
+    }
+    mita_tls.loaded = 1;
+    mita_tls.ssl_lib = dlopen("libssl.so.3", RTLD_LAZY);
+    if (!mita_tls.ssl_lib) {
+        mita_tls.ssl_lib = dlopen("libssl.so", RTLD_LAZY);
+    }
+    mita_tls.crypto_lib = dlopen("libcrypto.so.3", RTLD_LAZY);
+    if (!mita_tls.crypto_lib) {
+        mita_tls.crypto_lib = dlopen("libcrypto.so", RTLD_LAZY);
+    }
+    if (!mita_tls.ssl_lib || !mita_tls.crypto_lib) {
+        mita_tls.available = 0;
+        return;
+    }
+    mita_tls.available = 1;
+#define TLS_SYM(field, name) *(void **)(&mita_tls.field) = tls_sym(mita_tls.ssl_lib, name)
+    TLS_SYM(server_method, "TLS_server_method");
+    TLS_SYM(ctx_new, "SSL_CTX_new");
+    TLS_SYM(ctx_free, "SSL_CTX_free");
+    TLS_SYM(use_certificate_file, "SSL_CTX_use_certificate_file");
+    TLS_SYM(use_private_key_file, "SSL_CTX_use_PrivateKey_file");
+    TLS_SYM(check_private_key, "SSL_CTX_check_private_key");
+    TLS_SYM(ssl_new, "SSL_new");
+    TLS_SYM(ssl_free, "SSL_free");
+    TLS_SYM(set_fd, "SSL_set_fd");
+    TLS_SYM(accept, "SSL_accept");
+    TLS_SYM(read, "SSL_read");
+    TLS_SYM(write, "SSL_write");
+    TLS_SYM(shutdown, "SSL_shutdown");
+    *(void **)(&mita_tls.err_get_error) = tls_sym(mita_tls.crypto_lib, "ERR_get_error");
+#undef TLS_SYM
+}
+
+static void *tls_ctx_for_fd(int fd) {
+    for (int i = 0; i < tls_listener_count; i++) {
+        if (tls_listeners[i].fd == fd) {
+            return tls_listeners[i].ctx;
+        }
+    }
+    return 0;
+}
+
+static void *tls_ssl_for_fd(int fd) {
+    for (int i = 0; i < tls_stream_count; i++) {
+        if (tls_streams[i].fd == fd) {
+            return tls_streams[i].ssl;
+        }
+    }
+    return 0;
+}
+
+static void tls_forget_fd(int fd) {
+    for (int i = 0; i < tls_stream_count; i++) {
+        if (tls_streams[i].fd == fd) {
+            tls_streams[i] = tls_streams[--tls_stream_count];
+            return;
+        }
+    }
+}
+
+static void tls_forget_listener(int fd) {
+    for (int i = 0; i < tls_listener_count; i++) {
+        if (tls_listeners[i].fd == fd) {
+            tls_listeners[i] = tls_listeners[--tls_listener_count];
+            return;
+        }
+    }
+}
+
 mita_value mita_sys_read_http(mita_value fd) {
     int64_t raw = as_fd(fd, "sys_read_http");
+    void *ssl = tls_ssl_for_fd((int)raw);
     size_t capacity = 8192;
     size_t length = 0;
     char *buffer = (char *)xmalloc(capacity);
@@ -749,7 +860,8 @@ mita_value mita_sys_read_http(mita_value fd) {
             capacity *= 2;
             buffer = (char *)realloc(buffer, capacity);
         }
-        ssize_t n = read((int)raw, buffer + length, 4096);
+        ssize_t n = ssl ? mita_tls.read(ssl, buffer + length, 4096)
+                        : read((int)raw, buffer + length, 4096);
         if (n <= 0) {
             break;
         }
@@ -991,6 +1103,39 @@ mita_value mita_sys_listen(mita_value port, mita_value host) {
     return mita_int(tcp_socket(host_str, port_str, 1));
 }
 
+mita_value mita_sys_tls_listen(mita_value port, mita_value host,
+                               mita_value cert, mita_value key) {
+    tls_init();
+    if (!mita_tls.available) {
+        mita_panic("sys_tls_listen: OpenSSL is not available");
+    }
+    mita_value fd_value = mita_sys_listen(port, host);
+    int fd = (int)fd_value.payload;
+    if (fd < 0) {
+        return fd_value;
+    }
+    void *ctx = mita_tls.ctx_new(mita_tls.server_method());
+    if (!ctx) {
+        close(fd);
+        mita_panic("sys_tls_listen: SSL_CTX_new failed");
+    }
+    const struct mita_string *cert_text = text_value(cert, "sys_tls_listen");
+    const struct mita_string *key_text = text_value(key, "sys_tls_listen");
+    if (mita_tls.use_certificate_file(ctx, cert_text->data, 1) != 1 ||
+        mita_tls.use_private_key_file(ctx, key_text->data, 1) != 1 ||
+        mita_tls.check_private_key(ctx) != 1) {
+        mita_tls.ctx_free(ctx);
+        close(fd);
+        mita_panic("sys_tls_listen: cannot load certificate/private key");
+    }
+    if (tls_listener_count < 256) {
+        tls_listeners[tls_listener_count].fd = fd;
+        tls_listeners[tls_listener_count].ctx = ctx;
+        tls_listener_count++;
+    }
+    return fd_value;
+}
+
 mita_value mita_sys_connect(mita_value host, mita_value port) {
     char port_buffer[32];
     const char *host_str = text_value(host, "sys_connect")->data;
@@ -1001,13 +1146,36 @@ mita_value mita_sys_connect(mita_value host, mita_value port) {
 mita_value mita_sys_accept(mita_value fd) {
     int64_t raw = as_fd(fd, "sys_accept");
     int client = accept((int)raw, 0, 0);
+    if (client < 0) {
+        return mita_int(client);
+    }
+    void *ctx = tls_ctx_for_fd((int)raw);
+    if (ctx) {
+        tls_init();
+        void *ssl = mita_tls.ssl_new(ctx);
+        if (!ssl || mita_tls.set_fd(ssl, client) != 1 ||
+            mita_tls.accept(ssl) != 1) {
+            if (ssl) {
+                mita_tls.ssl_free(ssl);
+            }
+            close(client);
+            return mita_int(-1);
+        }
+        if (tls_stream_count < 256) {
+            tls_streams[tls_stream_count].fd = client;
+            tls_streams[tls_stream_count].ssl = ssl;
+            tls_stream_count++;
+        }
+    }
     return mita_int(client);
 }
 
 mita_value mita_sys_read(mita_value fd) {
     int64_t raw = as_fd(fd, "sys_read");
     char buffer[65536];
-    ssize_t n = read((int)raw, buffer, sizeof(buffer));
+    void *ssl = tls_ssl_for_fd((int)raw);
+    ssize_t n = ssl ? mita_tls.read(ssl, buffer, sizeof(buffer))
+                    : read((int)raw, buffer, sizeof(buffer));
     if (n <= 0) {
         return mita_nil();
     }
@@ -1017,9 +1185,11 @@ mita_value mita_sys_read(mita_value fd) {
 mita_value mita_sys_write(mita_value fd, mita_value data) {
     int64_t raw = as_fd(fd, "sys_write");
     const struct mita_string *text = text_value(data, "sys_write");
+    void *ssl = tls_ssl_for_fd((int)raw);
     size_t sent = 0;
     while (sent < (size_t)text->len) {
-        ssize_t n = write((int)raw, text->data + sent, (size_t)text->len - sent);
+        ssize_t n = ssl ? mita_tls.write(ssl, text->data + sent, (int)(text->len - sent))
+                        : write((int)raw, text->data + sent, (size_t)text->len - sent);
         if (n <= 0) {
             return mita_int(-1);
         }
@@ -1030,6 +1200,17 @@ mita_value mita_sys_write(mita_value fd, mita_value data) {
 
 mita_value mita_sys_close(mita_value fd) {
     int64_t raw = as_fd(fd, "sys_close");
+    void *ssl = tls_ssl_for_fd((int)raw);
+    if (ssl) {
+        mita_tls.shutdown(ssl);
+        mita_tls.ssl_free(ssl);
+        tls_forget_fd((int)raw);
+    }
+    void *ctx = tls_ctx_for_fd((int)raw);
+    if (ctx) {
+        mita_tls.ctx_free(ctx);
+        tls_forget_listener((int)raw);
+    }
     return mita_int(close((int)raw));
 }
 

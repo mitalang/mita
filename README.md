@@ -540,7 +540,7 @@ idle or slow clients instead of blocking the accept loop.
 
 `examples/nonblock_server.mita` is a complete example.
 
-### HTTPS / TLS (VM, Linux)
+### HTTPS / TLS (Linux, VM and native)
 
 Load `http_tls.mita` after `http.mita`:
 
@@ -555,8 +555,12 @@ mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- \
   `sys_close`, and `sys_peer_addr` through the normal HTTP server loop.
 - `run_server_tls` is in `http_tls.mita`; `examples/https_server.mita` is a
   complete example.
-- Linux builds require OpenSSL development libraries (`libssl-dev`); other
-  platforms return a clean platform error for TLS.
+- The VM link requires OpenSSL development libraries (`libssl-dev`) on Linux;
+  other platforms return a clean platform error for TLS.
+- Native builds use the same API: `mita sada http.mita http_tls.mita
+  examples/https_server.mita -o https_server`, then run it with a port and PEM
+  files. The native runtime loads OpenSSL with `dlopen`, so no extra link flags
+  are needed.
 - Plain TCP probes do not kill the server: failed TLS handshakes return -1 and
   the accept loop continues.
 
@@ -1115,7 +1119,7 @@ Server listening on 0.0.0.0:8080
 127.0.0.1 - - [17/Nov/2026:15:48:58 +0800] "GET /missing HTTP/1.1" 404 13
 ```
 
-The native backend can build the blocking HTTP examples with `mita sada http.mita examples/fileserver.mita -o fileserver`. TLS remains VM-only. Text files only: binary files are decoded as lossy UTF-8.
+The native backend can build the blocking HTTP examples with `mita sada http.mita examples/fileserver.mita -o fileserver`. TLS works in both the VM and native backends on Linux. Text files only: binary files are decoded as lossy UTF-8.
 
 ### Pre-defined variables
 

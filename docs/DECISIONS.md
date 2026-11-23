@@ -163,8 +163,10 @@ and the roadmap, write it down here, and continue.
   listener stores an `SSL_CTX`; accepted connections become `TlsStream`s and
   reuse the normal accept/read/write/HTTP paths. Certificates are PEM file
   paths supplied to `sys_tls_listen`. TLS is blocking and Unix-only in this
-  build; non-Linux platforms return a clear platform error. Failed handshakes
-  return -1 so plain probes cannot terminate the accept loop.
+  build; non-Linux platforms return a clear platform error. The native runtime
+  implements the same surface with `dlopen`/`dlsym` on `libssl`/`libcrypto`, so
+  native builds need no extra link flags and TLS can be absent at runtime.
+  Failed handshakes return -1 so plain probes cannot terminate the accept loop.
 - CLI subcommands are Hilichurlian: `domu` (run), `sada` (native build),
   `dada` (formatter), `tiga` (package manager) with `zido`/`tomo`/`domu`
   for init/install/run. `lsp` remains the protocol name. English subcommand

@@ -881,7 +881,10 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] failed TLS handshakes return -1 instead of killing the accept loop
 - [x] integration test with `openssl req` and `curl -k`
 - [x] Linux links `libssl`/`libcrypto`; other platforms get a clean error
-- [x] full `cargo test` green (628 tests)
+- [x] native TLS sockets: `mita_sys_tls_listen` + TLS-aware accept/read/write/close/read_http
+- [x] OpenSSL is loaded with `dlopen`, so native builds need no TLS link flags
+- [x] native `https_server.mita` integration test
+- [x] full `cargo test` green (629 tests)
 
 ## Deferred (documented, not blockers for this session)
 
