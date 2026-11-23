@@ -144,6 +144,9 @@ Use `--emit-mlir <path>` to inspect the generated MLIR, and `--keep-temps` to ke
 
 ### Specification
 In the MITA language, all data are in the form of symbolic expressions usually referred to as S-expressions. S-expressions are of indefinite length and have a branching tree type of structure, so that significant subexpressions can be readily isolated. [1](#1)
+
+A formal, implementation-derived specification — reader grammar, values, evaluation rules, every special form, conditions, numeric/string semantics, the native subset, and the CLI — is in [docs/language-spec.md](docs/language-spec.md).
+
 The most elementary type of S-expression is the `unusi` (one-thing) atom/symbol. An `unusi` symbol may contain letters, digits, `_`, and the Lisp punctuation characters `- ? ! * / < > =`. It may not start with a digit.
 
 ```lisp

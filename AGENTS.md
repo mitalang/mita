@@ -47,7 +47,8 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   ├── vm_debug.rs     # VM debug test
 │   └── ffi_test_lib.c  # C test library for FFI
 ├── docs/            # Documentation
-│   └── bytecode-compiler.md # Compiler design doc
+│   ├── bytecode-compiler.md # Compiler design doc
+│   └── language-spec.md # Formal language specification
 ├── examples/        # .mita sample programs
 ├── .github/         # CI workflows (Rust, not Go)
 │   └── workflows/
@@ -66,6 +67,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 ## WHERE TO LOOK
 | Task | Location | Notes |
 |------|----------|-------|
+| Language semantics / conformance | `docs/language-spec.md` | Normative VM behavior; native subset in §14 |
 | Add built-in function (tree interpreter) | `src/elementary.rs` + `src/eval.rs` | Register in `ELEMENTARY` HashMap, implement as `Context::xxx_func` |
 | Add built-in function (VM) | `src/vm/builtins.rs` | Add function + register in `register_all()` |
 | Add VM opcode | `src/vm/isa.rs` + `src/vm/exec.rs` | Add encoding, decoding, and execution |
