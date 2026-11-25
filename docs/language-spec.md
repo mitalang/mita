@@ -785,11 +785,8 @@ listed in Appendix D and in `README.md`.
 
 ### 12.2 `odomu.mita` library
 
-The library source is maintained in the separate
-[`mitalang/odomu`](https://github.com/mitalang/odomu) repository and included
-in this project as the `odomu/` git submodule. The root `odomu.mita` is a
-compatibility loader for `odomu/core.mita`, `odomu/macros.mita`,
-`odomu/lib.mita`, and `odomu/seq.mita`.
+`odomu.mita` loads `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`,
+and `odomu/seq.mita`.
 
 Core list/function helpers include `lawakucha`, `lawakuchakucha`,
 `kuchakucha`, `tiga`, `tigamani`, `si`, `valo`, `mosi`, `tomo`, `domu`,
