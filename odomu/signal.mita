@@ -1,4 +1,4 @@
-; signal.mita — MITA signal library
+; odomu/signal.mita — MITA signal library
 
 (sada (
   ; sigaction: install a handler closure for a signal

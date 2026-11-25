@@ -146,7 +146,7 @@ design note under `docs/`.
 - [x] Debugger (`--debug`, `--break`, step/continue/bt)
 - [x] LSP (`mita lsp`: diagnostics + completion)
 - [x] Formatter (`mita dada`: reindent + whitespace normalization)
-- [x] In-language test framework (`test.mita`)
+- [x] In-language test framework (`odomu/test.mita`)
 - [x] Function metadata: `function?`, `function-name`, `function-arity`
 
 ### R11. Ecosystem and platform
@@ -181,7 +181,7 @@ design note under `docs/`.
 
 - [x] Linux OpenSSL-backed TLS listener and stream sockets
 - [x] `sys_tls_listen` + TLS-aware accept/read/write/close/HTTP reads
-- [x] `http_tls.mita` `run_server_tls`
+- [x] `odomu/http_tls.mita` `run_server_tls`
 - [x] `examples/https_server.mita`
 - [x] HTTPS integration test using a generated self-signed certificate
 - [x] plain-TCP probes do not kill the TLS accept loop

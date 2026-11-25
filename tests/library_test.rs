@@ -71,7 +71,7 @@ fn odomu_excludes_network_functions() {
 fn net_library_loads_after_odomu() {
     let mut vm = new_vm();
     load_file(&mut vm, "odomu.mita");
-    load_file(&mut vm, "net.mita");
+    load_file(&mut vm, "odomu/net.mita");
     assert_eq!(eval(&mut vm, "(net_close 999)"), "nil");
 }
 
@@ -79,7 +79,7 @@ fn net_library_loads_after_odomu() {
 fn libraries_load_together() {
     let mut vm = new_vm();
     load_file(&mut vm, "odomu.mita");
-    load_file(&mut vm, "net.mita");
-    load_file(&mut vm, "http.mita");
+    load_file(&mut vm, "odomu/net.mita");
+    load_file(&mut vm, "odomu/http.mita");
     assert_eq!(eval(&mut vm, "(net_close 999)"), "nil");
 }

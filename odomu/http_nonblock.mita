@@ -1,4 +1,4 @@
-; http_nonblock.mita — non-blocking HTTP server helpers
+; odomu/http_nonblock.mita — non-blocking HTTP server helpers
 ; Polls a listener and gives each client a bounded read window.
 
 (sada (

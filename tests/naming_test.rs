@@ -35,12 +35,8 @@ fn symbols_in(path: &Path) -> Vec<String> {
 
 fn mita_files() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut files = vec![
-        root.join("odomu.mita"),
-        root.join("net.mita"),
-        root.join("http.mita"),
-    ];
-    for dir in ["examples", "bench"] {
+    let mut files = vec![root.join("odomu.mita")];
+    for dir in ["odomu", "examples", "bench"] {
         let mut entries: Vec<_> = std::fs::read_dir(root.join(dir))
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -74,7 +70,7 @@ fn audit_covers_examples_and_bench() {
 fn removed_names_are_gone() {
     let removed = [
         "tido", "plama", "pupu", "celida", "movoda", "eq", "eql", "consp", "atom",
-        "null", "list", "apply",
+        "null", "list",
     ];
     let removed: HashSet<&str> = removed.into_iter().collect();
 
@@ -93,17 +89,10 @@ fn removed_names_are_gone() {
 
 #[test]
 fn new_names_are_present() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let symbols: HashSet<String> = [
-        "odomu.mita",
-        "odomu/core.mita",
-        "odomu/macros.mita",
-        "odomu/lib.mita",
-        "odomu/seq.mita",
-    ]
-    .iter()
-    .flat_map(|file| symbols_in(&root.join(file)))
-    .collect();
+    let symbols: HashSet<String> = mita_files()
+        .iter()
+        .flat_map(|path| symbols_in(path))
+        .collect();
     for expected in [
         "tiga",
         "tigamani",

@@ -1,5 +1,5 @@
 ; nonblock_server.mita — non-blocking HTTP server
-; Usage: mita odomu.mita http.mita examples/nonblock_server.mita -- [port]
+; Usage: mita odomu/http.mita examples/nonblock_server.mita -- [port]
 ; Defaults: 127.0.0.1:8080, 250ms client read timeout.
 
 (sada (

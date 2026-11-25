@@ -1,4 +1,4 @@
-; http.mita — MITA HTTP Server Library (minimal)
+; odomu/http.mita — MITA HTTP Server Library (minimal)
 
 (sada (
   (http_ok (muhe (body)

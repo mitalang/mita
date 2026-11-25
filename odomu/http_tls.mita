@@ -1,5 +1,5 @@
-; http_tls.mita — TLS server wrapper
-; Load after http.mita. Requires OpenSSL support on Linux.
+; odomu/http_tls.mita — TLS server wrapper
+; Load after odomu/http.mita. Requires OpenSSL support on Linux.
 
 (sada (
   (run_server_tls (muhe (host port handler cert key)

@@ -94,7 +94,7 @@ fn sys_connect_round_trip() {
 
 #[test]
 fn net_connect_delegates_to_sys_connect() {
-    let net = std::fs::read_to_string("net.mita").unwrap();
+    let net = std::fs::read_to_string("odomu/net.mita").unwrap();
     let (port, server) = echo_server(4);
     let source = format!("{}\n{}", net, client_source("net_connect", port));
     assert_eq!(eval_vm(&source), "\"pong\"");

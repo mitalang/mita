@@ -48,11 +48,11 @@ cargo build --release --features nyaodumo
 cargo install --path . --features nyaodumo
 ```
 
-Network primitives live in `net.mita`; the standard library is already
+Network primitives live in `odomu/net.mita`; the standard library is already
 available:
 
 ```bash
-mita net.mita app.mita
+mita odomu/net.mita app.mita
 ```
 
 ### CLI
@@ -549,8 +549,9 @@ p                     ; => #<point 1 9>
 
 ### Non-blocking HTTP (VM)
 
-`http_nonblock.mita` includes `run_server_nonblock`, `serve_loop_nonblock`, and
-`handle_connection_timeout`. They use `sys_set_nonblocking`,
+`odomu/http_nonblock.mita` includes `run_server_nonblock`,
+`serve_loop_nonblock`, and `handle_connection_timeout`. They use
+`sys_set_nonblocking`,
 `sys_wait_readable`, and `sys_read_http_timeout` to poll the listener and close
 idle or slow clients instead of blocking the accept loop.
 
@@ -562,7 +563,7 @@ idle or slow clients instead of blocking the accept loop.
 
 ### HTTPS / TLS (Linux, VM and native)
 
-Load `http_tls.mita` after `http.mita`:
+Load `odomu/http_tls.mita` after `odomu/http.mita`:
 
 ```bash
 openssl req -x509 -newkey rsa:2048 -nodes \
@@ -570,7 +571,7 @@ openssl req -x509 -newkey rsa:2048 -nodes \
   -subj "/CN=localhost" \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 
-mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- \
+mita odomu/http.mita odomu/http_tls.mita examples/https_server.mita -- \
   8443 cert.pem key.pem
 ```
 
@@ -578,11 +579,11 @@ mita odomu.mita http.mita http_tls.mita examples/https_server.mita -- \
   OpenSSL.
 - TLS listeners reuse `sys_accept`, `sys_read_http`, `sys_write`,
   `sys_close`, and `sys_peer_addr` through the normal HTTP server loop.
-- `run_server_tls` is in `http_tls.mita`; `examples/https_server.mita` is a
+- `run_server_tls` is in `odomu/http_tls.mita`; `examples/https_server.mita` is a
   complete example.
 - The VM link requires OpenSSL development libraries (`libssl-dev`) on Linux;
   other platforms return a clean platform error for TLS.
-- Native builds use the same API: `mita sada http.mita http_tls.mita
+- Native builds use the same API: `mita sada odomu/http.mita odomu/http_tls.mita
   examples/https_server.mita -o https_server`, then run it with a port and PEM
   files. The native runtime loads OpenSSL with `dlopen`, so no extra link flags
   are needed.
@@ -744,9 +745,9 @@ mutators. Use vectors (`vector-set!`), structs (`struct-set!`), or hash tables
 (`hash-set!`) when mutable state is needed. Pairs still compare structurally
 with `shato`.
 
-### In-language tests (`test.mita`)
+### In-language tests (`odomu/test.mita`)
 
-Load `odomu.mita` and `test.mita`, then use:
+Load `odomu/test.mita` (the base library is embedded), then use:
 
 ```lisp
 (mitodada expected actual)   ; returns da or raises (assertion-failed ...)
@@ -1086,7 +1087,7 @@ Sequence helpers (`odomu/seq.mita`):
 * `tigamaplawa` map and discard nil results
 * `sadaberusi` / `sadaberudomu` string map / string for-each
 
-### Network library (net.mita)
+### Network library (odomu/net.mita)
 
 * `net_listen` create a listening socket
 * `net_accept` accept a connection
@@ -1094,19 +1095,20 @@ Sequence helpers (`odomu/seq.mita`):
 * `net_write` write to a socket
 * `net_close` close a socket
 
-HTTP helpers live in `http.mita`; load it after `net.mita`:
+HTTP helpers live in `odomu/http.mita`; load it after `odomu/net.mita`:
 
 ```bash
-mita odomu.mita net.mita http.mita app.mita
+mita odomu/net.mita odomu/http.mita app.mita
 ```
 
-### System library (sys.mita / signal.mita)
+### System library (odomu/sys.mita / odomu/signal.mita)
 
-Process and syscall helpers are in `sys.mita`; signal handlers are in `signal.mita`. Load them explicitly:
+Process and syscall helpers are in `odomu/sys.mita`; signal handlers are in
+`odomu/signal.mita`. Load them explicitly:
 
 ```bash
-mita sys.mita signal.mita app.mita
-mita sada sys.mita signal.mita app.mita -o app
+mita odomu/sys.mita odomu/signal.mita app.mita
+mita sada odomu/sys.mita odomu/signal.mita app.mita -o app
 ```
 
 ```lisp
@@ -1136,13 +1138,13 @@ Additional VM file helpers: `sys_read_file`, `sys_file_exists`, `sys_string_ends
 `examples/fileserver.mita` is a complete static file server written in MITA:
 
 ```bash
-mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- 8080 examples/public
+mita odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -- 8080 examples/public
 ```
 
 Open <http://127.0.0.1:8080/>. For HTTPS, append a PEM certificate and key:
 
 ```bash
-mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- \
+mita odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -- \
   8443 examples/public cert.pem key.pem
 # https://127.0.0.1:8443/
 ```
@@ -1158,7 +1160,7 @@ Server listening on 0.0.0.0:8080
 The native backend can build the same server:
 
 ```bash
-mita sada http.mita http_tls.mita examples/fileserver.mita -o fileserver
+mita sada odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -o fileserver
 ./fileserver 8443 examples/public cert.pem key.pem
 ```
 

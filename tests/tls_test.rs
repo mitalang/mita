@@ -62,8 +62,8 @@ fn https_server_accepts_tls_requests() {
         .current_dir(&root)
         .args([
             "odomu.mita",
-            "http.mita",
-            "http_tls.mita",
+            "odomu/http.mita",
+            "odomu/http_tls.mita",
             "examples/https_server.mita",
             "--",
             &port.to_string(),
@@ -161,8 +161,8 @@ fn https_fileserver_serves_static_files() {
         .current_dir(&root)
         .args([
             "odomu.mita",
-            "http.mita",
-            "http_tls.mita",
+            "odomu/http.mita",
+            "odomu/http_tls.mita",
             "examples/fileserver.mita",
             "--",
             &port.to_string(),

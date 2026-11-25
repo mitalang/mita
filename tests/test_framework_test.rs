@@ -38,7 +38,7 @@ fn with_libs(source: &str) -> String {
     eval_vm(&format!(
         "{}\n{}\n{}",
         include_str!("../odomu.mita"),
-        include_str!("../test.mita"),
+        include_str!("../odomu/test.mita"),
         source
     ))
 }

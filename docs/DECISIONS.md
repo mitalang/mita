@@ -200,7 +200,7 @@ and the roadmap, write it down here, and continue.
 - Native HTTP helpers mirror the VM's list shape
   `(method path query version headers body)` and include URL decoding, body
   length, CLF timestamps/access logs, and response formatting. `sys_read_http`
-  is blocking; the non-blocking timeout variant remains VM-only. `http.mita`
+  is blocking; the non-blocking timeout variant remains VM-only. `odomu/http.mita`
   still relies on a few VM-only helpers (`sys_args`, file access) for complete
   examples.
 - Native macro support runs the same `MacroEnv`/tree evaluator expansion as the
@@ -209,8 +209,8 @@ and the roadmap, write it down here, and continue.
   native conditions remain unsupported.
 - Native sockets are thin POSIX wrappers over `getaddrinfo`/`socket`/`bind`/
   `listen`/`accept`/`connect`/`read`/`write`/`close`. Descriptors are integers
-  and `sys_peer_addr` returns a numeric IP string. `net.mita` can run on the
-  native backend; `http.mita` still needs the HTTP-specific helpers.
+  and `sys_peer_addr` returns a numeric IP string. `odomu/net.mita` can run on the
+  native backend; `odomu/http.mita` still needs the HTTP-specific helpers.
 - Native string support mirrors the VM for `string_length`, `substring`,
   `string=?`, `string->symbol`, `symbol->string`, `number->string`, `display`,
   and `write`. Indices are Unicode scalar values; native still lacks chars,

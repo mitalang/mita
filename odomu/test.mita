@@ -1,4 +1,4 @@
-; test.mita — small in-language test helpers
+; odomu/test.mita — small in-language test helpers
 ; Load after odomu.mita (uses tiga and tigadomu).
 
 (sada (

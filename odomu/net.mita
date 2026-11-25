@@ -1,4 +1,4 @@
-; net.mita — MITA socket primitives
+; odomu/net.mita — MITA socket primitives
 
 (sada (
   ; net_listen: create socket and listen on host:port, returns fd

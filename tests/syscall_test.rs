@@ -23,11 +23,11 @@ fn run_mita_with_libs(source: &str, libs: &[&str]) -> Output {
 }
 
 fn run_mita(source: &str) -> Output {
-    run_mita_with_libs(source, &["sys.mita"])
+    run_mita_with_libs(source, &["odomu/sys.mita"])
 }
 
 fn run_mita_with_signals(source: &str) -> Output {
-    run_mita_with_libs(source, &["sys.mita", "signal.mita"])
+    run_mita_with_libs(source, &["odomu/sys.mita", "odomu/signal.mita"])
 }
 
 #[test]

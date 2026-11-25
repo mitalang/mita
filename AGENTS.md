@@ -56,12 +56,8 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │       ├── mita-test.yml # Main test workflow
 │       └── rust.yml      # Rust build/test workflow
 ├── runtime/         # Embedded C runtime (mita_runtime.c/.h)
-├── odomu.mita       # Standard-library loader
-├── odomu/           # core.mita, macros.mita, lib.mita, seq.mita
-├── net.mita         # Socket primitives
-├── http.mita        # HTTP server library
-├── sys.mita         # Syscall / process library
-├── signal.mita      # Signal (sigaction) library
+├── odomu.mita       # Base standard-library loader
+├── odomu/           # core, macros, lib, seq, net, http*, sys, signal, test
 └── AGENTS.md        # This file
 ```
 
@@ -79,7 +75,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 | Modify compiler | `src/compiler/mod.rs` | `compile_expr()`, `compile_call()`, register allocation |
 | Modify CLI behavior | `src/main.rs` | REPL, flags, file loading, panic recovery |
 | Add language examples | `examples/*.mita` | MITA source files |
-| Update stdlib | `odomu.mita` (core), `net.mita` (sockets), `http.mita` (HTTP), `sys.mita` (syscalls), `signal.mita` (signals) | Loaded explicitly by CLI |
+| Update stdlib | `odomu.mita` (base loader), `odomu/net.mita`, `odomu/http.mita`, `odomu/sys.mita`, `odomu/signal.mita`, `odomu/test.mita` | Base library is embedded; extras are loaded explicitly |
 | Add C FFI function | `src/vm/builtins.rs` | `builtin_ffi_exec()`, uses `libloading` |
 | Add native codegen | `src/backend/mlir.rs` | `compile()` emits LLVM-dialect MLIR |
 | Change native build pipeline | `src/backend/build.rs` | `build_files()`, `cc_for_target()`, `llc_target_args()` |
@@ -155,16 +151,16 @@ Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`
 - Returns `int64_t` as MITA number
 - Example: `(mite "libm.so" "pow" 2 3)` → `8`
 
-## SYSTEM LIBRARY (sys.mita / signal.mita)
+## SYSTEM LIBRARY (odomu/sys.mita / odomu/signal.mita)
 Load explicitly; neither is auto-included:
 
 ```bash
-mita sys.mita signal.mita app.mita
-mita sada sys.mita signal.mita app.mita -o app
+mita odomu/sys.mita odomu/signal.mita app.mita
+mita sada odomu/sys.mita odomu/signal.mita app.mita -o app
 ```
 
-- `sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`
-- `signal.mita`: `sigaction`
+- `odomu/sys.mita`: `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`
+- `odomu/signal.mita`: `sigaction`
 - direct builtins: `syscall` (1–7 args), `sys_exit`
 - native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
 - native FFI: `mita_ffi_int`, `mita_ffi_str` (`dlopen`/`dlsym`, 0-2 int/string args, handle cache); native linking adds `-ldl`
@@ -177,7 +173,7 @@ mita sada sys.mita signal.mita app.mita -o app
 - Native `muhe` capture analysis boxes all locals in runtime cells; closure environments are heap arrays of cell pointers, so sibling and nested closures share mutations. `sada` functions receive a null environment.
 - `sigaction` uses B: the handler closure runs asynchronously in signal context. VM uses a pre-built handler VM from the registration-time globals snapshot (later global changes are not visible); native calls the compiled closure directly.
 - Handlers are not async-signal-safe: avoid allocation, `beru`, list/string operations. Prefer `syscall`, `sys_exit`, and simple arithmetic.
-- Static file server: `examples/fileserver.mita` with `examples/public/` content; HTTP or HTTPS based on optional cert/key arguments. VM: `mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- 8080 examples/public`; native: `mita sada http.mita http_tls.mita examples/fileserver.mita -o fileserver`.
+- Static file server: `examples/fileserver.mita` with `examples/public/` content; HTTP or HTTPS based on optional cert/key arguments. VM: `mita odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -- 8080 examples/public`; native: `mita sada odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -o fileserver`.
 
 ## CLI COMMANDS
 Hilichurlian subcommands: `domu` (run files/expressions), `sada` (native
@@ -273,12 +269,12 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 | prog2 | `indu` | prog2 |
 
 ## NETWORKING & WEB SERVER
-- **Network library** (`net.mita`): `net_listen`, `net_accept`, `net_read`, `net_write`, `net_close`
+- **Network library** (`odomu/net.mita`): `net_listen`, `net_accept`, `net_read`, `net_write`, `net_close`
 - Non-blocking helpers: `sys_set_nonblocking`, `sys_wait_readable`, `sys_read_http_timeout`; `run_server_nonblock` uses poll + bounded request reads
-- **HTTP library** (`http.mita`): `http_ok`, `http_not_found`, `url_decode`, `handle_connection`, `serve_loop`, `run_server`
-- **Non-blocking HTTP** (`http_nonblock.mita`): `handle_connection_timeout`, `serve_loop_nonblock`, `run_server_nonblock`
-- **HTTPS/TLS** (`http_tls.mita`, Linux): `sys_tls_listen` + `run_server_tls`; PEM cert/key paths; OpenSSL `libssl`/`libcrypto`
-- **Load order**: `odomu.mita` → `net.mita` → `http.mita`; load `http_nonblock.mita` for poll-based helpers and `http_tls.mita` for HTTPS
+- **HTTP library** (`odomu/http.mita`): `http_ok`, `http_not_found`, `url_decode`, `handle_connection`, `serve_loop`, `run_server`
+- **Non-blocking HTTP** (`odomu/http_nonblock.mita`): `handle_connection_timeout`, `serve_loop_nonblock`, `run_server_nonblock`
+- **HTTPS/TLS** (`odomu/http_tls.mita`, Linux): `sys_tls_listen` + `run_server_tls`; PEM cert/key paths; OpenSSL `libssl`/`libcrypto`
+- **Load order**: `odomu/net.mita` → `odomu/http.mita`; load `odomu/http_nonblock.mita` for poll-based helpers and `odomu/http_tls.mita` for HTTPS
 - **Web server examples**: `examples/web_server.mita`, `web_server_test.mita`, `web_server_test2.mita`, `https_server.mita`
 - **VM `print` builtin**: index 15, prints values to stdout
 

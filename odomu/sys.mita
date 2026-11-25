@@ -1,4 +1,4 @@
-; sys.mita — MITA process/syscall library
+; odomu/sys.mita — MITA process/syscall library
 
 (sada (
   ; getpid: (getpid) => process id

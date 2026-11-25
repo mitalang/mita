@@ -784,7 +784,7 @@ fn native_http_examples_serve_requests() {
     use std::time::{Duration, Instant};
 
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let http = root.join("http.mita");
+    let http = root.join("odomu/http.mita");
 
     fn free_port() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -831,7 +831,7 @@ fn native_http_examples_serve_requests() {
         build_files(
             &[
                 http.display().to_string(),
-                root.join("http_tls.mita").display().to_string(),
+                root.join("odomu/http_tls.mita").display().to_string(),
                 src.display().to_string(),
             ],
             &BuildOptions {
@@ -918,8 +918,8 @@ fn native_https_example_accepts_tls_requests() {
     let exe = dir.join("https_server");
     build_files(
         &[
-            root.join("http.mita").display().to_string(),
-            root.join("http_tls.mita").display().to_string(),
+            root.join("odomu/http.mita").display().to_string(),
+            root.join("odomu/http_tls.mita").display().to_string(),
             root.join("examples/https_server.mita")
                 .display()
                 .to_string(),
@@ -1002,8 +1002,8 @@ fn native_https_fileserver_serves_static_files() {
     let exe = dir.join("fileserver");
     build_files(
         &[
-            root.join("http.mita").display().to_string(),
-            root.join("http_tls.mita").display().to_string(),
+            root.join("odomu/http.mita").display().to_string(),
+            root.join("odomu/http_tls.mita").display().to_string(),
             root.join("examples/fileserver.mita").display().to_string(),
         ],
         &BuildOptions {

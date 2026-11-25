@@ -1,7 +1,7 @@
 ; fileserver.mita — static file server written in MITA
 ; Usage:
-;   VM:     mita odomu.mita http.mita http_tls.mita examples/fileserver.mita -- [port] [root] [cert.pem key.pem]
-;   Native: mita sada http.mita http_tls.mita examples/fileserver.mita -o fileserver
+;   VM:     mita odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -- [port] [root] [cert.pem key.pem]
+;   Native: mita sada odomu/http.mita odomu/http_tls.mita examples/fileserver.mita -o fileserver
 ;           ./fileserver [port] [root] [cert.pem key.pem]
 ; Defaults: port 8080, root examples/public. With cert/key the server uses HTTPS.
 ; Text files only; binary files are served as lossy UTF-8.

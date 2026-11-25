@@ -54,11 +54,11 @@ fn build_and_run_with_libs(source: &str, libs: &[&str]) -> std::process::Output 
 }
 
 fn build_and_run(source: &str) -> std::process::Output {
-    build_and_run_with_libs(source, &["sys.mita"])
+    build_and_run_with_libs(source, &["odomu/sys.mita"])
 }
 
 fn build_and_run_with_signals(source: &str) -> std::process::Output {
-    build_and_run_with_libs(source, &["sys.mita", "signal.mita"])
+    build_and_run_with_libs(source, &["odomu/sys.mita", "odomu/signal.mita"])
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn native_sigaction_aarch64() {
     }
     let exe = build_with_libs(
         "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
-        &["sys.mita", "signal.mita"],
+        &["odomu/sys.mita", "odomu/signal.mita"],
         "aarch64-unknown-linux-gnu",
     );
     assert_eq!(run_qemu("aarch64", &exe).status.code(), Some(42));
@@ -174,7 +174,7 @@ fn native_sigaction_riscv64() {
     }
     let exe = build_with_libs(
         "(sigaction 10 (muhe (sig) (sys_exit 42)) 0) (raise_signal 10)",
-        &["sys.mita", "signal.mita"],
+        &["odomu/sys.mita", "odomu/signal.mita"],
         "riscv64-unknown-linux-gnu",
     );
     assert_eq!(run_qemu("riscv64", &exe).status.code(), Some(42));

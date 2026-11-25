@@ -196,4 +196,4 @@ kuzi  -> kuzitomo
 
 - `sada` 现在是 defun，不再表示“符号/原子”；符号/原子在文档中叫 `unusi`。
 - `nil` 与 `nya` 在相等判断中仍等价。
-- `net.mita` / `http.mita` 的函数体也使用新语言 token，但公开函数名不变。
+- `odomu/net.mita` / `odomu/http.mita` 的函数体也使用新语言 token，但公开函数名不变。

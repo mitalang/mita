@@ -35,7 +35,7 @@ fn fileserver_serves_index_css_and_404() {
         .current_dir(&root)
         .args([
             "odomu.mita",
-            "http.mita",
+            "odomu/http.mita",
             "examples/fileserver.mita",
             "--",
             &port_arg,

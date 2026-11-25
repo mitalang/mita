@@ -822,27 +822,33 @@ Sorting and hash conversion helpers: `tigadada`, `tigadada-sort`,
 
 ### 12.3 Networking and HTTP
 
-`net.mita`:
+`odomu/net.mita`:
 
 - `net_listen`, `net_accept`, `net_connect`, `net_read`, `net_write`,
   `net_close`.
 
-`http.mita`:
+`odomu/http.mita`:
 
 - `http_ok`, `http_ok_type`, `http_status`, `http_not_found`, `url_decode`,
   `access_log`, `handle_connection`, `serve_loop`, `run_server`.
 
-`http_nonblock.mita`:
+`odomu/http_nonblock.mita`:
 
 - `handle_connection_timeout`, `serve_loop_nonblock`, `run_server_nonblock`.
   These use `sys_set_nonblocking`, `sys_wait_readable`, and
   `sys_read_http_timeout`.
 
-`http_tls.mita`:
+`odomu/http_tls.mita`:
 
 - `run_server_tls` for PEM certificate/key HTTPS.
 - Linux VM links OpenSSL; native runtime loads OpenSSL with `dlopen`.
 - Non-Linux platforms return a clean `platform` error for TLS.
+
+`odomu/sys.mita` provides process helpers (`getpid`, `getppid`, `getuid`,
+`geteuid`, `getgid`, `getegid`, `kill`, `raise_signal`).
+`odomu/signal.mita` provides `sigaction`. `odomu/test.mita` provides the
+`mitodada` assertion and `dadasada` runner. These modules are loaded
+explicitly; they are not part of the embedded base library.
 
 ### 12.4 HTTP request shape
 
