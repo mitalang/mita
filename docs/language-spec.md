@@ -982,6 +982,9 @@ mita lsp
 ```
 
 - `domu` runs files/expressions; the default invocation runs the same way.
+- A directory argument loads every immediate `*.mita` file in that directory,
+  sorted lexicographically by path. Subdirectories are not scanned. All files
+  share one VM and macro environment, and execution stops at the first error.
 - `sada` builds a native Linux ELF.
 - `dada` formats source.
 - `tiga` manages packages; `zido` creates, `tomo` installs, `domu` runs.

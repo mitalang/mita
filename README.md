@@ -71,6 +71,7 @@ mita --help
 mita --version
 mita -e "(celi 1 2)"          # prints 3 and exits
 mita program.mita              # load then enter the REPL
+mita path/to/library           # load every immediate *.mita file in the dir
 mita program.mita -- arg1 arg2 # script args via sys_args
 mita --debug app.mita          # pause at entry; use c/s/bt/q
 mita --debug --break 12 app.mita
@@ -85,6 +86,9 @@ mita tiga domu myproj           # run the manifest main
 
 - `-e <expr>` may be repeated and runs interleaved with file arguments in the
   order given; `-e` mode exits after the actions instead of entering the REPL.
+- A directory argument loads all immediate `*.mita` files in that directory in
+  lexicographic order. Subdirectories are not scanned. `mita domu <dir>` does
+  the same.
 - `--help`/`-h` and `--version`/`-V` exit 0.
 - `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
 - The REPL buffers multi-line forms until parentheses, strings, and block

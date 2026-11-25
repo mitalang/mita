@@ -251,6 +251,10 @@ and the roadmap, write it down here, and continue.
   spilling is implemented for call arguments; see the R8.2 decision.
 - CLI `-e` evaluates and prints in argument order; `--help`/`--version` exit 0.
   Script mode keeps the existing behavior.
+- A directory argument loads every immediate `*.mita` file in that directory,
+  sorted lexicographically. Subdirectories are not scanned and no new flag is
+  added; a directory with no `.mita` files is an error. This keeps batch
+  loading deterministic without hiding load-order mistakes in nested trees.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
   program behavior. Builtins are not traced.
 - The standard library lives in https://github.com/mitalang/odomu and is

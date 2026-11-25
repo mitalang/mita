@@ -335,7 +335,11 @@ fn source_incomplete(source: &str) -> bool {
 
 fn print_usage() {
     println!(
-        "usage: mita [options] [file ...] [-- script-args ...]\n\
+        "usage: mita [options] [file-or-dir ...] [-- script-args ...]\n\
+         \n\
+         arguments:\n\
+         \x20 <file>           load a source file\n\
+         \x20 <dir>            load all immediate *.mita files in <dir>\n\
          \n\
          options:\n\
          \x20 -e <expr>        evaluate an expression, print it, and exit\n\
@@ -348,7 +352,7 @@ fn print_usage() {
          \x20 --break <line>    add a source-line breakpoint (repeatable)\n\
          \n\
          subcommands:\n\
-         \x20 domu [options] [file ...]  run files (same as default invocation)\n\
+         \x20 domu [options] [file-or-dir ...]  run files or directories\n\
          \x20 sada [build options] ...  compile sources to a native ELF\n\
          \x20 dada [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 tiga zido [dir]   create mita.pkg and main.mita\n\
@@ -731,8 +735,57 @@ fn load(
     macros: mita::compiler::SharedMacros,
     dump_bytecode: bool,
 ) {
-    let content = std::fs::read_to_string(file).expect("Failed to read file");
-    run_source(vm, &content, macros, dump_bytecode, file);
+    let path = Path::new(file);
+    if path.is_dir() {
+        load_directory(vm, path, macros, dump_bytecode);
+        return;
+    }
+    load_file(vm, path, macros, dump_bytecode);
+}
+
+fn load_file(
+    vm: &mut mita::vm::VM,
+    path: &Path,
+    macros: mita::compiler::SharedMacros,
+    dump_bytecode: bool,
+) {
+    let content = std::fs::read_to_string(path)
+        .unwrap_or_else(|err| panic!("failed to read {}: {}", path.display(), err));
+    run_source(
+        vm,
+        &content,
+        macros,
+        dump_bytecode,
+        &path.display().to_string(),
+    );
+}
+
+/// Load all immediate `*.mita` files in a directory, sorted by path.
+fn load_directory(
+    vm: &mut mita::vm::VM,
+    dir: &Path,
+    macros: mita::compiler::SharedMacros,
+    dump_bytecode: bool,
+) {
+    let entries = std::fs::read_dir(dir)
+        .unwrap_or_else(|err| panic!("failed to read directory {}: {}", dir.display(), err));
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry.unwrap_or_else(|err| {
+            panic!("failed to read directory {}: {}", dir.display(), err)
+        });
+        let path = entry.path();
+        if path.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("mita") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    if files.is_empty() {
+        panic!("no .mita files found in {}", dir.display());
+    }
+    for file in files {
+        load_file(vm, &file, macros.clone(), dump_bytecode);
+    }
 }
 
 fn dump_function(func: &mita::vm::value::FuncObject) {

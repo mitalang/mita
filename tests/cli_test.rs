@@ -71,10 +71,50 @@ fn file_and_eval_actions_run_in_order() {
 }
 
 #[test]
+fn directory_loads_all_mita_files_in_sorted_order() {
+    let first = temp_file("01-first.mita", "(movo x 1)");
+    let dir = first.parent().unwrap().to_path_buf();
+    std::fs::write(dir.join("02-second.mita"), "(movo y (celi x 1))").unwrap();
+    std::fs::write(dir.join("notes.txt"), "(gusha 1 0)").unwrap();
+    std::fs::create_dir(dir.join("nested")).unwrap();
+    std::fs::write(dir.join("nested/03-nested.mita"), "(gusha 1 0)").unwrap();
+
+    let out = run(&[dir.to_str().unwrap()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out), "1\n2\n");
+
+    let out = run(&["domu", dir.to_str().unwrap()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out), "1\n2\n");
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn directory_without_mita_files_errors() {
+    let file = temp_file("notes.txt", "no mita files here");
+    let dir = file.parent().unwrap().to_path_buf();
+
+    let out = run(&[dir.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("no .mita files"),
+        "stderr: {}",
+        stderr(&out)
+    );
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn eval_errors_exit_nonzero() {
     let out = run(&["-e", "(celi 1"]);
     assert!(!out.status.success());
-    assert!(stderr(&out).contains("bad token"), "stderr: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("bad token"),
+        "stderr: {}",
+        stderr(&out)
+    );
 
     let out = run(&["-e", "(gusha 1 0)"]);
     assert!(!out.status.success());
