@@ -10,6 +10,7 @@ pub mod backend;
 pub mod format;
 pub mod lsp;
 pub mod pkg;
+pub mod stdlib;
 
 pub use token::{Token, TokenType, EOFRUNE};
 pub use expr::Expr;

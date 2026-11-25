@@ -786,7 +786,9 @@ listed in Appendix D and in `README.md`.
 ### 12.2 `odomu.mita` library
 
 `odomu.mita` loads `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`,
-and `odomu/seq.mita`.
+and `odomu/seq.mita`. The CLI embeds these sources and loads them at startup;
+building with the Cargo feature `nyaodumo` omits the embedded standard library.
+The explicit `odomu.mita` loader remains available in source checkouts.
 
 Core list/function helpers include `lawakucha`, `lawakuchakucha`,
 `kuchakucha`, `tiga`, `tigamani`, `si`, `valo`, `mosi`, `tomo`, `domu`,
@@ -979,6 +981,8 @@ mita lsp
 ```
 
 - `domu` runs files/expressions; the default invocation runs the same way.
+- A default build loads the embedded `odomu` library before user actions. A
+  build with the Cargo feature `nyaodumo` has no embedded standard library.
 - A directory argument loads every immediate `*.mita` file in that directory,
   sorted lexicographically by path. Subdirectories are not scanned. All files
   share one VM and macro environment, and execution stops at the first error.

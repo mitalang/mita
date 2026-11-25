@@ -33,15 +33,26 @@ cargo install --path .
 mita
 ```
 
-You can load library like
+The standard library is embedded in the `mita` binary and loaded at startup,
+so `mita app.mita` already has the `odomu` functions. The explicit loader is
+still available when working from a source checkout:
+
 ```bash
 mita odomu.mita
 ```
 
-Network primitives live in `net.mita` and must be loaded after `odomu.mita`:
+To build a minimal `mita` without the embedded standard library:
 
 ```bash
-mita odomu.mita net.mita app.mita
+cargo build --release --features nyaodumo
+cargo install --path . --features nyaodumo
+```
+
+Network primitives live in `net.mita`; the standard library is already
+available:
+
+```bash
+mita net.mita app.mita
 ```
 
 ### CLI
@@ -1013,6 +1024,10 @@ returns the syntax tree to compile.
   with the condition form.
 
 ### Library functions (odomu.mita)
+
+The `odomu` sources are embedded in the binary and loaded by the CLI at
+startup. Build with `--features nyaodumo` to omit them. The explicit
+`odomu.mita` loader remains available for source checkouts.
 
 `odomu.mita` is a loader for `odomu/core.mita`, `odomu/macros.mita`,
 `odomu/lib.mita`, and `odomu/seq.mita`. Run it from the project root (or make

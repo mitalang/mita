@@ -155,13 +155,14 @@ fn main() {
     vm.trace_calls = trace_calls;
     vm.sandboxed = sandboxed;
     vm.profile = profile;
-    if debug {
-        vm.debug = Some(Box::new(CliDebugger::new(debug_breaks)));
-    }
     vm.script_args = script_args;
     let macros = std::rc::Rc::new(std::cell::RefCell::new(
         mita::compiler::MacroEnv::new(),
     ));
+    load_embedded_stdlib(&mut vm, macros.clone());
+    if debug {
+        vm.debug = Some(Box::new(CliDebugger::new(debug_breaks)));
+    }
 
     for action in &actions {
         let result = catch_suppressed(|| match action {
@@ -804,12 +805,32 @@ fn dump_function(func: &mita::vm::value::FuncObject) {
     }
 }
 
+fn load_embedded_stdlib(
+    vm: &mut mita::vm::VM,
+    macros: mita::compiler::SharedMacros,
+) {
+    for (file, source) in mita::stdlib::SOURCES {
+        run_source_with_output(vm, source, macros.clone(), false, file, false);
+    }
+}
+
 fn run_source(
     vm: &mut mita::vm::VM,
     content: &str,
     macros: mita::compiler::SharedMacros,
     dump_bytecode: bool,
     file: &str,
+) {
+    run_source_with_output(vm, content, macros, dump_bytecode, file, true);
+}
+
+fn run_source_with_output(
+    vm: &mut mita::vm::VM,
+    content: &str,
+    macros: mita::compiler::SharedMacros,
+    dump_bytecode: bool,
+    file: &str,
+    print_result: bool,
 ) {
     let mut parser = mita::Parser::new(content);
     let mut exprs = Vec::new();
@@ -834,7 +855,9 @@ fn run_source(
         upvalues: Vec::new(),
     });
     let result = vm.run_top(closure);
-    println!("{}", result);
+    if print_result {
+        println!("{}", result);
+    }
 }
 
 thread_local! {

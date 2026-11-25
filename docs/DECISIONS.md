@@ -260,6 +260,10 @@ and the roadmap, write it down here, and continue.
 - `odomu.mita` is an in-tree loader for `odomu/core.mita`,
   `odomu/macros.mita`, `odomu/lib.mita`, and `odomu/seq.mita`; run it from the
   project root or expose the directory via `MITA_PATH`.
+- The `mita` CLI embeds those four odomu sources with `include_str!` and loads
+  them at startup before user actions. `cargo build --features nyaodumo`
+  compiles the same binary without the embedded standard library; the explicit
+  `odomu.mita` loader remains for source checkouts and dependency overrides.
 - The tree evaluator supports top-level `movoin` with a canonical-path import
   cache; imported `sada` forms are also evaluated into the macro tree context.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`

@@ -25,6 +25,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │   ├── format.rs    # Conservative source formatter (`mita dada`)
 │   ├── lsp.rs       # Minimal Language Server Protocol server (`mita lsp`)
 │   ├── pkg.rs       # Manifest, registry install, semver resolution, lockfile
+│   ├── stdlib.rs    # Embedded odomu sources (`nyaodumo` disables)
 │   ├── vm/          # Register-based VM
 │   │   ├── mod.rs   # VM module exports
 │   │   ├── bigint.rs # Arbitrary-precision integers
@@ -103,8 +104,11 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 
 ## COMMANDS
 ```bash
-# Build CLI
+# Build CLI (embeds odomu by default)
 cargo build --release
+
+# Build without the embedded standard library
+cargo build --release --features nyaodumo
 
 # Run tests
 cargo test
@@ -286,6 +290,9 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 - **String lexer fixed**: quotes no longer included in `Token.text` for `TokenType::String`
 
 ## NOTES
+- The CLI embeds `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`, and
+  `odomu/seq.mita` and loads them at startup. `cargo build --features nyaodumo`
+  omits the embedded standard library.
 - ~~Self-hosted `riscv-builders` runner used in CI (non-standard)~~ → Now uses `ubuntu-latest`
 - `odomu.mita` uses Hilichurlian names for all library functions (not English);
 `odomu/seq.mita` adds `sitomo`, `mosiunta`, `tigatakekasi`, `tigadropkasi`,

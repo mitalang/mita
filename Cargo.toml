@@ -3,6 +3,10 @@ name = "mita"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+nyaodumo = []
+
 [dependencies]
 libc = "0.2"
 libloading = "0.8"

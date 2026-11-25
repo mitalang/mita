@@ -106,6 +106,30 @@ fn directory_without_mita_files_errors() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[cfg(not(feature = "nyaodumo"))]
+#[test]
+fn embedded_stdlib_is_available_by_default() {
+    let out = run(&["-e", "(lawakucha '(1 2 3))"]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "2");
+}
+
+#[cfg(feature = "nyaodumo")]
+#[test]
+fn nyaodumo_build_has_no_stdlib() {
+    let out = run(&["-e", "(lawakucha '(1 2 3))"]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("lawakucha"),
+        "stderr: {}",
+        stderr(&out)
+    );
+
+    let out = run(&["-e", "(celi 1 2)"]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "3");
+}
+
 #[test]
 fn eval_errors_exit_nonzero() {
     let out = run(&["-e", "(celi 1"]);

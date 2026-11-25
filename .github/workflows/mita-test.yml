@@ -50,3 +50,6 @@ jobs:
 
       - name: Run odomu.mita LISP tests
         run: ./target/release/mita odomu.mita examples/odomu_test.mita
+
+      - name: Build without embedded odomu
+        run: cargo build --release --features nyaodumo
