@@ -55,8 +55,8 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 │       ├── mita-test.yml # Main test workflow
 │       └── rust.yml      # Rust build/test workflow
 ├── runtime/         # Embedded C runtime (mita_runtime.c/.h)
-├── odomu.mita       # Standard-library loader
-├── odomu/           # core.mita, macros.mita, lib.mita, seq.mita
+├── odomu.mita       # Compatibility loader for the external odomu package
+├── odomu/           # Git submodule: https://github.com/mitalang/odomu
 ├── net.mita         # Socket primitives
 ├── http.mita        # HTTP server library
 ├── sys.mita         # Syscall / process library
@@ -78,7 +78,7 @@ Now includes a **register-based bytecode VM** with an AST-to-bytecode compiler a
 | Modify compiler | `src/compiler/mod.rs` | `compile_expr()`, `compile_call()`, register allocation |
 | Modify CLI behavior | `src/main.rs` | REPL, flags, file loading, panic recovery |
 | Add language examples | `examples/*.mita` | MITA source files |
-| Update stdlib | `odomu.mita` (core), `net.mita` (sockets), `http.mita` (HTTP), `sys.mita` (syscalls), `signal.mita` (signals) | Loaded explicitly by CLI |
+| Update stdlib | `odomu/` (submodule, https://github.com/mitalang/odomu), `net.mita` (sockets), `http.mita` (HTTP), `sys.mita` (syscalls), `signal.mita` (signals) | Loaded explicitly by CLI; update odomu upstream, then bump the submodule |
 | Add C FFI function | `src/vm/builtins.rs` | `builtin_ffi_exec()`, uses `libloading` |
 | Add native codegen | `src/backend/mlir.rs` | `compile()` emits LLVM-dialect MLIR |
 | Change native build pipeline | `src/backend/build.rs` | `build_files()`, `cc_for_target()`, `llc_target_args()` |
@@ -111,6 +111,9 @@ cargo test
 
 # Run integration tests
 ./target/release/mita odomu.mita examples/odomu_test.mita
+
+# Fetch the standard-library submodule after a fresh clone
+git submodule update --init --recursive
 
 # Install from source
 cargo install --path .

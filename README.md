@@ -27,8 +27,18 @@ https://github.com/mitalang/mita/releases/
 
 #### Install from Source
 ```bash
+git clone --recurse-submodules https://github.com/mitalang/mita.git
+cd mita
 cargo install --path .
 mita
+```
+
+The standard library lives in the separate
+[mitalang/odomu](https://github.com/mitalang/odomu) repository and is mounted
+at `odomu/` as a git submodule. If you already cloned without submodules, run:
+
+```bash
+git submodule update --init --recursive
 ```
 
 You can load library like
@@ -1008,8 +1018,11 @@ returns the syntax tree to compile.
 
 ### Library functions (odomu.mita)
 
-`odomu.mita` is now a loader for `odomu/core.mita`, `odomu/macros.mita`,
-`odomu/lib.mita`, and `odomu/seq.mita`. Run it from the project root (or make the `odomu/` directory
+The library source is maintained in the separate
+[mitalang/odomu](https://github.com/mitalang/odomu) repository and included
+here as the `odomu/` git submodule. The root `odomu.mita` is a compatibility
+loader for `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`, and
+`odomu/seq.mita`. Run it from the project root (or make the `odomu/` directory
 available via `MITA_PATH`).
 
 * `lawakucha` cadr (car of cdr)

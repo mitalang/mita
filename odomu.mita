@@ -1,4 +1,5 @@
-; odomu.mita — MITA Standard Library loader
+; odomu.mita — compatibility loader for the external odomu package
+; Source: https://github.com/mitalang/odomu
 ; Generic Lisp functions, no HTTP/network logic.
 
 (movoin "odomu/core.mita")

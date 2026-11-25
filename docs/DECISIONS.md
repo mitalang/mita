@@ -253,9 +253,13 @@ and the roadmap, write it down here, and continue.
   Script mode keeps the existing behavior.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
   program behavior. Builtins are not traced.
-- `odomu.mita` is a loader for `odomu/core.mita`, `odomu/macros.mita`, and
-  `odomu/lib.mita`; run it from the project root or expose the directory via
-  `MITA_PATH`.
+- The standard library lives in https://github.com/mitalang/odomu and is
+  included as the `odomu/` git submodule. Root `odomu.mita` remains as a
+  compatibility loader for `odomu/core.mita`, `odomu/macros.mita`,
+  `odomu/lib.mita`, and `odomu/seq.mita`; run it from the project root or
+  expose the directory via `MITA_PATH`. CI checks out submodules recursively.
+  Library changes are committed upstream in `mitalang/odomu`, then the
+  submodule pointer is bumped here.
 - The tree evaluator supports top-level `movoin` with a canonical-path import
   cache; imported `sada` forms are also evaluated into the macro tree context.
 - `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
