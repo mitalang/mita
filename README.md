@@ -89,9 +89,10 @@ mita tiga domu myproj           # run the manifest main
 
 - `-e <expr>` may be repeated and runs interleaved with file arguments in the
   order given; `-e` mode exits after the actions instead of entering the REPL.
-- A directory argument loads all immediate `*.mita` files in that directory in
-  lexicographic order. Subdirectories are not scanned. `mita domu <dir>` does
-  the same.
+- A directory argument reads all immediate `*.mita` files, resolves their
+  `movoin` dependencies, and loads dependencies first. Independent files keep
+  lexicographic order. Circular imports are rejected before any file runs.
+  Subdirectories are not scanned. `mita domu <dir>` does the same.
 - `--help`/`-h` and `--version`/`-V` exit 0.
 - `-sexpr`, `-doprompt`, and `-prompt` keep their existing behavior.
 - The REPL buffers multi-line forms until parentheses, strings, and block
@@ -947,9 +948,13 @@ math/pi          ; => 3
 - Mutual recursion inside a module works. Other modules call in with
   `other/name`.
 - Module names cannot contain `/`; nested modules are not supported.
-- `(movoin "path")` resolves against the CWD first, then each directory in
-  `MITA_PATH` (colon-separated). Imports are cached by canonical path, so the
-  same file is compiled once.
+- `(movoin "path")` resolves relative to the importing file first, then the
+  CWD, then each directory in `MITA_PATH` (colon-separated). Imports are cached
+  by canonical path, so the same file is compiled once. Circular imports are
+  rejected with the full import chain.
+- Directory loading uses top-level `movoin` forms as dependency edges. Add an
+  explicit `movoin` for every sibling module you depend on; files without
+  import edges remain lexicographically ordered.
 - `(valomovo ...)` is accepted but visibility is not enforced.
 - `samasada` inside a module is scoped to that module and callable outside as
   `module/name`. Unqualified calls inside the module prefer its own macro, then

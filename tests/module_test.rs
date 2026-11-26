@@ -171,6 +171,34 @@ fn import_inside_a_module_uses_the_module_context() {
 }
 
 #[test]
+fn import_resolves_relative_to_the_importer() {
+    let helper = PathBuf::from(temp_file("helper.mita", "(sada ((value (muhe () 7))))"));
+    let dir = helper.parent().unwrap().to_path_buf();
+    let lib = dir.join("lib.mita");
+    std::fs::write(
+        &lib,
+        "(movoin \"helper.mita\")\n(sada ((from-lib (muhe () (value)))))\n",
+    )
+    .unwrap();
+    let source = format!("(movoin \"{}\")\n(from-lib)", lib.display());
+    assert_eq!(eval_vm(&source), "7");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn circular_imports_are_rejected() {
+    let a = PathBuf::from(temp_file("a.mita", ""));
+    let b = a.parent().unwrap().join("b.mita");
+    std::fs::write(&a, format!("(movoin \"{}\")\n", b.display())).unwrap();
+    std::fs::write(&b, format!("(movoin \"{}\")\n", a.display())).unwrap();
+
+    let source = format!("(movoin \"{}\")", a.display());
+    let err = eval_vm_result(&source).expect_err("expected circular import error");
+    assert!(err.contains("circular import"), "unexpected: {err}");
+    let _ = std::fs::remove_dir_all(a.parent().unwrap());
+}
+
+#[test]
 fn missing_import_is_a_clean_error() {
     let err = eval_vm_result("(movoin \"/definitely/missing/mita-file.mita\")")
         .expect_err("expected movoin error");

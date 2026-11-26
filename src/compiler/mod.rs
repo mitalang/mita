@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use crate::eval::Context;
 use crate::parser::Parser;
@@ -59,6 +60,7 @@ pub struct Compiler {
     current_module: Option<String>,
     module_defs: HashSet<String>,
     import_cache: HashSet<String>,
+    import_stack: Vec<String>,
     next_reg: u8,
     next_cell: u16,
     label_counter: u32,
@@ -104,6 +106,7 @@ impl Compiler {
             current_module: None,
             module_defs: HashSet::new(),
             import_cache: HashSet::new(),
+            import_stack: Vec::new(),
             next_reg: X10,
             next_cell: 0,
             label_counter: 0,
@@ -342,21 +345,43 @@ impl Compiler {
         names
     }
 
-    fn resolve_import(path: &str) -> std::path::PathBuf {
-        let direct = std::path::PathBuf::from(path);
-        let mut candidates = vec![direct.clone()];
-        if direct.is_relative() {
-            if let Ok(search) = std::env::var("MITA_PATH") {
-                for dir in search.split(':').filter(|dir| !dir.is_empty()) {
-                    candidates.push(std::path::PathBuf::from(dir).join(path));
+    fn import_candidates(importer: Option<&Path>, path: &str) -> Vec<PathBuf> {
+        let direct = PathBuf::from(path);
+        if direct.is_absolute() {
+            return vec![direct];
+        }
+        let mut candidates = Vec::new();
+        if let Some(importer) = importer {
+            if let Some(parent) = importer.parent() {
+                if !parent.as_os_str().is_empty() {
+                    candidates.push(parent.join(path));
                 }
             }
         }
-        for candidate in &candidates {
-            if candidate.is_file() {
-                return std::fs::canonicalize(candidate)
-                    .unwrap_or_else(|_| candidate.clone());
+        candidates.push(direct);
+        if let Ok(search) = std::env::var("MITA_PATH") {
+            for dir in search.split(':').filter(|dir| !dir.is_empty()) {
+                candidates.push(PathBuf::from(dir).join(path));
             }
+        }
+        candidates
+    }
+
+    /// Resolve an import using the same search order as `movoin`: the
+    /// importing file's directory, the current directory, then `MITA_PATH`.
+    pub fn resolve_import_path(importer: Option<&Path>, path: &str) -> Option<PathBuf> {
+        Self::import_candidates(importer, path)
+            .into_iter()
+            .find(|candidate| candidate.is_file())
+            .map(|candidate| {
+                std::fs::canonicalize(&candidate).unwrap_or(candidate)
+            })
+    }
+
+    fn resolve_import(path: &str, importer: Option<&Path>) -> PathBuf {
+        let candidates = Self::import_candidates(importer, path);
+        if let Some(resolved) = Self::resolve_import_path(importer, path) {
+            return resolved;
         }
         let searched = candidates
             .iter()
@@ -374,8 +399,14 @@ impl Compiler {
             .unwrap_or_else(|| panic!("movoin: expected a string path"))
             .text
             .clone();
-        let resolved = Self::resolve_import(&path);
+        let importer = Path::new(&*self.current_file);
+        let resolved = Self::resolve_import(&path, Some(importer));
         let key = resolved.display().to_string();
+        if let Some(position) = self.import_stack.iter().position(|entry| entry == &key) {
+            let mut chain = self.import_stack[position..].to_vec();
+            chain.push(key);
+            panic!("movoin: circular import: {}", chain.join(" -> "));
+        }
         if !self.import_cache.insert(key.clone()) {
             return;
         }
@@ -388,7 +419,9 @@ impl Compiler {
         }
         let previous_file = self.current_file.clone();
         self.current_file = Rc::from(key.as_str());
+        self.import_stack.push(key);
         self.compile_module_forms(body, globals, true);
+        self.import_stack.pop();
         self.current_file = previous_file;
     }
 

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
@@ -761,7 +761,9 @@ fn load_file(
     );
 }
 
-/// Load all immediate `*.mita` files in a directory, sorted by path.
+/// Load all immediate `*.mita` files in a directory. Files are read and their
+/// `movoin` edges collected before any execution, then loaded in dependency
+/// order. Circular imports are rejected before any file runs.
 fn load_directory(
     vm: &mut mita::vm::VM,
     dir: &Path,
@@ -777,6 +779,7 @@ fn load_directory(
         });
         let path = entry.path();
         if path.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("mita") {
+            let path = std::fs::canonicalize(&path).unwrap_or(path);
             files.push(path);
         }
     }
@@ -784,9 +787,111 @@ fn load_directory(
     if files.is_empty() {
         panic!("no .mita files found in {}", dir.display());
     }
-    for file in files {
+    for file in dependency_order(&files) {
         load_file(vm, &file, macros.clone(), dump_bytecode);
     }
+}
+
+fn collect_imports(expr: &mita::Expr, out: &mut Vec<String>) {
+    if let mita::Expr::Cons { lawa, kucha } = expr {
+        if let Some(token) = lawa.get_atom() {
+            if token.text == "movoin" {
+                if let Some(arg) = kucha.lawa().get_atom() {
+                    if arg.typ == mita::TokenType::String {
+                        out.push(arg.text.clone());
+                    }
+                }
+            }
+        }
+        collect_imports(lawa, out);
+        collect_imports(kucha, out);
+    }
+}
+
+fn file_imports(path: &Path) -> Vec<String> {
+    let source = std::fs::read_to_string(path)
+        .unwrap_or_else(|err| panic!("failed to read {}: {}", path.display(), err));
+    let mut parser = mita::Parser::new(&source);
+    let mut imports = Vec::new();
+    loop {
+        match parser.skip_space() {
+            '\n' => continue,
+            '\0' => break,
+            _ => {}
+        }
+        let expr = parser.list();
+        collect_imports(&expr, &mut imports);
+    }
+    imports
+}
+
+fn dependency_order(files: &[PathBuf]) -> Vec<PathBuf> {
+    let in_directory: HashSet<PathBuf> = files.iter().cloned().collect();
+    let mut graph: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+    for file in files {
+        let mut deps = Vec::new();
+        for import in file_imports(file) {
+            if let Some(resolved) =
+                mita::compiler::Compiler::resolve_import_path(Some(file), &import)
+            {
+                if in_directory.contains(&resolved) {
+                    deps.push(resolved);
+                }
+            }
+        }
+        deps.sort();
+        deps.dedup();
+        graph.insert(file.clone(), deps);
+    }
+
+    fn visit(
+        file: &PathBuf,
+        graph: &HashMap<PathBuf, Vec<PathBuf>>,
+        state: &mut HashMap<PathBuf, u8>,
+        stack: &mut Vec<PathBuf>,
+        order: &mut Vec<PathBuf>,
+    ) {
+        match state.get(file).copied().unwrap_or(0) {
+            2 => return,
+            1 => {
+                let start = stack.iter().position(|entry| entry == file).unwrap_or(0);
+                let mut chain: Vec<String> = stack[start..]
+                    .iter()
+                    .map(|entry| {
+                        entry
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| entry.display().to_string())
+                    })
+                    .collect();
+                chain.push(
+                    file.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| file.display().to_string()),
+                );
+                panic!("movoin: circular import: {}", chain.join(" -> "));
+            }
+            _ => {}
+        }
+        state.insert(file.clone(), 1);
+        stack.push(file.clone());
+        if let Some(deps) = graph.get(file) {
+            for dep in deps {
+                visit(dep, graph, state, stack, order);
+            }
+        }
+        stack.pop();
+        state.insert(file.clone(), 2);
+        order.push(file.clone());
+    }
+
+    let mut state = HashMap::new();
+    let mut stack = Vec::new();
+    let mut order = Vec::new();
+    for file in files {
+        visit(file, &graph, &mut state, &mut stack, &mut order);
+    }
+    order
 }
 
 fn dump_function(func: &mita::vm::value::FuncObject) {

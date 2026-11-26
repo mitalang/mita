@@ -289,6 +289,11 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 - The CLI embeds `odomu/core.mita`, `odomu/macros.mita`, `odomu/lib.mita`, and
   `odomu/seq.mita` and loads them at startup. `cargo build --features nyaodumo`
   omits the embedded standard library.
+- Directory loading scans every immediate `*.mita` file first, resolves
+  `movoin` edges, loads dependencies before dependents, and rejects circular
+  imports before executing anything. Independent files keep lexicographic order.
+- `movoin` resolves relative to the importing file, then the CWD, then
+  `MITA_PATH`; circular imports are rejected with the full chain.
 - ~~Self-hosted `riscv-builders` runner used in CI (non-standard)~~ → Now uses `ubuntu-latest`
 - `odomu.mita` uses Hilichurlian names for all library functions (not English);
 `odomu/seq.mita` adds `sitomo`, `mosiunta`, `tigatakekasi`, `tigadropkasi`,

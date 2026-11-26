@@ -19,8 +19,13 @@ and the roadmap, write it down here, and continue.
 - Module syntax: `(module name form...)`, top-level only.
 - Definitions are stored as `name/binding` globals.
 - Module-local unqualified resolution wins over globals/builtins.
-- `movoin` path is a string; relative paths resolve from the process CWD.
-- Import cache key is the path string as written.
+- `movoin` path is a string; relative paths resolve from the importing file's
+  directory first, then the process CWD, then `MITA_PATH`. Circular imports are
+  rejected with the full import chain.
+- Import cache key is the canonical path.
+- CLI directory loading parses every immediate `*.mita` file, builds the
+  `movoin` graph, topologically sorts dependencies, and rejects cycles before
+  executing any file. Files without import edges stay lexicographic.
 - `valomovo` is currently an accepted declaration; visibility enforcement is
   deferred to R3.2.
 - Nested modules are rejected.
@@ -251,10 +256,11 @@ and the roadmap, write it down here, and continue.
   spilling is implemented for call arguments; see the R8.2 decision.
 - CLI `-e` evaluates and prints in argument order; `--help`/`--version` exit 0.
   Script mode keeps the existing behavior.
-- A directory argument loads every immediate `*.mita` file in that directory,
-  sorted lexicographically. Subdirectories are not scanned and no new flag is
-  added; a directory with no `.mita` files is an error. This keeps batch
-  loading deterministic without hiding load-order mistakes in nested trees.
+- A directory argument parses every immediate `*.mita` file, resolves `movoin`
+  edges, loads dependencies before dependents, and rejects circular imports
+  before executing anything. Independent files stay lexicographically sorted.
+  Subdirectories are not scanned and no new flag is added; a directory with no
+  `.mita` files is an error.
 - `--trace` writes call/return lines to stderr only and never changes stdout or
   program behavior. Builtins are not traced.
 - `odomu.mita` is an in-tree loader for `odomu/core.mita`,
@@ -266,8 +272,9 @@ and the roadmap, write it down here, and continue.
   `odomu.mita` loader remains for source checkouts and dependency overrides.
 - The tree evaluator supports top-level `movoin` with a canonical-path import
   cache; imported `sada` forms are also evaluated into the macro tree context.
-- `(import "path")` resolves relative to the CWD first, then `MITA_PATH`
-  directories. The cache key is the canonical path. Packages installed by
+- `(movoin "path")` resolves relative to the importing file first, then the
+  CWD, then `MITA_PATH` directories. The cache key is the canonical path.
+  Circular imports are rejected with the full chain. Packages installed by
   `mita tiga tomo` are added to `MITA_PATH` by `mita tiga domu`.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
   writes, and socket creation are blocked with a clean `sandbox` error. It is

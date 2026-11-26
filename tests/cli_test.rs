@@ -91,6 +91,51 @@ fn directory_loads_all_mita_files_in_sorted_order() {
 }
 
 #[test]
+fn directory_orders_modules_by_imports() {
+    let a = temp_file("a.mita", "");
+    let dir = a.parent().unwrap().to_path_buf();
+    std::fs::write(
+        &a,
+        "(movoin \"b.mita\")\n(movo a (celi b 1))\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("b.mita"), "(movo b 1)\n").unwrap();
+
+    let out = run(&[dir.to_str().unwrap()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out), "1\n2\n");
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn directory_rejects_circular_imports_before_running() {
+    let c = temp_file("c.mita", "");
+    let dir = c.parent().unwrap().to_path_buf();
+    std::fs::write(
+        &c,
+        "(display \"C\")\n(movoin \"d.mita\")\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("d.mita"),
+        "(display \"D\")\n(movoin \"c.mita\")\n",
+    )
+    .unwrap();
+
+    let out = run(&[dir.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("circular import"),
+        "stderr: {}",
+        stderr(&out)
+    );
+    assert_eq!(stdout(&out), "");
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn directory_without_mita_files_errors() {
     let file = temp_file("notes.txt", "no mita files here");
     let dir = file.parent().unwrap().to_path_buf();

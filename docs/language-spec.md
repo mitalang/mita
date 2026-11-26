@@ -595,10 +595,11 @@ must not contain `/`; nested modules are unsupported.
 ```
 
 Top-level form. An absolute path is used directly. A relative path is tried
-against the current directory first, then against each `MITA_PATH` directory
-(colon-separated) from left to right. Imports are cached by canonical path and
-compiled once. Imported definitions enter the current namespace; at top level
-they are globals, and inside `tigasada` they receive the module prefix.
+against the importing file's directory first, then the current directory, then
+each `MITA_PATH` directory (colon-separated) from left to right. Imports are
+cached by canonical path and compiled once. Circular imports are rejected with
+the full import chain. Imported definitions enter the current namespace; at top
+level they are globals, and inside `tigasada` they receive the module prefix.
 Modules are VM-only.
 
 ### 6.23 `valomovo` — export declaration
@@ -635,11 +636,17 @@ VM-only.
 Import lookup order:
 
 1. an absolute path, used as-is;
-2. a path relative to the current working directory;
-3. each directory in `MITA_PATH`, left to right.
+2. a path relative to the importing file's directory;
+3. a path relative to the current working directory;
+4. each directory in `MITA_PATH`, left to right.
 
-The import cache key is the canonical path. Missing imports raise a clean
-error listing the searched paths.
+The import cache key is the canonical path. A circular import raises a clean
+error naming the cycle. Missing imports raise a clean error listing the
+searched paths.
+
+Directory loading uses `movoin` forms as dependency edges and loads
+dependencies before dependents. Files without import edges remain in
+lexicographic order.
 
 ## 9. Conditions and errors
 
@@ -989,8 +996,10 @@ mita lsp
 - `domu` runs files/expressions; the default invocation runs the same way.
 - A default build loads the embedded `odomu` library before user actions. A
   build with the Cargo feature `nyaodumo` has no embedded standard library.
-- A directory argument loads every immediate `*.mita` file in that directory,
-  sorted lexicographically by path. Subdirectories are not scanned. All files
+- A directory argument reads every immediate `*.mita` file, resolves the
+  `movoin` edges among those files, and loads dependencies before dependents.
+  Independent files remain lexicographically sorted. Circular imports are
+  rejected before any file executes. Subdirectories are not scanned. All files
   share one VM and macro environment, and execution stops at the first error.
 - `sada` builds a native Linux ELF.
 - `dada` formats source.
