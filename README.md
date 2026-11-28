@@ -164,7 +164,7 @@ mita tiga domu myproj           # run the manifest main
 
 ### Native builds
 
-`mita sada` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), integer/float arithmetic, chars, lists, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
+`mita sada` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), integer/float arithmetic, chars, lists, vectors, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
 
 ```bash
 mita sada --target x86_64-unknown-linux-gnu app.mita -o app

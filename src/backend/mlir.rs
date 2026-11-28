@@ -3,7 +3,7 @@
 //! Lowers a list of top-level expressions to a single `module { ... }` of
 //! LLVM dialect IR. Every MITA value is `!llvm.struct<(i64, i64)>` (the
 //! `mita_value { int64_t tag; int64_t payload; }` C ABI). Scalars are built
-//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists) are
+//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors) are
 //! built by calling the C runtime constructors.
 //!
 //! Scope: integer/float/char/string/quote literals, `celi/lata/kuzi/gusha`,
@@ -39,6 +39,14 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_cons(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_float(f64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_char(i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_vector(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector_p(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector_length(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector_ref(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_vector_to_list(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_list_to_vector(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_car(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cdr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_truthy(!llvm.struct<(i64, i64)>) -> i64",
@@ -890,6 +898,8 @@ impl<'a> FnCtx<'a> {
                 Builtin::Write => self.gen_output("mita_write", &args),
                 Builtin::Listen => self.gen_sys_listen(&args),
                 Builtin::StringConcat => self.gen_output("mita_sys_string_concat", &args),
+                Builtin::Vector => self.gen_vector(&args),
+                Builtin::MakeVector => self.gen_make_vector(&args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -900,6 +910,43 @@ impl<'a> FnCtx<'a> {
             return self.gen_direct_call(&name, arity, variadic, &args);
         }
         Err(format!("unsupported function: {}", name))
+    }
+
+    fn gen_vector(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let arr = self.alloca_array(vals.len());
+        for (i, val) in vals.iter().enumerate() {
+            let gep = self.emit_gep(&arr, i);
+            self.emit_store(&gep, val);
+        }
+        let argc = self.emit_const_i64(vals.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_vector({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_make_vector(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.is_empty() || args.len() > 2 {
+            return Err("make-vector expects 1 or 2 arguments".to_string());
+        }
+        let len = self.gen_expr(&args[0])?;
+        let fill = if args.len() == 2 {
+            self.gen_expr(&args[1])?
+        } else {
+            self.emit_nil()
+        };
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_make_vector({}, {}) : ({}, {}) -> {}\n",
+            result, len, fill, VALUE_TY, VALUE_TY, VALUE_TY
+        ));
+        Ok(result)
     }
 
     /// A compile-time-known `sada` function: direct `llvm.call @fn(args, argc)`.
@@ -1685,6 +1732,8 @@ impl<'a> FnCtx<'a> {
 /// A builtin function the compiler can emit a direct runtime call for.
 enum Builtin {
     Binary(&'static str),
+    Vector,
+    MakeVector,
     Unary(&'static str),
     Print,
     Ffi(&'static str),
@@ -1830,6 +1879,17 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "beru" => Builtin::Print,
         "mite" => Builtin::Ffi("mita_ffi_int"),
         "mite_str" => Builtin::Ffi("mita_ffi_str"),
+        "vector" => Builtin::Vector,
+        "make-vector" => Builtin::MakeVector,
+        "vector?" => Builtin::Unary("mita_vector_p"),
+        "vector-length" => Builtin::Unary("mita_vector_length"),
+        "vector-ref" => Builtin::Binary("mita_vector_ref"),
+        "vector-set!" => Builtin::Runtime {
+            name: "mita_vector_set",
+            arity: 3,
+        },
+        "vector->list" => Builtin::Unary("mita_vector_to_list"),
+        "list->vector" => Builtin::Unary("mita_list_to_vector"),
         "string=?" => Builtin::StringEq,
         "substring" => Builtin::Substring,
         "display" => Builtin::Display,

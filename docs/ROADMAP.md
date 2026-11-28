@@ -134,6 +134,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R9.8: native macro expansion (`samasada`)
 - [x] R9.10: native conditions (`upano`/`platasi`/`plataunta`)
 - [x] R9.11: native float and char literals, promotion, equality, and printing
+- [x] R9.12: native vectors (`vector`, `make-vector`, ref/set, list conversions)
 - [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset
 

@@ -1072,6 +1072,28 @@ fn native_char_literals_print() {
 }
 
 #[test]
+fn native_vectors() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(zido ((v (vector 1 2 3)))
+           (in
+             (vector-set! v 1 9)
+             (beru (vector-length v))
+             (beru (vector-ref v 1))
+             (beru v)
+             (beru (vector->list v))
+             (beru (list->vector '(4 5)))
+             (beru (make-vector 2 0))))",
+    );
+    assert_eq!(
+        out,
+        "3\n9\n#(1 9 3)\n(1 9 3)\n#(4 5)\n#(0 0)\nnil\n"
+    );
+}
+
+#[test]
 fn native_variadic_fixed_plus_rest() {
     if !tools_available() {
         return;

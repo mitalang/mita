@@ -22,6 +22,7 @@
 #define MITA_TAG_CLOSURE 6
 #define MITA_TAG_FLOAT 7
 #define MITA_TAG_CHAR 8
+#define MITA_TAG_VECTOR 9
 
 typedef struct {
     int64_t tag;
@@ -66,6 +67,16 @@ mita_value mita_char(int64_t codepoint);
 mita_value mita_string(const char *data, int64_t len);
 mita_value mita_symbol(const char *data, int64_t len);
 mita_value mita_cons(mita_value car, mita_value cdr);
+
+/* Vectors. */
+mita_value mita_vector(mita_value *items, int64_t len);
+mita_value mita_make_vector(mita_value len, mita_value fill);
+mita_value mita_vector_p(mita_value value);
+mita_value mita_vector_length(mita_value value);
+mita_value mita_vector_ref(mita_value value, mita_value index);
+mita_value mita_vector_set(mita_value value, mita_value index, mita_value item);
+mita_value mita_vector_to_list(mita_value value);
+mita_value mita_list_to_vector(mita_value value);
 
 /* Build a list from args[start..argc]. */
 mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc);

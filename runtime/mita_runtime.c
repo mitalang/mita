@@ -27,12 +27,18 @@
 #include <stdint.h>
 #include <unistd.h>
 
+struct mita_vector {
+    int64_t len;
+    mita_value items[];
+};
+
 enum {
     MITA_GC_STRING = 1,
     MITA_GC_CONS = 2,
     MITA_GC_CLOSURE = 3,
     MITA_GC_CELL = 4,
     MITA_GC_ENV = 5,
+    MITA_GC_VECTOR = 6,
 };
 
 struct mita_gc_header {
@@ -190,6 +196,13 @@ mita_value mita_gc_collect(void) {
             int64_t *cells = (int64_t *)payload;
             for (int64_t j = 0; j < object->len; j++) {
                 gc_mark_address((uintptr_t)cells[j], &work);
+            }
+            break;
+        }
+        case MITA_GC_VECTOR: {
+            struct mita_vector *vector = (struct mita_vector *)payload;
+            for (int64_t j = 0; j < vector->len; j++) {
+                gc_mark_value_work(vector->items[j], &work);
             }
             break;
         }
@@ -372,6 +385,106 @@ mita_value mita_cons(mita_value car, mita_value cdr) {
     return make_tagged(MITA_TAG_CONS, (int64_t)(intptr_t)c);
 }
 
+static int64_t as_number(mita_value v, const char *op);
+
+mita_value mita_vector(mita_value *items, int64_t len) {
+    struct mita_vector *vector = (struct mita_vector *)gc_alloc(
+        sizeof(struct mita_vector) + sizeof(mita_value) * (size_t)len,
+        MITA_GC_VECTOR,
+        len);
+    vector->len = len;
+    for (int64_t i = 0; i < len; i++) {
+        vector->items[i] = items[i];
+    }
+    return make_tagged(MITA_TAG_VECTOR, (int64_t)(intptr_t)vector);
+}
+
+mita_value mita_make_vector(mita_value len, mita_value fill) {
+    int64_t count = as_number(len, "make-vector");
+    if (count < 0) {
+        mita_panic("make-vector: negative length");
+    }
+    struct mita_vector *vector = (struct mita_vector *)gc_alloc(
+        sizeof(struct mita_vector) + sizeof(mita_value) * (size_t)count,
+        MITA_GC_VECTOR,
+        count);
+    vector->len = count;
+    for (int64_t i = 0; i < count; i++) {
+        vector->items[i] = fill;
+    }
+    return make_tagged(MITA_TAG_VECTOR, (int64_t)(intptr_t)vector);
+}
+
+mita_value mita_vector_p(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_VECTOR);
+}
+
+static struct mita_vector *expect_vector(mita_value value, const char *op) {
+    if (value.tag != MITA_TAG_VECTOR) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected vector, got tag %lld",
+                 op, (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (struct mita_vector *)(intptr_t)value.payload;
+}
+
+mita_value mita_vector_length(mita_value value) {
+    return mita_int(expect_vector(value, "vector-length")->len);
+}
+
+mita_value mita_vector_ref(mita_value value, mita_value index) {
+    struct mita_vector *vector = expect_vector(value, "vector-ref");
+    int64_t i = as_number(index, "vector-ref");
+    if (i < 0 || i >= vector->len) {
+        mita_panic("vector-ref: index out of range");
+    }
+    return vector->items[i];
+}
+
+mita_value mita_vector_set(mita_value value, mita_value index, mita_value item) {
+    struct mita_vector *vector = expect_vector(value, "vector-set!");
+    int64_t i = as_number(index, "vector-set!");
+    if (i < 0 || i >= vector->len) {
+        mita_panic("vector-set!: index out of range");
+    }
+    vector->items[i] = item;
+    return item;
+}
+
+mita_value mita_vector_to_list(mita_value value) {
+    struct mita_vector *vector = expect_vector(value, "vector->list");
+    mita_value list = mita_nil();
+    for (int64_t i = vector->len - 1; i >= 0; i--) {
+        list = mita_cons(vector->items[i], list);
+    }
+    return list;
+}
+
+mita_value mita_list_to_vector(mita_value value) {
+    int64_t len = 0;
+    mita_value current = value;
+    while (current.tag == MITA_TAG_CONS) {
+        len++;
+        current = ((struct mita_cons *)(intptr_t)current.payload)->cdr;
+    }
+    if (current.tag != MITA_TAG_NIL) {
+        mita_panic("list->vector: expected a proper list");
+    }
+    struct mita_vector *vector = (struct mita_vector *)gc_alloc(
+        sizeof(struct mita_vector) + sizeof(mita_value) * (size_t)len,
+        MITA_GC_VECTOR,
+        len);
+    vector->len = len;
+    current = value;
+    for (int64_t i = 0; i < len; i++) {
+        struct mita_cons *cons = (struct mita_cons *)(intptr_t)current.payload;
+        vector->items[i] = cons->car;
+        current = cons->cdr;
+    }
+    return make_tagged(MITA_TAG_VECTOR, (int64_t)(intptr_t)vector);
+}
+
 mita_value mita_car(mita_value v) {
     if (v.tag != MITA_TAG_CONS) {
         return mita_nil();
@@ -487,6 +600,19 @@ static int mita_equal(mita_value a, mita_value b) {
         struct mita_cons *ca = (struct mita_cons *)(intptr_t)a.payload;
         struct mita_cons *cb = (struct mita_cons *)(intptr_t)b.payload;
         return mita_equal(ca->car, cb->car) && mita_equal(ca->cdr, cb->cdr);
+    }
+    case MITA_TAG_VECTOR: {
+        struct mita_vector *va = (struct mita_vector *)(intptr_t)a.payload;
+        struct mita_vector *vb = (struct mita_vector *)(intptr_t)b.payload;
+        if (va->len != vb->len) {
+            return 0;
+        }
+        for (int64_t i = 0; i < va->len; i++) {
+            if (!mita_equal(va->items[i], vb->items[i])) {
+                return 0;
+            }
+        }
+        return 1;
     }
     default:
         return 0;
@@ -1625,6 +1751,18 @@ static void print_value(mita_value v, int display) {
         const struct mita_cons *c = (const struct mita_cons *)(intptr_t)v.payload;
         putchar('(');
         print_cons_body(c, display);
+        putchar(')');
+        break;
+    }
+    case MITA_TAG_VECTOR: {
+        struct mita_vector *vector = (struct mita_vector *)(intptr_t)v.payload;
+        fputs("#(", stdout);
+        for (int64_t i = 0; i < vector->len; i++) {
+            if (i > 0) {
+                putchar(' ');
+            }
+            print_value(vector->items[i], display);
+        }
         putchar(')');
         break;
     }
