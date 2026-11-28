@@ -178,7 +178,8 @@ mita sada odomu/sys.mita odomu/signal.mita app.mita -o app
 ## CLI COMMANDS
 Hilichurlian subcommands: `domu` (run files/expressions), `sada` (native
 build), `dada` (formatter), `tiga zido` (package init), `tiga tomo` (install
-dependencies), `tiga domu` (package run). `lsp` keeps its protocol name; no
+locked dependencies), `tiga movo` (update dependencies), `tiga tigasi` (list
+locked packages), `tiga domu` (package run). `lsp` keeps its protocol name; no
 English subcommand aliases.
 
 ## NATIVE BUILD (mita sada)
@@ -294,6 +295,10 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
   imports before executing anything. Independent files keep lexicographic order.
 - `movoin` resolves relative to the importing file, then the CWD, then
   `MITA_PATH`; circular imports are rejected with the full chain.
+- `mita.pkg` v2 is S-expression based. `tiga tomo` resolves transitive
+  dependencies to one version per package, verifies SHA-256 checksums, writes a
+  v2 `mita.lock`, and uses `index/<name>` + `packages/<name>/<version>/`
+  registries. Legacy line manifests are accepted; legacy registries are not.
 - ~~Self-hosted `riscv-builders` runner used in CI (non-standard)~~ → Now uses `ubuntu-latest`
 - `odomu.mita` uses Hilichurlian names for all library functions (not English);
 `odomu/seq.mita` adds `sitomo`, `mosiunta`, `tigatakekasi`, `tigadropkasi`,

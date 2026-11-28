@@ -192,6 +192,19 @@ For the 2026-11-28 cross-dialect review, see
 - [x] HTTPS static file server (VM and native)
 - [x] full `cargo test` green (631 tests)
 
+### R15. Package manager v2 core
+
+- [x] v2 S-expression `mita.pkg` with identity, paths, registry, dependencies
+- [x] transitive dependency resolution with one version per package
+- [x] path dependencies used in place
+- [x] SHA-256 package-directory checksums
+- [x] v2 `mita.lock` with source, checksum, and dependency names
+- [x] `index/<name>` + `packages/<name>/<version>/` registries
+- [x] legacy line manifests accepted; legacy flat registries rejected
+- [x] `tiga tomo` honors the lock; `tiga movo` updates it; `tiga tigasi` lists it
+- [ ] `add` / `remove` / `tree` / `vendor` / `publish`
+- [ ] sparse HTTP index and offline/frozen modes
+
 ## Execution rule
 
 Do not start R(n+1) before R(n) has permanent tests and a green full suite,

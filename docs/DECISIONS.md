@@ -279,10 +279,16 @@ and the roadmap, write it down here, and continue.
 - `--sandbox` is a coarse capability switch: FFI, shell, filesystem, environment
   writes, and socket creation are blocked with a clean `sandbox` error. It is
   not a per-path or per-host policy engine.
-- `mita.pkg` is a line-oriented manifest with `path`, `main`, `registry`, and
-  `dep` directives. `mita tiga tomo` resolves dependencies into
-  `.mita/packages` and writes `mita.lock`; `mita tiga domu` prepends manifest and
-  locked package paths to `MITA_PATH`.
+- `mita.pkg` v2 is an S-expression manifest with package identity, paths,
+  registry, dependencies, and path dependencies. The legacy line format is
+  still parsed. `mita tiga tomo` resolves transitive dependencies to one
+  version per package, verifies SHA-256 checksums, writes a v2 `mita.lock`, and
+  installs into `.mita/packages`. `tiga tomo` keeps locked versions when they
+  still satisfy the manifest; `tiga movo` re-resolves and rewrites the lock;
+  `tiga tigasi` lists locked packages. `mita tiga domu` prepends manifest,
+  locked registry, and locked path dependencies to `MITA_PATH`. V2 registries use
+  `index/<name>` plus `packages/<name>/<version>/`; the old flat registry
+  layout is intentionally unsupported.
 - Deferred phases are recorded in `docs/NEXT.md`; they must not silently
   change VM semantics when they resume.
 - Internal defines are `(sada ...)` blocks inside `in`; they desugar to

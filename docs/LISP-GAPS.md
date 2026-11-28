@@ -43,12 +43,12 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 | Object system | ❌ structs only | ✅ CLOS | ❌ (records only) | ✅ protocols/multimethods | ✅ classes/mixins |
 | Persistent/lazy collections | ❌ mutable vectors/hash | ❌ (library) | ❌ | ✅ persistent + lazy | ✅ immutable collections |
 | Concurrency | ⚠️ fork-based `sys_spawn` | ⚠️ implementation-specific | ⚠️ libraries | ✅ atoms/refs/agents/STM | ✅ threads/places |
-| Module/package system | ⚠️ `tigasada` + minimal `mita tiga` | ✅ packages + ASDF/Quicklisp | ✅ libraries | ✅ namespaces + deps.edn | ✅ modules + package manager |
+| Module/package system | ⚠️ `tigasada` + v2 `mita tiga` core | ✅ packages + ASDF/Quicklisp | ✅ libraries | ✅ namespaces + deps.edn | ✅ modules + package manager |
 | Numeric tower | ⚠️ int/float/rational/complex/bignum, but fixed-width rationals | ✅ full tower | ✅ exact/inexact | ✅ ratios/bignums | ✅ full tower |
 | Reader extensibility | ❌ no reader macros | ✅ | ⚠️ limited | ✅ tagged literals/reader | ✅ reader extensions |
 | Native compilation | ⚠️ subset only | ✅ via implementations | ✅ via implementations | ❌ JVM | ✅ JIT/AOT |
 | FFI | ⚠️ 0–2 int/string args | ✅ full | ⚠️ implementation-specific | ✅ JNI | ✅ FFI |
-| Tooling | ⚠️ debugger/LSP/formatter, minimal package manager | ✅ mature | ⚠️ varies | ✅ mature | ✅ mature |
+| Tooling | ⚠️ debugger/LSP/formatter, v2 package core | ✅ mature | ⚠️ varies | ✅ mature | ✅ mature |
 
 ## 3. Where MITA is already competitive
 
@@ -71,13 +71,14 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 ### P0 — ecosystem and delivery blockers
 
-1. **Package manager is still a scaffold.**
-   `mita tiga` uses a line-oriented `mita.pkg`, resolves only direct
-   dependencies, copies package directories, and stores only `name version` in
-   `mita.lock`. There are no transitive dependencies, checksums, sparse index,
-   offline/frozen modes, `add/remove/update/tree/vendor`, or publish flow.
-   This is the largest gap relative to Cargo, Go modules, Quicklisp, and
-   Racket's package system.
+1. **Package manager core exists, but the ecosystem workflow is incomplete.**
+   `mita tiga` now has a v2 S-expression manifest, transitive resolution to one
+   version per package, SHA-256 checksums, a v2 lock graph, path dependencies,
+   and `index/<name>` + `packages/<name>/<version>/` registries. Still missing:
+   sparse HTTP index, offline/frozen modes, `add/remove/tree/vendor`, a
+   publish/search flow, and a registry server story. `tomo` pins existing
+   versions and `movo` updates them; `tigasi` lists the lock. This remains the
+   largest ecosystem gap relative to Cargo, Go modules, Quicklisp, and Racket.
 
 2. **Native parity is narrow.**
    The native backend does not support floats, chars, rationals, complex

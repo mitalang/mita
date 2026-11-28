@@ -44,7 +44,9 @@ fn pkg_init_creates_a_skeleton_and_refuses_to_overwrite() {
     let main = dir.join("main.mita");
     assert!(manifest.is_file());
     assert!(main.is_file());
-    assert!(std::fs::read_to_string(&manifest).unwrap().contains("path lib"));
+    let manifest_text = std::fs::read_to_string(&manifest).unwrap();
+    assert!(manifest_text.contains("(mita-package"), "{}", manifest_text);
+    assert!(manifest_text.contains("(paths \"lib\")"), "{}", manifest_text);
     let before = std::fs::read_to_string(&main).unwrap();
 
     let out = run(&["tiga", "zido", &path]);
@@ -124,14 +126,34 @@ fn pkg_errors_are_clean() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn write_package(registry: &std::path::Path, name: &str, version: &str, value: i64) {
-    let dir = registry.join(name).join(version);
+fn write_package_with_deps(
+    registry: &std::path::Path,
+    name: &str,
+    version: &str,
+    value: i64,
+    dependencies: &str,
+) {
+    let dir = registry.join("packages").join(name).join(version);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("a.mita"),
         format!("(tigasada a (sada ((value (muhe () {})))))", value),
     )
     .unwrap();
+    let checksum = mita::pkg::checksum_dir(&dir).unwrap();
+    let index = registry.join("index").join(name);
+    std::fs::create_dir_all(index.parent().unwrap()).unwrap();
+    let release = format!(
+        "(release\n  (version \"{}\")\n  (checksum \"{}\")\n  (dependencies {})\n)\n",
+        version, checksum, dependencies
+    );
+    let mut existing = std::fs::read_to_string(&index).unwrap_or_default();
+    existing.push_str(&release);
+    std::fs::write(index, existing).unwrap();
+}
+
+fn write_package(registry: &std::path::Path, name: &str, version: &str, value: i64) {
+    write_package_with_deps(registry, name, version, value, "");
 }
 
 #[test]
@@ -164,7 +186,8 @@ fn pkg_install_resolves_versions_and_run_uses_the_lock() {
     let text = stdout(&out);
     assert!(text.contains("installed liba 1.2.0"), "stdout: {text}");
     let lock = std::fs::read_to_string(project.join("mita.lock")).unwrap();
-    assert!(lock.contains("liba 1.2.0"), "lock: {lock}");
+    assert!(lock.contains("(name \"liba\")"), "lock: {lock}");
+    assert!(lock.contains("(version \"1.2.0\")"), "lock: {lock}");
 
     let out = run(&["tiga", "domu", &path]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
@@ -223,6 +246,180 @@ fn pkg_install_reports_registry_errors() {
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("needs a version requirement"),
+        "stderr: {}",
+        stderr(&out)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_v2_manifest_resolves_transitive_dependencies() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    write_package_with_deps(&registry, "libb", "1.0.0", 30, "");
+    write_package_with_deps(
+        &registry,
+        "liba",
+        "1.2.0",
+        12,
+        "(dep \"libb\" \"^1.0.0\")",
+    );
+
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package\n  (name \"app\")\n  (version \"0.1.0\")\n  (main \"app.mita\")\n  (registry \"{}\")\n  (dependencies (dep \"liba\" \"^1.0.0\")))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(project.join("app.mita"), "(movoin \"a.mita\")\n(a/value)\n").unwrap();
+
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("liba"), "stdout: {}", stdout(&out));
+    assert!(stdout(&out).contains("libb"), "stdout: {}", stdout(&out));
+
+    let lock = std::fs::read_to_string(project.join("mita.lock")).unwrap();
+    assert!(lock.contains("(name \"liba\")"), "lock: {lock}");
+    assert!(lock.contains("(name \"libb\")"), "lock: {lock}");
+
+    let out = run(&["tiga", "domu", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "12");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_v2_rejects_checksum_mismatches() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    write_package(&registry, "liba", "1.2.0", 12);
+
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package\n  (name \"app\")\n  (version \"0.1.0\")\n  (registry \"{}\")\n  (dependencies (dep \"liba\" \"^1.0.0\")))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        registry.join("packages/liba/1.2.0/a.mita"),
+        "(tigasada a (sada ((value (muhe () 999)))))",
+    )
+    .unwrap();
+
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("checksum mismatch"),
+        "stderr: {}",
+        stderr(&out)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_tomo_keeps_the_lock_and_movo_updates_it() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    write_package(&registry, "liba", "1.2.0", 12);
+    write_package(&registry, "liba", "1.3.0", 13);
+
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package\n  (name \"app\")\n  (registry \"{}\")\n  (dependencies (dep \"liba\" \"^1.0.0\")))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("liba 1.3.0"), "stdout: {}", stdout(&out));
+
+    write_package(&registry, "liba", "1.4.0", 14);
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("liba 1.3.0"), "stdout: {}", stdout(&out));
+
+    let out = run(&["tiga", "movo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("liba 1.4.0"), "stdout: {}", stdout(&out));
+
+    let out = run(&["tiga", "tigasi", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("liba 1.4.0"), "stdout: {}", stdout(&out));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_v2_path_dependency_runs_without_copying() {
+    let dir = tempdir();
+    let package = dir.join("lib/foo");
+    std::fs::create_dir_all(&package).unwrap();
+    std::fs::write(
+        package.join("mita.pkg"),
+        "(mita-package\n  (name \"foo\")\n  (version \"0.1.0\"))\n",
+    )
+    .unwrap();
+    std::fs::write(
+        package.join("a.mita"),
+        "(sada ((value (muhe () 42))))\n",
+    )
+    .unwrap();
+
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        "(mita-package\n  (name \"app\")\n  (main \"app.mita\")\n  (dependencies (dep \"foo\" (path \"../lib/foo\"))))\n",
+    )
+    .unwrap();
+    std::fs::write(project.join("app.mita"), "(movoin \"a.mita\")\n(value)\n").unwrap();
+
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let lock = std::fs::read_to_string(project.join("mita.lock")).unwrap();
+    assert!(lock.contains("path+"), "lock: {lock}");
+
+    let out = run(&["tiga", "domu", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert_eq!(stdout(&out).trim(), "42");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_v2_rejects_old_registry_layout() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    let old = registry.join("liba").join("1.0.0");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("a.mita"), "(tigasada a (sada ((value (muhe () 1)))))").unwrap();
+
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package\n  (name \"app\")\n  (registry \"{}\")\n  (dependencies (dep \"liba\" \"^1.0.0\")))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+
+    let out = run(&["tiga", "tomo", &project.display().to_string()]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("not found"),
         "stderr: {}",
         stderr(&out)
     );

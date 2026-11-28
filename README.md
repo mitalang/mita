@@ -65,7 +65,9 @@ CLI subcommands use Hilichurlian names:
 | `mita sada ...` | compile to a native Linux ELF |
 | `mita dada ...` | format source |
 | `mita tiga zido` | create a package |
-| `mita tiga tomo` | install package dependencies |
+| `mita tiga tomo` | install locked package dependencies |
+| `mita tiga movo` | update dependencies and rewrite the lock |
+| `mita tiga tigasi` | list locked packages |
 | `mita tiga domu` | run a package |
 | `mita lsp` | language server (protocol name) |
 
@@ -84,6 +86,8 @@ mita dada --check app.mita      # exit 1 if formatting differs
 mita dada -w app.mita lib.mita  # rewrite files in place
 mita tiga zido myproj           # create myproj/mita.pkg + main.mita
 mita tiga tomo myproj           # resolve deps from the registry into .mita/packages
+mita tiga movo myproj           # update deps and rewrite mita.lock
+mita tiga tigasi myproj         # list locked packages
 mita tiga domu myproj           # run the manifest main
 ```
 
@@ -123,16 +127,40 @@ mita tiga domu myproj           # run the manifest main
   Strings, character literals, line comments, and block comments are preserved
   verbatim. It reads stdin by default; `--check` reports files that would
   change, and `-w`/`--write` rewrites files in place.
-- `mita.pkg` is a line-oriented manifest: `path <dir>` adds an import search
-  path, `main <file>` selects the entry (default `main.mita`), `registry
-  <dir-or-url>` selects the package registry, and `dep <name> <requirement>`
-  declares a dependency. `tiga tomo` resolves versions to the highest match,
-  copies packages under `.mita/packages/<name>/<version>`, and writes
-  `mita.lock`. `tiga domu` adds manifest paths and locked package directories to
-  `MITA_PATH`, then exits after the program. Registries may be directories or
-  `http(s)://`/`file://` tarballs containing `<name>/<version>/...` at the top
-  level; `MITA_REGISTRY` supplies the default. Requirements accept `*`,
-  `1.2.3`, `=`, `^`, `~`, `<`, `<=`, `>`, and `>=`.
+- `mita.pkg` accepts a v2 S-expression manifest:
+
+  ```lisp
+  (mita-package
+    (name "app")
+    (version "0.1.0")
+    (main "main.mita")
+    (paths "lib")
+    (registry "path-or-url")
+    (dependencies
+      (dep "odomu" "^0.1.0")
+      (dep "local" (path "../local"))))
+  ```
+
+  The legacy line format (`path`, `main`, `registry`, `dep`) is still read.
+  `tiga tomo` resolves direct and transitive dependencies to one version per
+  package name, verifies SHA-256 checksums, copies registry packages under
+  `.mita/packages/<name>/<version>`, and writes a v2 `mita.lock` containing
+  sources, checksums, and dependency names. `tiga tomo` keeps locked versions
+  when they still satisfy the manifest; `tiga movo` re-resolves them. Path
+  dependencies are used in place. `tiga domu` adds manifest paths, locked registry directories, and
+  locked path dependencies to `MITA_PATH`, then exits after the program.
+
+  A v2 registry is a directory or `http(s)://`/`file://` tarball with:
+
+  ```text
+  index/<name>
+  packages/<name>/<version>/...
+  ```
+
+  `index/<name>` contains `(release (version "...") (checksum "sha256:...")
+  (dependencies ...))` forms. The old `<name>/<version>/...` registry layout is
+  intentionally not supported. `MITA_REGISTRY` supplies the default registry.
+  Requirements accept `*`, `1.2.3`, `=`, `^`, `~`, `<`, `<=`, `>`, and `>=`.
 
 ### Native builds
 

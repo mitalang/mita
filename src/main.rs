@@ -357,7 +357,9 @@ fn print_usage() {
          \x20 sada [build options] ...  compile sources to a native ELF\n\
          \x20 dada [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 tiga zido [dir]   create mita.pkg and main.mita\n\
-         \x20 tiga tomo [dir]   install manifest dependencies from MITA_REGISTRY\n\
+         \x20 tiga tomo [dir]   install locked manifest dependencies\n\
+         \x20 tiga movo [dir]   update dependencies and rewrite the lock\n\
+         \x20 tiga tigasi [dir] list locked packages\n\
          \x20 tiga domu [dir]   run the manifest main file\n\
          \x20 lsp                run the language server on stdin/stdout\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
@@ -613,10 +615,12 @@ fn handle_pkg(args: &[String]) -> Result<PkgAction, String> {
     match sub {
         "zido" => pkg_init(&dir),
         "tomo" => pkg_install(&dir),
+        "movo" => pkg_update(&dir),
         "domu" => pkg_run(&dir),
-        "" => Err("usage: mita tiga <zido|tomo|domu> [dir]".to_string()),
+        "tigasi" => pkg_list(&dir),
+        "" => Err("usage: mita tiga <zido|tomo|movo|domu|tigasi> [dir]".to_string()),
         other => Err(format!(
-            "unknown subcommand '{}' (expected zido, tomo, or domu)",
+            "unknown subcommand '{}' (expected zido, tomo, movo, domu, or tigasi)",
             other
         )),
     }
@@ -633,9 +637,16 @@ fn pkg_init(dir: &Path) -> Result<PkgAction, String> {
     if main.exists() {
         return Err(format!("{} already exists", main.display()));
     }
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().replace('"', "_"))
+        .unwrap_or_else(|| "app".to_string());
     std::fs::write(
         &manifest,
-        "# mita package manifest\npath lib\n# main main.mita\n# registry ~/.mita/registry\n# dep example ^1.0.0\n",
+        format!(
+            "; mita package manifest\n(mita-package\n  (name \"{}\")\n  (version \"0.1.0\")\n  (main \"main.mita\")\n  (paths \"lib\"))\n",
+            name
+        ),
     )
     .map_err(|err| format!("cannot write {}: {}", manifest.display(), err))?;
     std::fs::write(&main, "; main.mita\n(display \"hello from mita\")\n")
@@ -644,21 +655,59 @@ fn pkg_init(dir: &Path) -> Result<PkgAction, String> {
 }
 
 fn pkg_install(dir: &Path) -> Result<PkgAction, String> {
+    pkg_sync(dir, false)
+}
+
+fn pkg_update(dir: &Path) -> Result<PkgAction, String> {
+    pkg_sync(dir, true)
+}
+
+fn pkg_sync(dir: &Path, update: bool) -> Result<PkgAction, String> {
     let root = std::fs::canonicalize(dir)
         .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
     let manifest_path = root.join("mita.pkg");
     let manifest = mita::pkg::parse_manifest(&manifest_path)?;
-    let installed = mita::pkg::install(&root, &manifest)?;
+    let installed = if update {
+        mita::pkg::update(&root, &manifest)?
+    } else {
+        mita::pkg::install(&root, &manifest)?
+    };
     if installed.is_empty() {
         println!("no dependencies");
     } else {
         for package in installed {
+            let version = package
+                .version
+                .map(|version| version.to_string())
+                .unwrap_or_else(|| "path".to_string());
             println!(
                 "installed {} {} -> {}",
                 package.name,
-                package.version.to_string(),
+                version,
                 package.directory.display()
             );
+        }
+    }
+    Ok(PkgAction::InstallDone)
+}
+
+fn pkg_list(dir: &Path) -> Result<PkgAction, String> {
+    let root = std::fs::canonicalize(dir)
+        .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
+    let lock = mita::pkg::read_lock(&mita::pkg::lock_path(&root))?;
+    if lock.is_empty() {
+        println!("no locked packages");
+    } else {
+        for package in lock {
+            let version = package
+                .version
+                .map(|version| version.to_string())
+                .unwrap_or_else(|| "path".to_string());
+            let source = match &package.source {
+                mita::pkg::LockSource::Registry(path) => format!("registry {}", path),
+                mita::pkg::LockSource::Path(path) => format!("path {}", path.display()),
+            };
+            println!("{} {} {}", package.name, version, source);
         }
     }
     Ok(PkgAction::InstallDone)
@@ -686,22 +735,29 @@ fn pkg_run(dir: &Path) -> Result<PkgAction, String> {
         .map(|path| path.display().to_string())
         .collect::<Vec<_>>();
 
-    if !manifest.dependencies.is_empty() {
+    if !manifest.dependencies.is_empty() || !manifest.dev_dependencies.is_empty() {
         let lock = mita::pkg::read_lock(&mita::pkg::lock_path(&root))?;
         if lock.is_empty() {
             return Err(
                 "dependencies are not installed; run `mita tiga tomo` first".to_string(),
             );
         }
-        for (name, version) in lock {
-            let package = mita::pkg::installed_root(&root)
-                .join(&name)
-                .join(version.to_string());
+        for entry in lock {
+            let package = match &entry.source {
+                mita::pkg::LockSource::Registry(_) => {
+                    let version = entry.version.ok_or_else(|| {
+                        format!("installed package {} is missing a version", entry.name)
+                    })?;
+                    mita::pkg::installed_root(&root)
+                        .join(&entry.name)
+                        .join(version.to_string())
+                }
+                mita::pkg::LockSource::Path(path) => path.clone(),
+            };
             if !package.is_dir() {
                 return Err(format!(
-                    "installed package {} {} is missing; run `mita tiga tomo`",
-                    name,
-                    version.to_string()
+                    "installed package {} is missing; run `mita tiga tomo`",
+                    entry.name
                 ));
             }
             search.push(package.display().to_string());
