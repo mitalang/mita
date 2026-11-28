@@ -1045,53 +1045,30 @@ fn native_https_fileserver_serves_static_files() {
 }
 
 #[test]
-fn native_rejects_float_literals() {
+fn native_float_literals_and_arithmetic() {
     if !tools_available() {
         return;
     }
-    let dir = tempdir();
-    let src = dir.join("float.mita");
-    std::fs::write(&src, "1.5").unwrap();
-    let exe = dir.join("float");
-    let result = build_files(
-        &[src.display().to_string()],
-        &BuildOptions {
-            target: "x86_64-unknown-linux-gnu".into(),
-            output: exe,
-            emit_mlir: None,
-            keep_temps: false,
-        },
+    let out = run_program(
+        "(beru 1.5)
+         (beru (celi 1 2.5))
+         (beru (shato 1 1.0))
+         (beru (gusha 5.0 2))",
     );
-    let err = result.expect_err("expected native float error");
-    assert!(
-        err.contains("float literals"),
-        "unexpected error: {err}"
-    );
+    assert_eq!(out, "1.5\n3.5\nda\n2.5\nnil\n");
 }
 
 #[test]
-fn native_rejects_char_literals() {
+fn native_char_literals_print() {
     if !tools_available() {
         return;
     }
-    let dir = tempdir();
-    let src = dir.join("char.mita");
-    std::fs::write(&src, "#\\a").unwrap();
-    let exe = dir.join("char");
-    let result = build_files(
-        &[src.display().to_string()],
-        &BuildOptions {
-            target: "x86_64-unknown-linux-gnu".into(),
-            output: exe,
-            emit_mlir: None,
-            keep_temps: false,
-        },
+    let out = run_program(
+        "(beru #\\a)
+         (beru #\\space)
+         (beru #\\x41)",
     );
-    let err = result.expect_err("expected native char error");
-    assert!(
-        err.contains("char literals"),
-        "unexpected error: {err}"
-    );
+    assert_eq!(out, "#\\a\n#\\space\n#\\A\nnil\n");
 }
 
 #[test]

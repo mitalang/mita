@@ -133,6 +133,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R9.9: native HTTP helpers (`sys_read_http`, `sys_http_parse_request`, `sys_http_response`, URL/CLF helpers)
 - [x] R9.8: native macro expansion (`samasada`)
 - [x] R9.10: native conditions (`upano`/`platasi`/`plataunta`)
+- [x] R9.11: native float and char literals, promotion, equality, and printing
 - [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset
 

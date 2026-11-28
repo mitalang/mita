@@ -915,16 +915,16 @@ collection/live count.
 
 `mita sada` compiles MITA to a Linux ELF through MLIR/LLVM.
 
-Supported values are signed 64-bit integers, booleans, nil, strings, symbols,
-conses, and closures. Floats, chars, rationals, complex numbers, bignums,
-vectors, hash tables, bytevectors, structs, and ports are not available;
-float and char literals are rejected at build time.
+Supported values are signed 64-bit integers, floats, chars, booleans, nil,
+strings, symbols, conses, and closures. Rationals, complex numbers, bignums,
+vectors, hash tables, bytevectors, structs, and ports are not available.
 
 Supported syntax:
 
 - `plata` over integers, strings, symbols, booleans, nil, and conses;
 - `ka`, `dala`, `zido`, `in`, `movo`, `muhe`, `muhemovo`, `sada`, `sama`,
   `domusi`, `dalasi`, `platasi`, `plataunta`, `upano`;
+- float and char literals and numeric promotion are supported;
 - top-level macros are expanded before code generation.
 
 Native restrictions:

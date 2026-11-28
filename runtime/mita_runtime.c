@@ -326,6 +326,16 @@ mita_value mita_int(int64_t v) {
     return make_tagged(MITA_TAG_INT, v);
 }
 
+mita_value mita_float(double v) {
+    int64_t bits;
+    memcpy(&bits, &v, sizeof(bits));
+    return make_tagged(MITA_TAG_FLOAT, bits);
+}
+
+mita_value mita_char(int64_t codepoint) {
+    return make_tagged(MITA_TAG_CHAR, codepoint);
+}
+
 static mita_value make_string(int64_t tag, const char *data, int64_t len) {
     if (len < 0) {
         len = (int64_t)strlen(data);
@@ -386,19 +396,54 @@ static int64_t as_number(mita_value v, const char *op) {
     return v.payload;
 }
 
+static double as_double(mita_value v, const char *op) {
+    if (v.tag == MITA_TAG_INT) {
+        return (double)v.payload;
+    }
+    if (v.tag == MITA_TAG_FLOAT) {
+        double result;
+        memcpy(&result, &v.payload, sizeof(result));
+        return result;
+    }
+    char msg[128];
+    snprintf(msg, sizeof(msg), "%s: expected number, got tag %lld",
+             op, (long long)v.tag);
+    mita_panic(msg);
+}
+
+static int is_float_pair(mita_value a, mita_value b) {
+    return a.tag == MITA_TAG_FLOAT || b.tag == MITA_TAG_FLOAT;
+}
+
 mita_value mita_add(mita_value a, mita_value b) {
+    if (is_float_pair(a, b)) {
+        return mita_float(as_double(a, "add") + as_double(b, "add"));
+    }
     return mita_int(as_number(a, "add") + as_number(b, "add"));
 }
 
 mita_value mita_sub(mita_value a, mita_value b) {
+    if (is_float_pair(a, b)) {
+        return mita_float(as_double(a, "sub") - as_double(b, "sub"));
+    }
     return mita_int(as_number(a, "sub") - as_number(b, "sub"));
 }
 
 mita_value mita_mul(mita_value a, mita_value b) {
+    if (is_float_pair(a, b)) {
+        return mita_float(as_double(a, "mul") * as_double(b, "mul"));
+    }
     return mita_int(as_number(a, "mul") * as_number(b, "mul"));
 }
 
 mita_value mita_div(mita_value a, mita_value b) {
+    if (is_float_pair(a, b)) {
+        double y = as_double(b, "div");
+        if (y == 0.0) {
+            mita_panic("div: division by zero");
+        }
+        return mita_float(as_double(a, "div") / y);
+    }
     int64_t x = as_number(a, "div");
     int64_t y = as_number(b, "div");
     if (y == 0) {
@@ -416,6 +461,10 @@ static int string_equal(mita_value a, mita_value b) {
 /* Structural equality, matching the VM's shato. */
 static int mita_equal(mita_value a, mita_value b) {
     if (a.tag != b.tag) {
+        if ((a.tag == MITA_TAG_INT || a.tag == MITA_TAG_FLOAT) &&
+            (b.tag == MITA_TAG_INT || b.tag == MITA_TAG_FLOAT)) {
+            return as_double(a, "eq") == as_double(b, "eq");
+        }
         return 0;
     }
     switch (a.tag) {
@@ -423,7 +472,14 @@ static int mita_equal(mita_value a, mita_value b) {
         return 1;
     case MITA_TAG_BOOL:
     case MITA_TAG_INT:
+    case MITA_TAG_CHAR:
         return a.payload == b.payload;
+    case MITA_TAG_FLOAT: {
+        double x, y;
+        memcpy(&x, &a.payload, sizeof(x));
+        memcpy(&y, &b.payload, sizeof(y));
+        return x == y;
+    }
     case MITA_TAG_STRING:
     case MITA_TAG_SYMBOL:
         return string_equal(a, b);
@@ -446,19 +502,23 @@ mita_value mita_ne(mita_value a, mita_value b) {
 }
 
 mita_value mita_lt(mita_value a, mita_value b) {
-    return mita_bool(as_number(a, "lt") < as_number(b, "lt"));
+    return mita_bool(is_float_pair(a, b) ? as_double(a, "lt") < as_double(b, "lt")
+                                         : as_number(a, "lt") < as_number(b, "lt"));
 }
 
 mita_value mita_gt(mita_value a, mita_value b) {
-    return mita_bool(as_number(a, "gt") > as_number(b, "gt"));
+    return mita_bool(is_float_pair(a, b) ? as_double(a, "gt") > as_double(b, "gt")
+                                         : as_number(a, "gt") > as_number(b, "gt"));
 }
 
 mita_value mita_le(mita_value a, mita_value b) {
-    return mita_bool(as_number(a, "le") <= as_number(b, "le"));
+    return mita_bool(is_float_pair(a, b) ? as_double(a, "le") <= as_double(b, "le")
+                                         : as_number(a, "le") <= as_number(b, "le"));
 }
 
 mita_value mita_ge(mita_value a, mita_value b) {
-    return mita_bool(as_number(a, "ge") >= as_number(b, "ge"));
+    return mita_bool(is_float_pair(a, b) ? as_double(a, "ge") >= as_double(b, "ge")
+                                         : as_number(a, "ge") >= as_number(b, "ge"));
 }
 
 int64_t mita_truthy(mita_value v) {
@@ -1467,16 +1527,61 @@ mita_value mita_symbol_to_string(mita_value value) {
 }
 
 mita_value mita_number_to_string(mita_value value) {
-    if (value.tag != MITA_TAG_INT) {
+    char buffer[64];
+    int len;
+    if (value.tag == MITA_TAG_INT) {
+        len = snprintf(buffer, sizeof(buffer), "%lld", (long long)value.payload);
+    } else if (value.tag == MITA_TAG_FLOAT) {
+        double number;
+        memcpy(&number, &value.payload, sizeof(number));
+        len = snprintf(buffer, sizeof(buffer), "%.17g", number);
+        if (len > 0 && !strchr(buffer, '.') && !strchr(buffer, 'e') && !strchr(buffer, 'E')) {
+            len += snprintf(buffer + len, sizeof(buffer) - (size_t)len, ".0");
+        }
+    } else {
         mita_panic("number->string: expected number");
     }
-    char buffer[32];
-    int len = snprintf(buffer, sizeof(buffer), "%lld", (long long)value.payload);
     return mita_string(buffer, len);
 }
 
 static void print_value(mita_value v, int display);
 static void print_cons_body(const struct mita_cons *c, int display);
+
+static void print_char_raw(uint32_t cp) {
+    if (cp < 0x80) {
+        putchar((int)cp);
+    } else if (cp < 0x800) {
+        putchar(0xC0 | (int)(cp >> 6));
+        putchar(0x80 | (int)(cp & 0x3F));
+    } else if (cp < 0x10000) {
+        putchar(0xE0 | (int)(cp >> 12));
+        putchar(0x80 | (int)((cp >> 6) & 0x3F));
+        putchar(0x80 | (int)(cp & 0x3F));
+    } else {
+        putchar(0xF0 | (int)(cp >> 18));
+        putchar(0x80 | (int)((cp >> 12) & 0x3F));
+        putchar(0x80 | (int)((cp >> 6) & 0x3F));
+        putchar(0x80 | (int)(cp & 0x3F));
+    }
+}
+
+static void print_char_literal(uint32_t cp) {
+    fputs("#\\", stdout);
+    switch (cp) {
+    case ' ': fputs("space", stdout); break;
+    case '\n': fputs("newline", stdout); break;
+    case '\t': fputs("tab", stdout); break;
+    case '\r': fputs("return", stdout); break;
+    case 0: fputs("nul", stdout); break;
+    case '\\': fputs("backslash", stdout); break;
+    default:
+        if (cp >= 0x20 && cp < 0x7F) {
+            putchar((int)cp);
+        } else {
+            printf("x%X", cp);
+        }
+    }
+}
 
 /* Matches Value's Display in src/vm/value.rs. `display` leaves strings
  * unquoted; write/print mode quotes them. */
@@ -1490,6 +1595,19 @@ static void print_value(mita_value v, int display) {
         break;
     case MITA_TAG_INT:
         printf("%lld", (long long)v.payload);
+        break;
+    case MITA_TAG_FLOAT: {
+        double number;
+        memcpy(&number, &v.payload, sizeof(number));
+        printf("%.17g", number);
+        break;
+    }
+    case MITA_TAG_CHAR:
+        if (display) {
+            print_char_raw((uint32_t)v.payload);
+        } else {
+            print_char_literal((uint32_t)v.payload);
+        }
         break;
     case MITA_TAG_STRING:
         if (!display) {

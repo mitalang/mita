@@ -20,6 +20,8 @@
 #define MITA_TAG_SYMBOL 4
 #define MITA_TAG_CONS 5
 #define MITA_TAG_CLOSURE 6
+#define MITA_TAG_FLOAT 7
+#define MITA_TAG_CHAR 8
 
 typedef struct {
     int64_t tag;
@@ -59,6 +61,8 @@ struct mita_closure {
 mita_value mita_nil(void);
 mita_value mita_bool(int64_t v);
 mita_value mita_int(int64_t v);
+mita_value mita_float(double v);
+mita_value mita_char(int64_t codepoint);
 mita_value mita_string(const char *data, int64_t len);
 mita_value mita_symbol(const char *data, int64_t len);
 mita_value mita_cons(mita_value car, mita_value cdr);

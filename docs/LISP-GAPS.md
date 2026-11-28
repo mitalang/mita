@@ -81,8 +81,8 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
    largest ecosystem gap relative to Cargo, Go modules, Quicklisp, and Racket.
 
 2. **Native parity is narrow.**
-   The native backend does not support floats, chars, rationals, complex
-   numbers, bignums, vectors, hash tables, bytevectors, structs, ports,
+   The native backend now supports floats and chars, but not rationals,
+   complex numbers, bignums, vectors, hash tables, bytevectors, structs, ports,
    `movoin`, `tigadala`, `zidodomu`, or modules. A full application can run in
    the VM and still be impossible to ship natively.
 

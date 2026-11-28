@@ -6,7 +6,7 @@
 //! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists) are
 //! built by calling the C runtime constructors.
 //!
-//! Scope: integer/string/quote literals, `celi/lata/kuzi/gusha`,
+//! Scope: integer/float/char/string/quote literals, `celi/lata/kuzi/gusha`,
 //! comparisons, `upa/lawa/kucha`, `ka`, `dala`, `zido`, `in`, `movo`,
 //! `plata`, `beru`, top-level sequencing, an automatic print of the final
 //! top-level result (mirroring the interpreter's `load()`), fixed-arity
@@ -37,6 +37,8 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_le(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_ge(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cons(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_float(f64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_char(i64) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_car(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cdr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_truthy(!llvm.struct<(i64, i64)>) -> i64",
@@ -637,6 +639,30 @@ impl<'a> FnCtx<'a> {
         self.emit_tagged(1, if v { 1 } else { 0 })
     }
 
+    fn emit_float(&mut self, v: f64) -> String {
+        let number = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.mlir.constant({:?} : f64) : f64\n",
+            number, v
+        ));
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_float({}) : (f64) -> {}\n",
+            result, number, VALUE_TY
+        ));
+        result
+    }
+
+    fn emit_char(&mut self, ch: char) -> String {
+        let code = self.emit_const_i64(ch as u32 as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_char({}) : (i64) -> {}\n",
+            result, code, VALUE_TY
+        ));
+        result
+    }
+
     /// nil / nya: `{ tag = 0, payload = 0 }`.
     fn emit_nil(&mut self) -> String {
         self.emit_tagged(0, 0)
@@ -745,14 +771,8 @@ impl<'a> FnCtx<'a> {
             Expr::Nil => Ok(self.emit_nil()),
             Expr::Atom(tok) => match tok.typ {
                 TokenType::Number => Ok(self.emit_int(tok.num)),
-                TokenType::Float => Err(format!(
-                    "native backend does not support float literals yet: {}",
-                    tok.text
-                )),
-                TokenType::Char => Err(format!(
-                    "native backend does not support char literals yet: {}",
-                    tok.text
-                )),
+                TokenType::Float => Ok(self.emit_float(tok.float)),
+                TokenType::Char => Ok(self.emit_char(tok.ch)),
                 TokenType::String => Ok(self.emit_string(&tok.text)),
                 _ => match tok.text.as_str() {
                     "nil" | "nya" | "da" | "nye" | "unu" | "du" | "unudu" | "dudu"
@@ -1648,14 +1668,8 @@ impl<'a> FnCtx<'a> {
             Expr::Nil => Ok(self.emit_nil()),
             Expr::Atom(tok) => match tok.typ {
                 TokenType::Number => Ok(self.emit_int(tok.num)),
-                TokenType::Float => Err(format!(
-                    "native backend does not support float literals yet: {}",
-                    tok.text
-                )),
-                TokenType::Char => Err(format!(
-                    "native backend does not support char literals yet: {}",
-                    tok.text
-                )),
+                TokenType::Float => Ok(self.emit_float(tok.float)),
+                TokenType::Char => Ok(self.emit_char(tok.ch)),
                 TokenType::String => Ok(self.emit_string(&tok.text)),
                 _ => Ok(self.constant_value(&tok.text)),
             },
