@@ -4,6 +4,9 @@ This is the persistent list of remaining work relative to mainstream Lisp
 dialects. Each phase should ship with permanent tests and, when useful, a
 design note under `docs/`.
 
+For the 2026-11-28 cross-dialect review, see
+[`LISP-GAPS.md`](LISP-GAPS.md).
+
 ## Done
 
 - [x] Type hints (`sama`) across tree/VM/native, erased at runtime
