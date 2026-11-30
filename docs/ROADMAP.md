@@ -111,6 +111,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.17: named restarts (`untamovodala`, `untamovo`) and `platamuhe` handler macro
 - [x] R7.18: arity-dispatched lambda (`muhedala`) and cons/atom predicate fix
 - [x] R7.19: integer/char `format` directives (`~d`, `~x`, `~o`, `~b`, `~c`)
+- [x] R7.20: POSIX regex capture groups (`regex-captures`)
 
 ### R8. Runtime scalability
 

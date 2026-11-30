@@ -919,3 +919,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `~d`, `~x`, `~o`, `~b` integer formatting
 - [x] `~c` character formatting
 - [x] tests for directives and type errors
+
+## R7.20 — regex captures (complete)
+
+- [x] `regex-captures` returns the full match plus capture groups
+- [x] unmatched groups are `nil`; no match returns `nil`
+- [x] permanent tests in `tests/regex_test.rs`

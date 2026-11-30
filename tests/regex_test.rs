@@ -91,3 +91,16 @@ fn regex_errors_are_clean() {
     let err = eval_vm_result("(regex-split \"x\")").expect_err("expected arity error");
     assert!(err.contains("arity"), "unexpected: {err}");
 }
+
+#[test]
+fn regex_captures_returns_full_match_and_groups() {
+    assert_eq!(
+        eval_vm("(regex-captures \"([0-9]+)-([a-z]+)\" \"x 123-abc y\")"),
+        "#(\"123-abc\" \"123\" \"abc\")"
+    );
+    assert_eq!(
+        eval_vm("(regex-captures \"([0-9]+)?(x)\" \"x\")"),
+        "#(\"x\" nil \"x\")"
+    );
+    assert_eq!(eval_vm("(regex-captures \"z\" \"abc\")"), "nil");
+}

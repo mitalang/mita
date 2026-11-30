@@ -74,8 +74,9 @@ and the roadmap, write it down here, and continue.
   rule (only `da`/`Bool(true)`). Native `domusi` is deferred.
 - Cons pairs are immutable. Mutable state uses vectors, structs, or hash tables;
   no `set-car!`/`set-cdr!` will be added to the core.
-- Regex uses the system POSIX ERE engine, whole-match APIs only; replacement
-  strings are literal (no capture expansion).
+- Regex uses the system POSIX ERE engine. `regex-captures` returns the full
+  match plus capture groups; replacement strings remain literal (no capture
+  expansion).
 - JSON objects are hash tables with string keys; arrays are vectors; `null`
   maps to nil. Stringify accepts proper lists, vectors, and string-keyed hash
   tables; object key order is unspecified.

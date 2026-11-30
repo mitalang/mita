@@ -217,7 +217,7 @@ pub fn register_all(vm: &mut VM) {
             "syscall", "sys_getpid", "sys_getppid", "sys_getuid", "sys_geteuid",
             "sys_getgid", "sys_getegid", "sys_kill", "sys_raise", "sys_sigaction",
             "sys_spawn", "sys_waitpid", "sys_wait_readable", "sys_read_http_timeout",
-            "regex-match?", "regex-find", "regex-replace", "regex-split",
+            "regex-match?", "regex-find", "regex-replace", "regex-split", "regex-captures",
         ] {
             vm.register_builtin(name, builtin_platform_unavailable);
         }
@@ -263,6 +263,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("values->list", builtin_values_to_list);
     vm.register_builtin("list->values", builtin_list_to_values);
     vm.register_builtin("values?", builtin_values_p);
+    vm.register_builtin("regex-captures", builtin_regex_captures);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -3684,6 +3685,67 @@ fn builtin_regex_find(_vm: &mut VM, args: &[Value]) -> Value {
         ),
         None => Value::Nil,
     }
+}
+
+#[cfg(unix)]
+fn regex_capture_count(pattern: &str) -> usize {
+    let mut count = 0;
+    let mut escaped = false;
+    let mut in_class = false;
+    for ch in pattern.chars() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match ch {
+            '\\' => escaped = true,
+            '[' => in_class = true,
+            ']' => in_class = false,
+            '(' if !in_class => count += 1,
+            _ => {}
+        }
+    }
+    count
+}
+
+#[cfg(unix)]
+fn builtin_regex_captures(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("regex-captures", "exactly 2 arguments", args.len());
+    }
+    let pattern = expect_string("regex-captures", &args[0]);
+    let text = expect_string("regex-captures", &args[1]);
+    let regex = compile_regex(pattern);
+    let c_text = CString::new(text)
+        .unwrap_or_else(|_| runtime_error("regex", "text contains NUL"));
+    let count = (regex_capture_count(pattern) + 1).min(10);
+    let mut matches = vec![unsafe { std::mem::zeroed::<libc::regmatch_t>() }; count];
+    let code = unsafe {
+        libc::regexec(
+            &regex.re,
+            c_text.as_ptr(),
+            count,
+            matches.as_mut_ptr(),
+            0,
+        )
+    };
+    if code != 0 {
+        return Value::Nil;
+    }
+    let bytes = text.as_bytes();
+    let mut captured = Vec::with_capacity(count);
+    for matched in matches {
+        if matched.rm_so < 0 || matched.rm_eo < matched.rm_so {
+            captured.push(Value::Nil);
+        } else {
+            let start = matched.rm_so as usize;
+            let end = matched.rm_eo as usize;
+            captured.push(Value::String(
+                String::from_utf8_lossy(&bytes[start..end]).into_owned().into(),
+            ));
+        }
+    }
+    Value::new_vector(captured)
 }
 
 #[cfg(unix)]

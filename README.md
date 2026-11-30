@@ -844,11 +844,15 @@ Load `odomu/test.mita` (the base library is embedded), then use:
 ```lisp
 (regex-match? "^a.*z$" "abcz")       ; => da
 (regex-find "[0-9]+" "abc123def")    ; => "123"
+(regex-captures "([0-9]+)-([a-z]+)" "x 123-abc y")
+                                     ; => #("123-abc" "123" "abc")
 (regex-replace "[0-9]+" "a1b22c" "#") ; => "a#b#c"
 (regex-split "[,;]" "a,b;c")         ; => #("a" "b" "c")
 ```
 
 - Uses the system POSIX extended regular expression engine.
+- `regex-captures` returns a vector containing the full match followed by
+  capture groups; unmatched groups are `nil`, and no match returns `nil`.
 - `regex-replace` replaces every non-overlapping match with a literal string.
 - Invalid patterns and NUL-containing inputs raise clean `regex` errors.
 - Whole-match APIs only; capture groups are not exposed yet.

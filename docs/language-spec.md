@@ -1154,7 +1154,7 @@ logxor make-bytes mitotiga make-struct make-vector max min minusp mite
 mite_str mod number->string numberp numerator nyasi nyeshato oddp
 open-input-file open-input-string open-output-file open-output-string plusp
 port? pupu pupudomu pupueleka pupukuzi pupumani pupumovo pupusada random ratio
-rational? read read-char read-line real-part regex-find regex-match?
+rational? read read-char read-line real-part regex-captures regex-find regex-match?
 regex-replace regex-split round shato sqrt string->list string->symbol
 string-append string-downcase string-upcase string=? string_length string_ref
 struct-length struct-name struct-ref struct-set! struct? substring

@@ -163,6 +163,7 @@ mita sada odomu/sys.mita odomu/signal.mita app.mita -o app
 - `odomu/signal.mita`: `sigaction`
 - direct builtins: `syscall` (1–7 args), `sys_exit`
 - native C symbols: `mita_syscall`, `mita_getpid`, `mita_getppid`, `mita_getuid`, `mita_geteuid`, `mita_getgid`, `mita_getegid`, `mita_kill`, `mita_raise`, `mita_sys_exit`, `mita_sigaction`
+- regex: `regex-captures` returns the full match plus groups (VM only)
 - native FFI: `mita_ffi_int`, `mita_ffi_str` (`dlopen`/`dlsym`, 0-2 int/string args, handle cache); native linking adds `-ldl`
 - native strings: `mita_string_length_chars`, `mita_substring2/3`, `mita_string_eq`, `mita_string_to_symbol`, `mita_symbol_to_string`, `mita_number_to_string`, `mita_display`, `mita_write`
 - native sockets: `mita_sys_listen`, `mita_sys_accept`, `mita_sys_connect`, `mita_sys_read`, `mita_sys_write`, `mita_sys_close`, `mita_sys_peer_addr` (POSIX sockets, integer fds)
