@@ -177,6 +177,7 @@ MITA values are dynamically typed.
 | port | string/file input or output | port constructors |
 | closure | user function plus captured cells | `muhe`, `sada` |
 | builtin | primitive function value | builtin name |
+| values | zero or more results | `values` |
 
 ### 4.1 Truthiness
 
@@ -280,12 +281,25 @@ stack.
 `zido` binding positions support list and dotted patterns:
 
 ```lisp
-(zido (((a b) (values 1 2))) (vector a b))   ; => #(1 2)
+(zido (((a b) '(1 2))) (vector a b))   ; => #(1 2)
 (zido (((a . rest) '(1 2 3))) rest)          ; => (2 3)
 ```
 
-Missing elements bind to `nil`. `(values ...)` constructs the list used for
-destructuring.
+Missing elements bind to `nil`. Destructuring operates on ordinary lists;
+`(values ...)` is for multiple-value returns and is consumed by
+`call-with-values`/`receive`.
+
+### 5.7 Multiple values
+
+`(values ...)` returns zero, one, or more values. A single value is returned
+directly; zero or multiple values are wrapped in a `values` object.
+`(call-with-values producer consumer)` calls a zero-argument producer and
+applies `consumer` to the produced values. `values->list` and `list->values`
+convert between the two representations. The `receive` macro in
+`odomu.macros` binds multiple values without constructing a list.
+
+`values` objects are not conses; using one in a single-value context that
+expects a number, string, or list raises a type error.
 
 ## 6. Special forms
 
@@ -970,7 +984,7 @@ Supported builtins:
 
 Not supported natively: non-blocking HTTP helpers (`sys_set_nonblocking`,
 `sys_wait_readable`, `sys_read_http_timeout`), `sys_spawn`/`sys_waitpid`,
-environment and time helpers, JSON, regex,
+environment and time helpers, JSON, regex, multiple values,
 `string_ref`, `string->list`, `list->string`, `string-append`, and character
 operations.
 

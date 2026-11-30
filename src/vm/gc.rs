@@ -150,6 +150,15 @@ fn trace_value(value: &Value, marked: &mut HashSet<usize>) {
                 trace_value(value, marked);
             }
         }
+        Value::Values(items) => {
+            let address = Rc::as_ptr(items) as usize;
+            if !marked.insert(address) {
+                return;
+            }
+            for item in items.iter() {
+                trace_value(item, marked);
+            }
+        }
         Value::Bytes(_) | Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_) => {}
         Value::Nil
         | Value::Number(_)
@@ -309,6 +318,20 @@ impl GraphBuilder {
                     }
                     if let Some(child) = self.add_value(&pair.1) {
                         children.push(child);
+                    }
+                    self.adjacency[index] = children;
+                }
+                Some(index)
+            }
+            Value::Values(items) => {
+                let address = Rc::as_ptr(items) as usize;
+                let index = self.node(address)?;
+                if self.adjacency[index].is_empty() {
+                    let mut children = Vec::new();
+                    for item in items.iter() {
+                        if let Some(child) = self.add_value(item) {
+                            children.push(child);
+                        }
                     }
                     self.adjacency[index] = children;
                 }
@@ -552,6 +575,30 @@ impl SharedGraph {
                 }
                 if let Some(child) = self.add_value(&pair.1) {
                     children.push(child);
+                }
+                self.nodes[index].children = children;
+                self.enqueue(index);
+                Some(index)
+            }
+            Value::Values(items) => {
+                let address = Rc::as_ptr(items) as usize;
+                if let Some(&index) = self.index.get(&address) {
+                    self.enqueue(index);
+                    return Some(index);
+                }
+                let index = self.nodes.len();
+                self.nodes.push(SharedNode {
+                    address,
+                    children: Vec::new(),
+                    marked: false,
+                    queued: false,
+                });
+                self.index.insert(address, index);
+                let mut children = Vec::new();
+                for item in items.iter() {
+                    if let Some(child) = self.add_value(item) {
+                        children.push(child);
+                    }
                 }
                 self.nodes[index].children = children;
                 self.enqueue(index);

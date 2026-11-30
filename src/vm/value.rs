@@ -27,6 +27,7 @@ pub enum Value {
     FileOutputPort(Rc<RefCell<FileOutputPort>>),
     Closure(Rc<Closure>),
     Builtin(u16),
+    Values(Rc<Vec<Value>>),
 }
 
 #[derive(Clone)]
@@ -155,7 +156,7 @@ impl Value {
 
     pub fn is_truthy(&self) -> bool {
         match self {
-            Value::Bool(false) | Value::Nil => false,
+            Value::Bool(false) | Value::Nil | Value::Values(_) => false,
             _ => true,
         }
     }
@@ -247,6 +248,7 @@ impl Value {
             Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_) => "port",
             Value::Closure(_) => "closure",
             Value::Builtin(_) => "builtin",
+            Value::Values(_) => "values",
         }
     }
 }
@@ -352,6 +354,13 @@ impl fmt::Debug for Value {
             }
             Value::Closure(c) => write!(f, "<closure {}:u003e", c.func.name),
             Value::Builtin(idx) => write!(f, "<builtin {}:u003e", idx),
+            Value::Values(items) => {
+                write!(f, "#<values")?;
+                for item in items.iter() {
+                    write!(f, " {:?}", item)?;
+                }
+                write!(f, ">")
+            }
         }
     }
 }

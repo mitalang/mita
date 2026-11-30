@@ -37,7 +37,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 | Area | MITA | Common Lisp | Scheme R7RS | Clojure | Racket |
 |---|---|---|---|---|---|
 | Hygienic macros | ❌ non-hygienic `samasada` | ❌ non-hygienic | ✅ `syntax-rules` | ✅ mostly hygienic | ✅ hygienic |
-| Multiple values | ⚠️ `values` builds a list | ✅ `values`/`multiple-value-bind` | ✅ `values` | ⚠️ multiple arities, not values | ✅ |
+| Multiple values | ✅ `values`/`call-with-values`; missing `let-values`/`define-values` | ✅ `values`/`multiple-value-bind` | ✅ `values` | ⚠️ multiple arities, not values | ✅ |
 | First-class continuations | ❌ | ❌ | ✅ `call/cc` | ❌ | ✅ |
 | Conditions/restarts | ⚠️ `platasi`/`upano` only | ✅ conditions + restarts | ⚠️ exceptions/libraries | ⚠️ exceptions | ✅ |
 | Object system | ❌ structs only | ✅ CLOS | ❌ (records only) | ✅ protocols/multimethods | ✅ classes/mixins |
@@ -103,9 +103,9 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
    is manual. Scheme/Racket-style `syntax-rules` or a hygiene layer is the
    biggest single language gap.
 
-2. **Multiple values.** `values` builds a list; there is no
-   `call-with-values`, `let-values`, `define-values`, or true multiple-value
-   return. This affects standard-library compatibility and macro design.
+2. **Multiple values.** `values` and `call-with-values` are implemented, along
+   with `values->list`, `list->values`, and the `receive` macro. Still missing:
+   `let-values`, `let*-values`, and `define-values`.
 
 3. **Conditions and restarts.** `platasi`/`upano` is a useful exception
    mechanism, but Common Lisp-style handlers, restarts, and `handler-bind`
@@ -155,8 +155,9 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
    sparse index, `--locked`/`--offline`, then `add/remove/update/tree/vendor`.
 2. **Native core parity**: floats, chars, vectors, hash tables, bytevectors,
    structs, and ports; then `movoin`/module integration.
-3. **Multiple values + hygienic macros**: these unlock a large amount of
-   Scheme-style library and macro code.
+3. **Multiple-value binding + hygienic macros**: add `let-values`,
+   `let*-values`, and `define-values`, then a hygiene layer for `samasada`;
+   these unlock a large amount of Scheme-style library and macro code.
 4. **Module dependency manifest**: make standard-library dependencies explicit
    without breaking native builds, then allow symbol-level inference only where
    it is unambiguous.
@@ -169,6 +170,6 @@ MITA now has a credible Lisp runtime and a stronger delivery story than most
 small Lisps: a formal spec, embedded standard library, HTTP/TLS, native cross
 targets, debugger/profiler, and deterministic module loading. Relative to
 Common Lisp, Scheme, Clojure, and Racket, the largest remaining gaps are
-**hygienic macros, true multiple values, continuations/conditions, an object
+**hygienic macros, complete multiple-value binding, continuations/conditions, an object
 system, package management, and native coverage** — in that order of language
 impact, with package management and native parity as the main adoption blockers.

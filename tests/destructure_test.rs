@@ -55,35 +55,33 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 }
 
 #[test]
-fn values_builds_a_list() {
-    assert_eq!(eval_vm("(values 1 2 3)"), "(1 2 3)");
-    assert_eq!(eval_vm("(values)"), "nil");
-    assert_eq!(eval_vm("(values 1)"), "(1)");
+fn quoted_lists_destructure() {
+    assert_eq!(eval_vm("(zido (((a b) '(1 2))) (vector a b))"), "#(1 2)");
 }
 
 #[test]
 fn zido_destructures_lists_and_dotted_pairs() {
     assert_eq!(
-        eval_vm("(zido (((a b) (values 1 2))) (vector a b))"),
+        eval_vm("(zido (((a b) '(1 2))) (vector a b))"),
         "#(1 2)"
     );
     assert_eq!(
-        eval_vm("(zido (((a . rest) (values 1 2 3))) (vector a rest))"),
+        eval_vm("(zido (((a . rest) '(1 2 3))) (vector a rest))"),
         "#(1 (2 3))"
     );
     assert_eq!(
-        eval_vm("(zido (((a (b c)) (values 1 (values 2 3)))) (vector a b c))"),
+        eval_vm("(zido (((a (b c)) '(1 (2 3)))) (vector a b c))"),
         "#(1 2 3)"
     );
     assert_eq!(
-        eval_vm("(zido (((a b) (values 1))) (vector a b))"),
+        eval_vm("(zido (((a b) '(1))) (vector a b))"),
         "#(1 nil)"
     );
 }
 
 #[test]
 fn destructured_bindings_are_shared_cells() {
-    let source = "(zido (((a b) (values 1 2)))
+    let source = "(zido (((a b) '(1 2)))
       (zido ((f (muhe () (vector a b))))
         (in (movo a 9) (f))))";
     assert_eq!(eval_vm(source), "#(9 2)");

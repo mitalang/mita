@@ -475,9 +475,27 @@ p                     ; => #<point 1 9>
   local function plus an immediate call. Tail calls to `name` reuse the frame.
 - Ordinary `(zido ((var init)) body)` is unchanged.
 - Binding positions may be list/dotted patterns:
-  `(zido (((a b) (values 1 2))) ...)` binds `a=1`, `b=2`;
+  `(zido (((a b) '(1 2))) ...)` binds `a=1`, `b=2`;
   `(zido (((a . rest) lst)) ...)` binds the tail. Missing elements bind `nil`.
-- `(values a b ...)` builds the argument list; `(values)` is `nil`.
+- `(values a b ...)` returns multiple values, consumed by `call-with-values`/`receive`; `(values)` returns zero values. Destructuring uses ordinary lists (`tiga` or quoted lists).
+
+### Multiple values (VM)
+
+```lisp
+(call-with-values (muhe () (values 1 2))
+                  (muhe (a b) (celi a b)))   ; => 3
+(receive (a b) (muhe () (values 4 5))
+  (celi a b))                                ; => 9
+(values->list (values 1 2))                 ; => (1 2)
+```
+
+- `(values ...)` returns zero, one, or multiple values as a distinct `values`
+  object; a single value is returned directly.
+- `call-with-values` invokes a zero-argument producer and applies the consumer
+  to the produced values.
+- `receive` is an `odomu` macro for binding multiple values.
+- Multiple values are not ordinary lists; use `values->list` or `list->values`
+  when a list is required.
 
 ### Variadic parameters (VM)
 

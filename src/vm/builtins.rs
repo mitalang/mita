@@ -259,6 +259,10 @@ pub fn register_all(vm: &mut VM) {
     #[cfg(unix)]
     vm.register_builtin("sys_waitpid", builtin_sys_waitpid);
     vm.register_builtin("sys_tls_listen", builtin_sys_tls_listen);
+    vm.register_builtin("call-with-values", builtin_call_with_values);
+    vm.register_builtin("values->list", builtin_values_to_list);
+    vm.register_builtin("list->values", builtin_list_to_values);
+    vm.register_builtin("values?", builtin_values_p);
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {
@@ -649,6 +653,9 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         (String(a), String(b)) => a == b,
         (Symbol(a), Symbol(b)) => a == b,
         (Cons(a), Cons(b)) => values_eq(&a.0, &b.0) && values_eq(&a.1, &b.1),
+        (Values(a), Values(b)) => {
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_eq(x, y))
+        }
         (Vector(a), Vector(b)) => {
             if Rc::ptr_eq(a, b) {
                 return true;
@@ -3134,11 +3141,63 @@ fn builtin_eval(vm: &mut VM, args: &[Value]) -> Value {
 }
 
 fn builtin_values(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() == 1 {
+        return args[0].clone();
+    }
+    Value::Values(Rc::new(args.to_vec()))
+}
+
+fn builtin_call_with_values(vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 2 {
+        arity_error("call-with-values", "exactly 2 arguments", args.len());
+    }
+    let produced = vm.call_value(args[0].clone(), Vec::new());
+    let call_args = match produced {
+        Value::Values(values) => values.as_ref().clone(),
+        value => vec![value],
+    };
+    vm.call_value(args[1].clone(), call_args)
+}
+
+fn values_list(values: &[Value]) -> Value {
     let mut list = Value::Nil;
-    for arg in args.iter().rev() {
-        list = Value::Cons(Rc::new((arg.clone(), list)));
+    for value in values.iter().rev() {
+        list = Value::Cons(Rc::new((value.clone(), list)));
     }
     list
+}
+
+fn builtin_values_to_list(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("values->list", "exactly 1 argument", args.len());
+    }
+    match &args[0] {
+        Value::Values(values) => values_list(values),
+        value => values_list(std::slice::from_ref(value)),
+    }
+}
+
+fn builtin_list_to_values(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("list->values", "exactly 1 argument", args.len());
+    }
+    let mut values = Vec::new();
+    let mut current = args[0].clone();
+    while let Value::Cons(pair) = current {
+        values.push(pair.0.clone());
+        current = pair.1.clone();
+    }
+    if !current.is_nil() {
+        runtime_error("type", "list->values: expected a proper list");
+    }
+    Value::Values(Rc::new(values))
+}
+
+fn builtin_values_p(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.len() != 1 {
+        arity_error("values?", "exactly 1 argument", args.len());
+    }
+    Value::Bool(matches!(args[0], Value::Values(_)))
 }
 
 fn builtin_unix_time(_vm: &mut VM, args: &[Value]) -> Value {

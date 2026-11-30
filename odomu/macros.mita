@@ -35,3 +35,7 @@
      (ka (nyasi rest) '()
          (in (zido ((,var (lawa rest))) ,body)
              (loop (kucha rest))))))
+
+; receive: bind multiple values from a producer (SRFI-8 style)
+(samasada receive (formals producer body)
+  `(call-with-values ,producer (muhe ,formals ,body)))
