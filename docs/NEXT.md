@@ -899,3 +899,10 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `sadatiga` — top-level multiple-value definition (`define-values`)
 - [x] English `receive` macro removed; generated temporaries use `gensym`
 - [x] permanent tests in `tests/values_test.rs`
+
+## R7.17 — named restarts (complete)
+
+- [x] `untamovodala` establishes named restart clauses with arguments and `else`
+- [x] `untamovo` invokes the nearest matching restart
+- [x] `handler-case` renamed to `platamuhe`
+- [x] permanent tests in `tests/condition_test.rs`

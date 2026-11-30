@@ -1044,6 +1044,8 @@ returns the syntax tree to compile.
 - `kasi` / `nyekasi` / `kuzitomo` / `todo` are macros in `odomu.mita`, so they
   short-circuit. Their function definitions are retained for tree compatibility
   and first-class-value use.
+- `platamuhe`, `untamovo`, and `untamovodala` are condition/restart macros in
+  `odomu.mita`; they are VM-only.
 - `zidotiga`, `zidotigakucha`, and `sadatiga` are `odomu.mita` macros built on
   `call-with-values`; they are VM-only because native code has no multiple
   values.
@@ -1076,16 +1078,22 @@ returns the syntax tree to compile.
   errors are normal `RuntimeError`s and are catchable.
 - `(error? x)`, `(error-kind e)`, and `(error-message e)` inspect the
   `(error kind "message")` value.
-- `(handler-case body e handler)` is a convenience macro for
+- `(platamuhe body e handler)` is a convenience macro for
   `(platasi (muhe (e) handler) body)`.
+- `(untamovodala body (name (arg ...) clause ...) ...)` establishes named
+  restarts around `body` (`restart-case`).
+- `(untamovo 'name arg ...)` invokes the nearest matching restart, unwinding to
+  its `untamovodala` and running the clause body with the supplied arguments.
+- An optional `(else body ...)` clause in `untamovodala` runs when no restart
+  name matches.
 - Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
   one-argument closure. Captured locals follow M2 closure rules: `movo` inside
   the closure mutates the captured cell; the defining frame remains a snapshot.
 - At top level, `movo` inside a `platasi`/`plataunta` thunk can define a fresh global;
   inside a function it still only updates an existing global.
-- Conditions are a VM feature. The tree interpreter and native backend do not
-  support them yet, and there are no source spans/stack traces yet.
+- Conditions are supported in the VM and native backend; the tree interpreter
+  does not support them. Named restarts are VM-only macros.
 - The CLI prints runtime errors and continues the REPL instead of aborting.
 - Uncaught runtime errors and raises include a `stack:` section with MITA
   function names and `line:col` call sites.
@@ -1150,6 +1158,12 @@ Multiple-value macros:
 * `zidotiga` parallel multiple-value binding (`let-values`)
 * `zidotigakucha` sequential multiple-value binding (`let*-values`)
 * `sadatiga` top-level multiple-value definition (`define-values`)
+
+Condition/restart macros:
+
+* `platamuhe` body-first `platasi` (`handler-case`)
+* `untamovodala` establish named restarts (`restart-case`)
+* `untamovo` invoke a restart (`invoke-restart`)
 
 Sequence helpers (`odomu/seq.mita`):
 

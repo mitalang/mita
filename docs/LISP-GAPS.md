@@ -39,7 +39,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 | Hygienic macros | ⚠️ binder hygiene for `samasada` templates; no `syntax-rules` | ❌ non-hygienic | ✅ `syntax-rules` | ✅ mostly hygienic | ✅ hygienic |
 | Multiple values | ✅ `values`/`call-with-values`; `zidotiga`/`zidotigakucha`/`sadatiga` | ✅ `values`/`multiple-value-bind` | ✅ `values` | ⚠️ multiple arities, not values | ✅ |
 | First-class continuations | ❌ | ❌ | ✅ `call/cc` | ❌ | ✅ |
-| Conditions/restarts | ⚠️ `platasi`/`upano` only | ✅ conditions + restarts | ⚠️ exceptions/libraries | ⚠️ exceptions | ✅ |
+| Conditions/restarts | ⚠️ `platasi`/`upano` + `untamovodala` restarts; no `handler-bind` | ✅ conditions + restarts | ⚠️ exceptions/libraries | ⚠️ exceptions | ✅ |
 | Object system | ❌ structs only | ✅ CLOS | ❌ (records only) | ✅ protocols/multimethods | ✅ classes/mixins |
 | Persistent/lazy collections | ❌ mutable vectors/hash | ❌ (library) | ❌ | ✅ persistent + lazy | ✅ immutable collections |
 | Concurrency | ⚠️ fork-based `sys_spawn` | ⚠️ implementation-specific | ⚠️ libraries | ✅ atoms/refs/agents/STM | ✅ threads/places |
@@ -109,9 +109,10 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
    `zidotiga` (parallel), `zidotigakucha` (sequential), and `sadatiga`
    (top-level definition).
 
-3. **Conditions and restarts.** `platasi`/`upano` is a useful exception
-   mechanism, but Common Lisp-style handlers, restarts, and `handler-bind`
-   semantics are absent.
+3. **Conditions and restarts.** `platasi`/`upano` covers unwinding handlers,
+   and `untamovodala`/`untamovo` add named restarts with arguments and `else`
+   clauses. Still missing: `handler-bind` (pre-unwind handlers), condition
+   objects with slots, and restart introspection.
 
 4. **Object model.** Structs are positional and mutable but have no
    inheritance, generics, protocols, or multimethods. Clojure/Racket/CL all
@@ -169,6 +170,6 @@ MITA now has a credible Lisp runtime and a stronger delivery story than most
 small Lisps: a formal spec, embedded standard library, HTTP/TLS, native cross
 targets, debugger/profiler, and deterministic module loading. Relative to
 Common Lisp, Scheme, Clojure, and Racket, the largest remaining gaps are
-**full macro hygiene (syntax-rules/syntax objects), continuations/conditions, an object
+**full macro hygiene (syntax-rules/syntax objects), full conditions/continuations, an object
 system, package management, and native coverage** — in that order of language
 impact, with package management and native parity as the main adoption blockers.

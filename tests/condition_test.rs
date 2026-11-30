@@ -372,9 +372,9 @@ fn error_accessors_inspect_structured_errors() {
 }
 
 #[test]
-fn handler_case_macro_wraps_platasi() {
+fn platamuhe_macro_wraps_platasi() {
     let source = format!(
-        "{}\n(handler-case (gusha 1 0) e (error-message e))",
+        "{}\n(platamuhe (gusha 1 0) e (error-message e))",
         include_str!("../odomu.mita")
     );
     assert_eq!(eval_vm(&source), "\"div 0\"");
@@ -490,4 +490,65 @@ fn guard_does_not_swallow_internal_rust_panics() {
     // zero-argument path to provoke a genuine Rust panic.
     let err = eval_vm_result("(platasi (muhe (e) 99) (lawa))").expect_err("expected internal panic");
     assert!(err.contains("index out of bounds"), "unexpected: {err}");
+}
+
+#[test]
+fn restart_case_returns_body_value_without_raising() {
+    let source = format!(
+        "{}\n(untamovodala 42 (use-value (v) v))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "42");
+}
+
+#[test]
+fn restart_case_invokes_named_restart_with_arguments() {
+    let source = format!(
+        "{}\n(untamovodala (untamovo 'use-value 7) \
+          (use-value (v) (celi v 1)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "8");
+}
+
+#[test]
+fn restart_case_uses_else_for_unknown_names() {
+    let source = format!(
+        "{}\n(untamovodala (untamovo 'missing 7) \
+          (use-value (v) v) (else 'fallback))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "fallback");
+}
+
+#[test]
+fn nested_restart_cases_rethrow_unknown_names() {
+    let source = format!(
+        "{}\n(untamovodala \
+          (untamovodala (untamovo 'outer 5) (inner (v) v)) \
+          (outer (v) (celi v 1)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "6");
+}
+
+#[test]
+fn restart_can_escape_a_platasi_handler() {
+    let source = format!(
+        "{}\n(untamovodala \
+          (platasi (muhe (e) (untamovo 'use-value 7)) (gusha 1 0)) \
+          (use-value (v) (celi v 1)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "8");
+}
+
+#[test]
+fn restart_clause_supports_empty_args_and_multiple_forms() {
+    let source = format!(
+        "{}\n(untamovodala (untamovo 'done) \
+          (done () (celi 1 1) 42))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "42");
 }

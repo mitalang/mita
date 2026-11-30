@@ -709,9 +709,20 @@ error kinds: `arity`, `division-by-zero`, `domain`, `error`, `ffi`, `format`,
 - Uncaught errors print `kind: message` and a `stack:` section with function
   names and `line:col` call sites.
 - The debugger additionally shows `file:line:col` for pauses and backtraces.
-- `handler-case` is an `odomu.mita` macro:
-  `(handler-case body var handler)` expands to
+- `platamuhe` is an `odomu.mita` macro:
+  `(platamuhe body var handler)` expands to
   `(platasi (muhe (var) handler) body)`.
+- `untamovodala` establishes named restarts around a body:
+  `(untamovodala body (name (arg ...) clause ...) ...)`.
+- `untamovo` invokes the nearest restart with a matching name:
+  `(untamovo 'name arg ...)`. It unwinds to the corresponding
+  `untamovodala`, runs that clause with the supplied arguments, and returns the
+  clause value.
+- An `(else body ...)` clause runs when no name matches. Without `else`, an
+  unmatched invocation continues unwinding.
+- Restarts are dynamic-exit only: they unwind to the restart point and do not
+  re-enter the abandoned computation. They are VM-only; the native backend does
+  not implement the `untamovodala`/`untamovo` macros.
 
 ## 10. Numeric semantics
 
@@ -842,8 +853,9 @@ Core list/function helpers include `lawakucha`, `lawakuchakucha`,
 `kasi`, `nyekasi`, `inusi`, and `indu`.
 
 `odomu/macros.mita` also defines the macros `kasi`, `nyekasi`, `kuzitomo`
-(short-circuit and), `todo` (short-circuit or), `handler-case`, and
-`tigadomu` (list iteration). In the VM, the macro definitions of `kasi` and
+(short-circuit and), `todo` (short-circuit or), `platamuhe`, and
+`tigadomu` (list iteration). Restart macros `untamovodala` and `untamovo`
+are also defined there. In the VM, the macro definitions of `kasi` and
 `nyekasi` take precedence in call position over the compatibility functions
 of the same name.
 

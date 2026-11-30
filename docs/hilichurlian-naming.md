@@ -82,6 +82,9 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | string map | `sadaberusi` | `sadaberu`（string）+ `si`（map） |
 | string for-each | `sadaberudomu` | `sadaberu` + `domu`（dance/iterate） |
 | guard | `platasi` | `plata`（shield）+ `si`（thing），保护者 |
+| handler-case | `platamuhe` | `plata`（shield）+ `muhe`（function），用函数保护 |
+| invoke-restart | `untamovo` | `unta`（after/back）+ `movo`（move），把控制移回重启点 |
+| restart-case | `untamovodala` | `untamovo` + `dala`（which），选择一个重启点 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
 | raise | `upano` | 上方向/飞起，抛出 |
 | module | `tigasada` | `tiga`（bundle）+ `sada`（solidify），固化的定义束 |
@@ -196,6 +199,7 @@ kuzi  -> kuzitomo
 - `make-hash-table` / `hash?` / `hash-set!` / `hash-ref` / `hash-has-key?` / `hash-delete!` / `hash-count` / `hash-keys` / `hash-values` → `mitotiga` / `mitotigasi` / `mitotigamovo` / `mitotigamito` / `mitotigamitosi` / `mitotigaika` / `mitotigamani` / `mitotigalawa` / `mitotigakucha`
 - `eq` / `eql` → 直接使用 `shato`
 - `receive` → `zidotiga`（并行多值绑定）；顺序版本用 `zidotigakucha`，顶层定义用 `sadatiga`
+- `handler-case` → `platamuhe`（body 在前的 `platasi`）
 - tree-only `list` / `apply` → 删除；`list` 用 `tiga`，`apply` 不再提供
 
 ## 保留英文

@@ -316,8 +316,11 @@ and the roadmap, write it down here, and continue.
 - Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
   unchanged in the VM.
 - Structured errors are `(error kind "message")` lists; `error?`,
-  `error-kind`, and `error-message` are the stable accessors. `handler-case`
-  is sugar for `platasi`.
+  `error-kind`, and `error-message` are the stable accessors. `platamuhe` is
+  sugar for `platasi` with the body first. `untamovodala` establishes named
+  restarts, and `untamovo` unwinds to the nearest matching restart; both are
+  macros over `platasi` with a tagged raise value, so restarts are dynamic-exit
+  only and VM-only.
 - Canonical keywords are Hilichurlian: `platashato`/`nyeplata`/`nyeplatatomo`,
   `zidokuzi`, `domusi`, `dalasi`, `tigadala`, `platasi`, `plataunta`, `upano`, `tigasada`,
   `movoin`, `valomovo`, `samasada`, `muhemovo`. Old English spellings are not

@@ -25,8 +25,8 @@
                    (ka ,v ,v ,(build (kucha xs))))))))))
     (build args)))
 
-; handler-case: platasi with a more conventional argument order
-(samasada handler-case (body var handler)
+; platamuhe: guard with a function (body-first platasi)
+(samasada platamuhe (body var handler)
   `(platasi (muhe (,var) ,handler) ,body))
 
 ; for: iterate over a list, binding var for each element
@@ -86,3 +86,44 @@
                         (tiga 'call-with-values producer
                               (tiga 'muhe 'args 'args))))
             (upa 'in binds)))))
+
+; untamovo: invoke the nearest restart with a name and optional arguments.
+(samasada untamovo args
+  `(upano (tiga '__mita_untamovo ,@args)))
+
+; untamovodala: establish named restarts around a body (restart-case).
+; Clauses are (name (arg ...) body ...); an (else body ...) clause is optional.
+(samasada untamovodala args
+  (zido ((body (lawa args))
+         (clauses (kucha args))
+         (err (gensym))
+         (body-of (muhe (forms)
+           (ka (nyasi (kucha forms))
+               (lawa forms)
+               (upa 'in forms))))
+         (build (muhe (clauses)
+           (ka (nyasi clauses)
+               '()
+               (zido ((clause (lawa clauses))
+                      (name (lawa clause)))
+                 (ka (shato name 'else)
+                     (upa (tiga 'else (body-of (kucha clause)))
+                          (build (kucha clauses)))
+                     (zido ((formals (lawa (kucha clause)))
+                            (cbody (kucha (kucha clause))))
+                       (upa (tiga (tiga name)
+                                  (tiga 'apply
+                                        (tiga 'muhe formals (body-of cbody))
+                                        (tiga 'kucha (tiga 'kucha err))))
+                            (build (kucha clauses))))))))))
+    `(platasi
+       (muhe (,err)
+         (ka (upasi ,err)
+             (dalasi (lawa ,err)
+               ((__mita_untamovo)
+                (dalasi (lawa (kucha ,err))
+                  ,@(build clauses)
+                  (else (upano ,err))))
+               (else (upano ,err)))
+             (upano ,err)))
+       ,body)))

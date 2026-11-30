@@ -108,6 +108,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.14: multiple values (`values`, `call-with-values`, `values->list`)
 - [x] R7.15: binder hygiene for `samasada` quasiquote templates
 - [x] R7.16: Hilichurlian multiple-value binding (`zidotiga`, `zidotigakucha`, `sadatiga`)
+- [x] R7.17: named restarts (`untamovodala`, `untamovo`) and `platamuhe` handler macro
 
 ### R8. Runtime scalability
 
