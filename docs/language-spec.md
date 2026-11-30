@@ -1073,8 +1073,8 @@ mita lsp
   `tigasi` lists, `mitosi` searches the registry, `valomovo` publishes to a
   local registry, and `domu` runs.
 - `lsp` is the Language Server Protocol server. It supports document sync,
-  diagnostics, completion, hover, go-to-definition, references, and rename for
-  the current document.
+  diagnostics, completion, hover, go-to-definition, references, and rename.
+  Navigation spans all open documents.
 - `-e <expr>` evaluates and prints an expression.
 - `-sexpr` selects s-expression printing.
 - `-trace`/`--trace`, `-debug`/`--debug`, `-break`/`--break <line>`

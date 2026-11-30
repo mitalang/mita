@@ -115,6 +115,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.21: named block / early return (`untazido`)
 - [x] R11.8: registry search (`tiga mitosi`) and local publish (`tiga valomovo`)
 - [x] R15.1: LSP hover, definition, references, and rename
+- [x] R15.2: navigation across all open documents
 
 ### R8. Runtime scalability
 

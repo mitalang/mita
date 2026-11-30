@@ -138,8 +138,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
 - CLI test runner (the in-language `dadasada` runner already exists).
-- LSP workspace-wide rename/definitions across files (current navigation is
-  document-local).
+- LSP indexing of closed files on disk (open documents are indexed).
 - Broader FFI (more arguments, callbacks, structs, buffers).
 - Unicode normalization.
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.

@@ -946,3 +946,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
       checksummed release entry
 - [x] publishing rejects remote registries and path dependencies
 - [x] permanent tests in `tests/pkg_test.rs`
+
+## R15.2 — LSP open-document navigation (complete)
+
+- [x] definition/references/rename search every open document
+- [x] workspace edits include all matching open documents
+- [x] permanent tests in `tests/lsp_test.rs`

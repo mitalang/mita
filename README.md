@@ -111,7 +111,7 @@ mita tiga domu myproj           # run the manifest main
   shared-memory thread API.
 - `mita lsp` speaks JSON-RPC over stdio: initialize/shutdown, full document
   sync, parser/paren diagnostics, completion, hover, go-to-definition,
-  references, and rename for the current document.
+  references, and rename. Navigation spans all open documents.
 - `--debug` starts the bytecode debugger and pauses at the first instruction.
   `--break <line>` adds a source-line breakpoint. Debug pauses and backtraces
   show `file:line:col`, including functions loaded through `movoin`. Debugger commands: `c`/`continue`,

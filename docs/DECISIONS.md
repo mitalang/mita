@@ -147,9 +147,9 @@ and the roadmap, write it down here, and continue.
   printed. Commands use stdin and diagnostics use stderr to keep stdout clean.
 - The LSP server is dependency-free: JSON-RPC over stdio with full-document
   sync, structural/parser diagnostics, static keyword/builtin completion, and
-  document-local hover, definition, references, and rename. It does not yet
-  index the workspace or implement incremental sync or UTF-16 position mapping
-  beyond ASCII code units.
+  hover, definition, references, and rename across open documents. It does not
+  yet index closed files, incremental sync, or UTF-16 position mapping beyond
+  ASCII code units.
 - Cross-platform support is compile-first: Unix-only facilities (`syscall`,
   uid/gid, signals, fork/waitpid, poll-based socket waits, POSIX regex) are
   `#[cfg(unix)]`; non-Unix builds register stubs that raise a clean
@@ -324,9 +324,9 @@ and the roadmap, write it down here, and continue.
   fixed, dotted, and atom-rest clauses and is VM-only.
 - `untazido` is a named block built on restarts; `untamovo` returns from the
   nearest matching block. It is VM-only.
-- LSP navigation is document-local: hover, definition, references, and rename
-  parse the open document and match symbols textually. Workspace-wide indexing
-  remains future work.
+- LSP navigation parses all open documents and matches symbols textually.
+  Definition, references, and rename span open documents; closed files on disk
+  are not indexed yet.
 - Structured errors are `(error kind "message")` lists; `error?`,
   `error-kind`, and `error-message` are the stable accessors. `platamuhe` is
   sugar for `platasi` with the body first. `untamovodala` establishes named

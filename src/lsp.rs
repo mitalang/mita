@@ -848,18 +848,23 @@ impl Server {
     }
 
     fn definition(&self, params: &Json) -> Json {
-        let Some((uri, text, line, character)) = self.document_position(params) else {
+        let Some((_, text, line, character)) = self.document_position(params) else {
             return Json::Null;
         };
-        let occurrences = occurrences(&text);
-        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+        let document_occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let locations: Vec<Json> = definitions(&text)
-            .iter()
-            .filter(|definition| definition.text == occurrence.text)
-            .map(|definition| location_json(&uri, definition))
-            .collect();
+        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
+        documents.sort_by(|left, right| left.0.cmp(right.0));
+        let mut locations = Vec::new();
+        for (uri, source) in documents {
+            for definition in definitions(source) {
+                if definition.text == occurrence.text {
+                    locations.push(location_json(uri, &definition));
+                }
+            }
+        }
         if locations.is_empty() {
             Json::Null
         } else {
@@ -868,46 +873,56 @@ impl Server {
     }
 
     fn references(&self, params: &Json) -> Json {
-        let Some((uri, text, line, character)) = self.document_position(params) else {
+        let Some((_, text, line, character)) = self.document_position(params) else {
             return Json::Null;
         };
-        let occurrences = occurrences(&text);
-        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+        let document_occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let locations: Vec<Json> = occurrences
-            .iter()
-            .filter(|candidate| candidate.text == occurrence.text)
-            .map(|candidate| location_json(&uri, candidate))
-            .collect();
+        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
+        documents.sort_by(|left, right| left.0.cmp(right.0));
+        let mut locations = Vec::new();
+        for (uri, source) in documents {
+            for candidate in occurrences(source) {
+                if candidate.text == occurrence.text {
+                    locations.push(location_json(uri, &candidate));
+                }
+            }
+        }
         Json::Array(locations)
     }
 
     fn rename(&self, params: &Json) -> Json {
-        let Some((uri, text, line, character)) = self.document_position(params) else {
+        let Some((_, text, line, character)) = self.document_position(params) else {
             return Json::Null;
         };
         let Some(new_name) = params.get("newName").and_then(Json::as_str) else {
             return Json::Null;
         };
-        let occurrences = occurrences(&text);
-        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+        let document_occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let edits: Vec<Json> = occurrences
-            .iter()
-            .filter(|candidate| candidate.text == occurrence.text)
-            .map(|candidate| {
-                Json::Object(vec![
-                    ("range".into(), range_json(candidate)),
-                    ("newText".into(), Json::String(new_name.to_string())),
-                ])
-            })
-            .collect();
-        Json::Object(vec![(
-            "changes".into(),
-            Json::Object(vec![(uri, Json::Array(edits))]),
-        )])
+        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
+        documents.sort_by(|left, right| left.0.cmp(right.0));
+        let mut changes = Vec::new();
+        for (uri, source) in documents {
+            let edits: Vec<Json> = occurrences(source)
+                .iter()
+                .filter(|candidate| candidate.text == occurrence.text)
+                .map(|candidate| {
+                    Json::Object(vec![
+                        ("range".into(), range_json(candidate)),
+                        ("newText".into(), Json::String(new_name.to_string())),
+                    ])
+                })
+                .collect();
+            if !edits.is_empty() {
+                changes.push((uri.clone(), Json::Array(edits)));
+            }
+        }
+        Json::Object(vec![("changes".into(), Json::Object(changes))])
     }
 
     fn completion(&self, params: &Json) -> Json {

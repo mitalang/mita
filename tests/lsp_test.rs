@@ -207,3 +207,43 @@ fn hover_definition_references_and_rename() {
     server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
     assert_eq!(server.finish(), 0);
 }
+
+#[test]
+fn navigation_spans_open_documents() {
+    let mut server = Server::spawn();
+    initialize(&mut server);
+    server.send(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///lib.mita","languageId":"mita","version":1,"text":"(sada ((shared (muhe () 1))))"}}}"#,
+    );
+    let _ = server.recv();
+    server.send(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///use.mita","languageId":"mita","version":1,"text":"(shared)"}}}"#,
+    );
+    let _ = server.recv();
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":10,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///use.mita"},"position":{"line":0,"character":1}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("file:///lib.mita"), "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":11,"method":"textDocument/references","params":{"textDocument":{"uri":"file:///use.mita"},"position":{"line":0,"character":1}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("file:///lib.mita"), "{response}");
+    assert!(response.contains("file:///use.mita"), "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":12,"method":"textDocument/rename","params":{"textDocument":{"uri":"file:///use.mita"},"position":{"line":0,"character":1},"newName":"renamed"}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("file:///lib.mita"), "{response}");
+    assert!(response.contains("file:///use.mita"), "{response}");
+    assert!(response.contains("\"newText\":\"renamed\""), "{response}");
+
+    server.send(r#"{"jsonrpc":"2.0","id":13,"method":"shutdown","params":{}}"#);
+    let _ = server.recv();
+    server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    assert_eq!(server.finish(), 0);
+}
