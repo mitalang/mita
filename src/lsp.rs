@@ -7,8 +7,11 @@
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
 
+use crate::expr::Expr;
 use crate::parser::Parser;
+use crate::token::TokenType;
 
 pub fn run() -> Result<i32, String> {
     std::panic::set_hook(Box::new(|info| {
@@ -383,6 +386,306 @@ pub fn paren_message(source: &str) -> Option<String> {
         .map(|diag| format!("{}:{}: {}", diag.line, diag.col, diag.message))
 }
 
+#[derive(Clone)]
+struct Occurrence {
+    text: String,
+    line: usize,
+    start: usize,
+    end: usize,
+}
+
+fn token_occurrence(token: &crate::token::Token) -> Option<Occurrence> {
+    if token.typ != TokenType::Tiga {
+        return None;
+    }
+    let start = token.col.saturating_sub(1);
+    Some(Occurrence {
+        text: token.text.clone(),
+        line: token.line.saturating_sub(1),
+        start,
+        end: start + token.text.chars().count(),
+    })
+}
+
+fn atom_occurrence(expr: &Rc<Expr>) -> Option<Occurrence> {
+    match expr.as_ref() {
+        Expr::Atom(token) => token_occurrence(token),
+        _ => None,
+    }
+}
+
+fn parsed_forms(text: &str) -> Vec<Rc<Expr>> {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut parser = Parser::new(text);
+        let mut forms = Vec::new();
+        loop {
+            match parser.skip_space() {
+                '\n' => continue,
+                '\0' => break,
+                _ => {}
+            }
+            forms.push(parser.list());
+        }
+        forms
+    }));
+    result.unwrap_or_default()
+}
+
+fn collect_atoms(expr: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    match expr.as_ref() {
+        Expr::Atom(token) => {
+            if let Some(occurrence) = token_occurrence(token) {
+                out.push(occurrence);
+            }
+        }
+        Expr::Cons { lawa, kucha } => {
+            collect_atoms(lawa, out);
+            collect_atoms(kucha, out);
+        }
+        Expr::Nil => {}
+    }
+}
+
+fn collect_pattern(expr: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    match expr.as_ref() {
+        Expr::Atom(token) if token.typ == TokenType::Tiga => {
+            let text = token.text.as_str();
+            if text == "_"
+                || text.starts_with('&')
+                || matches!(
+                    text,
+                    "da" | "nye" | "nil" | "nya" | "unu" | "du" | "unudu" | "dudu" | "mani"
+                )
+            {
+                return;
+            }
+            if let Some(occurrence) = token_occurrence(token) {
+                out.push(occurrence);
+            }
+        }
+        Expr::Cons { lawa, kucha } => {
+            if let Some(head) = lawa.get_atom() {
+                if head.text == "plata" {
+                    return;
+                }
+                if head.text == "?" {
+                    if let Some(name) = kucha.lawa().get_atom() {
+                        if let Some(occurrence) = token_occurrence(&name) {
+                            out.push(occurrence);
+                        }
+                    }
+                    let sub = kucha.kucha();
+                    if !sub.is_nil() {
+                        collect_pattern(&sub.lawa(), out);
+                    }
+                    return;
+                }
+            }
+            collect_pattern(lawa, out);
+            collect_pattern(kucha, out);
+        }
+        _ => {}
+    }
+}
+
+fn collect_formals(expr: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    match expr.as_ref() {
+        Expr::Atom(token) if token.typ == TokenType::Tiga => {
+            if !token.text.starts_with('&') {
+                if let Some(occurrence) = token_occurrence(token) {
+                    out.push(occurrence);
+                }
+            }
+        }
+        Expr::Cons { .. } => {
+            let mut current = expr.clone();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                match lawa.as_ref() {
+                    Expr::Atom(token) if token.typ == TokenType::Tiga => {
+                        if !token.text.starts_with('&') {
+                            if let Some(occurrence) = token_occurrence(token) {
+                                out.push(occurrence);
+                            }
+                        }
+                    }
+                    _ => collect_pattern(lawa, out),
+                }
+                current = kucha.clone();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_bindings(bindings: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    let mut current = bindings.clone();
+    while let Expr::Cons { lawa, kucha } = current.as_ref() {
+        let binding = lawa.clone();
+        collect_pattern(&binding.lawa(), out);
+        let init = binding.kucha();
+        if !init.is_nil() {
+            collect_definitions(&init.lawa(), out);
+        }
+        current = kucha.clone();
+    }
+}
+
+fn collect_body(body: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    let mut current = body.clone();
+    while let Expr::Cons { lawa, kucha } = current.as_ref() {
+        collect_definitions(lawa, out);
+        current = kucha.clone();
+    }
+}
+
+fn collect_definitions(expr: &Rc<Expr>, out: &mut Vec<Occurrence>) {
+    let Expr::Cons { lawa, kucha } = expr.as_ref() else {
+        return;
+    };
+    let Some(head) = lawa.get_atom() else {
+        collect_definitions(lawa, out);
+        collect_definitions(kucha, out);
+        return;
+    };
+    match head.text.as_str() {
+        "sada" => {
+            let mut current = kucha.lawa();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                let definition = lawa.clone();
+                if let Some(occurrence) = atom_occurrence(&definition.lawa()) {
+                    out.push(occurrence);
+                }
+                collect_definitions(&definition.kucha().lawa(), out);
+                current = kucha.clone();
+            }
+        }
+        "samasada" => {
+            if let Some(occurrence) = atom_occurrence(&kucha.lawa()) {
+                out.push(occurrence);
+            }
+        }
+        "muhe" => {
+            collect_formals(&kucha.lawa(), out);
+            collect_body(&kucha.kucha(), out);
+        }
+        "zido" => {
+            let args = kucha.clone();
+            let first = args.lawa();
+            if first.get_atom().is_some() {
+                if let Some(occurrence) = atom_occurrence(&first) {
+                    out.push(occurrence);
+                }
+                let rest = args.kucha();
+                collect_bindings(&rest.lawa(), out);
+                collect_body(&rest.kucha(), out);
+            } else {
+                collect_bindings(&first, out);
+                collect_definitions(&args.kucha().lawa(), out);
+            }
+        }
+        "zidokuzi" => {
+            collect_bindings(&kucha.lawa(), out);
+            collect_definitions(&kucha.kucha().lawa(), out);
+        }
+        "zidodomu" => {
+            let mut current = kucha.lawa();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                let binding = lawa.clone();
+                collect_pattern(&binding.lawa(), out);
+                let rest = binding.kucha();
+                if let Expr::Cons { lawa, kucha } = rest.as_ref() {
+                    collect_definitions(lawa, out);
+                    if let Expr::Cons { lawa, .. } = kucha.as_ref() {
+                        collect_definitions(lawa, out);
+                    }
+                }
+                current = kucha.clone();
+            }
+            let after = kucha.kucha();
+            collect_definitions(&after.lawa(), out);
+            collect_body(&after.kucha(), out);
+        }
+        "tigadala" => {
+            collect_definitions(&kucha.lawa(), out);
+            let mut current = kucha.kucha();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                let clause = lawa.clone();
+                let is_default = clause
+                    .lawa()
+                    .get_atom()
+                    .map(|token| matches!(token.text.as_str(), "else" | "plata"))
+                    .unwrap_or(false);
+                if !is_default && !clause.is_atom() {
+                    collect_pattern(&clause.lawa(), out);
+                }
+                collect_body(&clause.kucha(), out);
+                current = kucha.clone();
+            }
+        }
+        "movo" => {
+            let mut current = kucha.clone();
+            while let Expr::Cons { lawa, kucha } = current.as_ref() {
+                if let Some(occurrence) = atom_occurrence(lawa) {
+                    out.push(occurrence);
+                }
+                current = kucha.clone();
+                if let Expr::Cons { lawa, kucha } = current.as_ref() {
+                    collect_definitions(lawa, out);
+                    current = kucha.clone();
+                }
+            }
+        }
+        "in" => collect_body(kucha, out),
+        _ => {
+            collect_definitions(lawa, out);
+            collect_definitions(kucha, out);
+        }
+    }
+}
+
+fn occurrences(text: &str) -> Vec<Occurrence> {
+    let mut out = Vec::new();
+    for form in parsed_forms(text) {
+        collect_atoms(&form, &mut out);
+    }
+    out
+}
+
+fn definitions(text: &str) -> Vec<Occurrence> {
+    let mut out = Vec::new();
+    for form in parsed_forms(text) {
+        collect_definitions(&form, &mut out);
+    }
+    out
+}
+
+fn occurrence_at(occurrences: &[Occurrence], line: usize, character: usize) -> Option<&Occurrence> {
+    occurrences.iter().find(|occurrence| {
+        occurrence.line == line
+            && occurrence.start <= character
+            && character <= occurrence.end
+    })
+}
+
+fn range_json(occurrence: &Occurrence) -> Json {
+    let start = Json::Object(vec![
+        ("line".into(), Json::Number(occurrence.line as f64)),
+        ("character".into(), Json::Number(occurrence.start as f64)),
+    ]);
+    let end = Json::Object(vec![
+        ("line".into(), Json::Number(occurrence.line as f64)),
+        ("character".into(), Json::Number(occurrence.end as f64)),
+    ]);
+    Json::Object(vec![("start".into(), start), ("end".into(), end)])
+}
+
+fn location_json(uri: &str, occurrence: &Occurrence) -> Json {
+    Json::Object(vec![
+        ("uri".into(), Json::String(uri.to_string())),
+        ("range".into(), range_json(occurrence)),
+    ])
+}
+
 struct Server {
     documents: std::collections::HashMap<String, String>,
     shutdown: bool,
@@ -418,6 +721,10 @@ impl Server {
                 "textDocument/completion" => {
                     ok_response(id, self.completion(&params))
                 }
+                "textDocument/hover" => ok_response(id, self.hover(&params)),
+                "textDocument/definition" => ok_response(id, self.definition(&params)),
+                "textDocument/references" => ok_response(id, self.references(&params)),
+                "textDocument/rename" => ok_response(id, self.rename(&params)),
                 _ => error_response(id, -32601, "method not found"),
             };
             write_message(writer, &response)?;
@@ -474,6 +781,133 @@ impl Server {
     ) -> Result<(), String> {
         let notification = diagnostics_notification(uri, diagnostics(text));
         write_message(writer, &notification)
+    }
+
+    fn document_position(&self, params: &Json) -> Option<(String, String, usize, usize)> {
+        let uri = params
+            .get("textDocument")
+            .and_then(|doc| doc.get("uri"))
+            .and_then(Json::as_str)?;
+        let text = self.documents.get(uri)?.clone();
+        let position = params.get("position")?;
+        let line = position.get("line").and_then(Json::as_i64)? as usize;
+        let character = position.get("character").and_then(Json::as_i64)? as usize;
+        Some((uri.to_string(), text, line, character))
+    }
+
+    fn hover(&self, params: &Json) -> Json {
+        let Some((_, text, line, character)) = self.document_position(params) else {
+            return Json::Null;
+        };
+        let occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+            return Json::Null;
+        };
+        let detail = if KEYWORDS.contains(&occurrence.text.as_str()) {
+            "special form"
+        } else if BUILTINS.contains(&occurrence.text.as_str()) {
+            "builtin"
+        } else if let Some(definition) = definitions(&text)
+            .into_iter()
+            .find(|definition| definition.text == occurrence.text)
+        {
+            return Json::Object(vec![
+                (
+                    "contents".into(),
+                    Json::Object(vec![
+                        ("kind".into(), Json::String("markdown".into())),
+                        (
+                            "value".into(),
+                            Json::String(format!(
+                                "`{}` - defined at {}:{}",
+                                occurrence.text,
+                                definition.line + 1,
+                                definition.start + 1
+                            )),
+                        ),
+                    ]),
+                ),
+                ("range".into(), range_json(occurrence)),
+            ]);
+        } else {
+            "symbol"
+        };
+        Json::Object(vec![
+            (
+                "contents".into(),
+                Json::Object(vec![
+                    ("kind".into(), Json::String("markdown".into())),
+                    (
+                        "value".into(),
+                        Json::String(format!("`{}` - {}", occurrence.text, detail)),
+                    ),
+                ]),
+            ),
+            ("range".into(), range_json(occurrence)),
+        ])
+    }
+
+    fn definition(&self, params: &Json) -> Json {
+        let Some((uri, text, line, character)) = self.document_position(params) else {
+            return Json::Null;
+        };
+        let occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+            return Json::Null;
+        };
+        let locations: Vec<Json> = definitions(&text)
+            .iter()
+            .filter(|definition| definition.text == occurrence.text)
+            .map(|definition| location_json(&uri, definition))
+            .collect();
+        if locations.is_empty() {
+            Json::Null
+        } else {
+            Json::Array(locations)
+        }
+    }
+
+    fn references(&self, params: &Json) -> Json {
+        let Some((uri, text, line, character)) = self.document_position(params) else {
+            return Json::Null;
+        };
+        let occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+            return Json::Null;
+        };
+        let locations: Vec<Json> = occurrences
+            .iter()
+            .filter(|candidate| candidate.text == occurrence.text)
+            .map(|candidate| location_json(&uri, candidate))
+            .collect();
+        Json::Array(locations)
+    }
+
+    fn rename(&self, params: &Json) -> Json {
+        let Some((uri, text, line, character)) = self.document_position(params) else {
+            return Json::Null;
+        };
+        let Some(new_name) = params.get("newName").and_then(Json::as_str) else {
+            return Json::Null;
+        };
+        let occurrences = occurrences(&text);
+        let Some(occurrence) = occurrence_at(&occurrences, line, character) else {
+            return Json::Null;
+        };
+        let edits: Vec<Json> = occurrences
+            .iter()
+            .filter(|candidate| candidate.text == occurrence.text)
+            .map(|candidate| {
+                Json::Object(vec![
+                    ("range".into(), range_json(candidate)),
+                    ("newText".into(), Json::String(new_name.to_string())),
+                ])
+            })
+            .collect();
+        Json::Object(vec![(
+            "changes".into(),
+            Json::Object(vec![(uri, Json::Array(edits))]),
+        )])
     }
 
     fn completion(&self, params: &Json) -> Json {
@@ -552,6 +986,10 @@ fn initialize_result() -> Json {
             "capabilities".into(),
             Json::Object(vec![
                 ("textDocumentSync".into(), Json::Number(1.0)),
+                ("hoverProvider".into(), Json::Bool(true)),
+                ("definitionProvider".into(), Json::Bool(true)),
+                ("referencesProvider".into(), Json::Bool(true)),
+                ("renameProvider".into(), Json::Bool(true)),
                 (
                     "completionProvider".into(),
                     Json::Object(vec![

@@ -161,3 +161,49 @@ fn exit_without_shutdown_returns_one() {
     server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
     assert_eq!(server.finish(), 1);
 }
+
+#[test]
+fn hover_definition_references_and_rename() {
+    let mut server = Server::spawn();
+    initialize(&mut server);
+    server.send(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///d.mita","languageId":"mita","version":1,"text":"(sada ((f (muhe (x) (celi x 1)))))\n(f 2)"}}}"#,
+    );
+    let _ = server.recv();
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///d.mita"},"position":{"line":1,"character":1}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("defined at 1:9"), "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///d.mita"},"position":{"line":1,"character":1}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("\"line\":0"), "{response}");
+    assert!(response.contains("\"character\":8"), "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/references","params":{"textDocument":{"uri":"file:///d.mita"},"position":{"line":1,"character":1},"context":{"includeDeclaration":true}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.matches("\"uri\"").count() >= 2, "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":6,"method":"textDocument/rename","params":{"textDocument":{"uri":"file:///d.mita"},"position":{"line":1,"character":1},"newName":"g"}}"#,
+    );
+    let response = server.recv();
+    assert!(response.matches("\"newText\":\"g\"").count() >= 2, "{response}");
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///d.mita"},"position":{"line":0,"character":22}}}"#,
+    );
+    let response = server.recv();
+    assert!(response.contains("builtin"), "{response}");
+
+    server.send(r#"{"jsonrpc":"2.0","id":8,"method":"shutdown","params":{}}"#);
+    let _ = server.recv();
+    server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    assert_eq!(server.finish(), 0);
+}

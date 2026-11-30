@@ -931,3 +931,10 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `untazido` named block / early return
 - [x] returns through `untamovo` with the nearest matching name
 - [x] permanent tests in `tests/condition_test.rs`
+
+## R15.1 — LSP navigation (complete)
+
+- [x] `textDocument/hover` with builtin/special-form/definition details
+- [x] `textDocument/definition` and `textDocument/references`
+- [x] `textDocument/rename` returning workspace edits
+- [x] permanent tests in `tests/lsp_test.rs`

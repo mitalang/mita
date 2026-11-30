@@ -1068,7 +1068,9 @@ mita lsp
 - `sada` builds a native Linux ELF.
 - `dada` formats source.
 - `tiga` manages packages; `zido` creates, `tomo` installs, `domu` runs.
-- `lsp` is the Language Server Protocol server.
+- `lsp` is the Language Server Protocol server. It supports document sync,
+  diagnostics, completion, hover, go-to-definition, references, and rename for
+  the current document.
 - `-e <expr>` evaluates and prints an expression.
 - `-sexpr` selects s-expression printing.
 - `-trace`/`--trace`, `-debug`/`--debug`, `-break`/`--break <line>`

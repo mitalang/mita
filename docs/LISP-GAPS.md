@@ -138,7 +138,8 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
 - Test runner and package publishing/search commands.
-- Richer LSP (definitions, references, rename, hover docs).
+- LSP workspace-wide rename/definitions across files (current navigation is
+  document-local).
 - Broader FFI (more arguments, callbacks, structs, buffers).
 - Unicode normalization.
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.
