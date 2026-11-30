@@ -132,12 +132,11 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 ### P2 — ergonomics and tooling
 
-- `loop`, `tagbody`/`go`. (`case-lambda` is available as `muhedala`,
-  `let-values`/`define-values` as `zidotiga`/`sadatiga`, and
-  `block`/`return-from` as `untazido`/`untamovo`.)
+- `tagbody`/`go`. (`loop` is covered by `domusi`, `zidodomu`, and `tigadomu`;
+  `case-lambda` is `muhedala`, `let-values`/`define-values` are `zidotiga`/
+  `sadatiga`, and `block`/`return-from` are `untazido`/`untamovo`.)
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
-- CLI test runner (the in-language `dadasada` runner already exists).
 - FFI callbacks, structs, and buffers (0–2 mixed and 3–4 integer arguments are
   supported).
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.
