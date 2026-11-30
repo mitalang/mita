@@ -32,6 +32,7 @@ pub fn eval_init() {
         m.insert("unta".to_string(), Context::unta_func as _);
         m.insert("abashato".to_string(), Context::aba_shato_func as _);
         m.insert("untashato".to_string(), Context::unta_shato_func as _);
+        m.insert("upasi".to_string(), Context::upasi_func as _);
         m.insert("shato".to_string(), Context::shato_func as _);
         m.insert("nyeshato".to_string(), Context::nye_shato_func as _);
         m.insert("gensym".to_string(), Context::gensym_func as _);
@@ -172,6 +173,10 @@ impl Context {
 
     pub fn nye_shato_func(&mut self, _name: Rc<Token>, expr: Rc<Expr>) -> Rc<Expr> {
         self.bool_func(expr, nye_shato)
+    }
+
+    pub fn upasi_func(&mut self, _name: Rc<Token>, expr: Rc<Expr>) -> Rc<Expr> {
+        truth_expr(matches!(expr.lawa().as_ref(), Expr::Cons { .. }))
     }
 
     pub fn shato_func(&mut self, _name: Rc<Token>, expr: Rc<Expr>) -> Rc<Expr> {

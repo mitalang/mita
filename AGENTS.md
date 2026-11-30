@@ -273,6 +273,7 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 | multiple-value definition | `sadatiga` | define-values |
 | body-first guard | `platamuhe` | handler-case |
 | named restart | `untamovodala` / `untamovo` | restart-case / invoke-restart |
+| arity-dispatched lambda | `muhedala` | case-lambda |
 
 ## NETWORKING & WEB SERVER
 - **Network library** (`odomu/net.mita`): `net_listen`, `net_accept`, `net_read`, `net_write`, `net_close`

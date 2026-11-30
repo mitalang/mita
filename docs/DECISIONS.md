@@ -315,6 +315,10 @@ and the roadmap, write it down here, and continue.
   lists are packed by the C runtime, not by MLIR loops.
 - Native MLIR symbols are sanitized (`-`/`?`/etc. become `_`); source names stay
   unchanged in the VM.
+- `upasi` is a real cons predicate in both the tree interpreter and VM; the
+  previous odomu definition incorrectly returned true for atoms.
+- `muhedala` is an odomu macro over a variadic `muhe` plus `apply`; it supports
+  fixed, dotted, and atom-rest clauses and is VM-only.
 - Structured errors are `(error kind "message")` lists; `error?`,
   `error-kind`, and `error-message` are the stable accessors. `platamuhe` is
   sugar for `platasi` with the body first. `untamovodala` establishes named

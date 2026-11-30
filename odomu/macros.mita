@@ -127,3 +127,55 @@
                (else (upano ,err)))
              (upano ,err)))
        ,body)))
+
+; muhedala: arity-dispatched lambda (case-lambda).
+; Clauses are (formals body ...); an atom formals clause matches any arity.
+(samasada muhedala clauses
+  (zido ((args (gensym))
+         (body-of (muhe (forms)
+           (ka (nyasi (kucha forms))
+               (lawa forms)
+               (upa 'in forms))))
+         (fixed-count (muhe (formals)
+           (ka (upasi formals)
+               (celi 1 (fixed-count (kucha formals)))
+               0)))
+         (proper? (muhe (formals)
+           (ka (upasi formals)
+               (proper? (kucha formals))
+               (nyasi formals))))
+         (build (muhe (clauses args)
+           (ka (nyasi clauses)
+               (tiga 'upano
+                     (tiga 'plata
+                           (tiga 'error 'arity "muhedala: no matching arity")))
+               (zido ((clause (lawa clauses))
+                      (formals (lawa clause))
+                      (body (kucha clause)))
+                 (ka (upasi formals)
+                     (ka (proper? formals)
+                         (tiga 'ka
+                               (tiga 'shato (tiga 'tigamani args)
+                                     (fixed-count formals))
+                               (tiga 'apply
+                                     (tiga 'muhe formals (body-of body))
+                                     args)
+                               (build (kucha clauses) args))
+                         (tiga 'ka
+                               (tiga 'abashato (fixed-count formals)
+                                     (tiga 'tigamani args))
+                               (tiga 'apply
+                                     (tiga 'muhe formals (body-of body))
+                                     args)
+                               (build (kucha clauses) args)))
+                     (ka (nyasi formals)
+                         (tiga 'ka
+                               (tiga 'shato (tiga 'tigamani args) 0)
+                               (tiga 'apply
+                                     (tiga 'muhe formals (body-of body))
+                                     args)
+                               (build (kucha clauses) args))
+                         (tiga 'apply
+                               (tiga 'muhe formals (body-of body))
+                               args))))))))
+    `(muhe ,args ,(build clauses args))))

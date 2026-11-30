@@ -488,3 +488,14 @@ fn test_type_hint_preserves_tail_calls() {
     c.eval_toplevel(p.list());
     assert_eq!(eval_with_context(&mut c, "(f 500)"), "1");
 }
+
+#[test]
+fn test_odomu_cons_predicates() {
+    let mut c = load_odomu();
+    assert_eq!(eval_with_context(&mut c, "(upasi '(1 2))"), "da");
+    assert_eq!(eval_with_context(&mut c, "(upasi '())"), "nye");
+    assert_eq!(eval_with_context(&mut c, "(upasi 'x)"), "nye");
+    assert_eq!(eval_with_context(&mut c, "(unusi 'x)"), "da");
+    assert_eq!(eval_with_context(&mut c, "(tigasi '())"), "da");
+    assert_eq!(eval_with_context(&mut c, "(tigasi 'x)"), "nye");
+}

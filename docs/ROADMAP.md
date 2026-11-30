@@ -109,6 +109,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.15: binder hygiene for `samasada` quasiquote templates
 - [x] R7.16: Hilichurlian multiple-value binding (`zidotiga`, `zidotigakucha`, `sadatiga`)
 - [x] R7.17: named restarts (`untamovodala`, `untamovo`) and `platamuhe` handler macro
+- [x] R7.18: arity-dispatched lambda (`muhedala`) and cons/atom predicate fix
 
 ### R8. Runtime scalability
 

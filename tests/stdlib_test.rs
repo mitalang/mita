@@ -150,3 +150,14 @@ fn vector_helpers() {
         "6"
     );
 }
+
+#[test]
+fn cons_atom_predicates() {
+    let mut vm = new_vm();
+    assert_eq!(eval(&mut vm, "(upasi '(1 2))"), "da");
+    assert_eq!(eval(&mut vm, "(upasi '())"), "nye");
+    assert_eq!(eval(&mut vm, "(upasi 'x)"), "nye");
+    assert_eq!(eval(&mut vm, "(unusi 'x)"), "da");
+    assert_eq!(eval(&mut vm, "(tigasi '())"), "da");
+    assert_eq!(eval(&mut vm, "(tigasi 'x)"), "nye");
+}

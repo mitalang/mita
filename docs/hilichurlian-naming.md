@@ -85,6 +85,7 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | handler-case | `platamuhe` | `plata`（shield）+ `muhe`（function），用函数保护 |
 | invoke-restart | `untamovo` | `unta`（after/back）+ `movo`（move），把控制移回重启点 |
 | restart-case | `untamovodala` | `untamovo` + `dala`（which），选择一个重启点 |
+| case-lambda | `muhedala` | `muhe`（function）+ `dala`（which），按参数个数选择函数体 |
 | unwind-protect | `plataunta` | `plata`（shield）+ `unta`（after），事后保护/清理 |
 | raise | `upano` | 上方向/飞起，抛出 |
 | module | `tigasada` | `tiga`（bundle）+ `sada`（solidify），固化的定义束 |

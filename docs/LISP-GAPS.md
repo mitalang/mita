@@ -132,7 +132,9 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 ### P2 — ergonomics and tooling
 
-- `loop`, `case-lambda`, `let-values`, `block`/`return-from`, `tagbody`/`go`.
+- `loop`, `block`/`return-from`, `tagbody`/`go`. (`case-lambda` is available
+  as the `muhedala` macro; `let-values`/`define-values` as `zidotiga`/
+  `sadatiga`.)
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
 - Test runner and package publishing/search commands.

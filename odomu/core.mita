@@ -96,12 +96,7 @@
   ; NEW: null predicate
   (nyasi (muhe (x) (shato x nya)))
 
-  ; NEW: upasi predicate (checks if x is a cons cell)
-  (upasi (muhe (x)
-    (dala ((shato x nya) nye)
-      (da (dala ((shato x '()) nye)
-        (da (dala ((shato x nil) nye)
-          (da da))))))))
+  ; upasi (cons predicate) is an elementary/VM builtin.
 
   ; NEW: unusi predicate (opposite of upasi)
   (unusi (muhe (x) (biat (upasi x))))

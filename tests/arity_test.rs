@@ -168,3 +168,39 @@ fn sama_keyword_errors_are_clean() {
         .expect_err("expected marker conflict");
     assert!(err.contains("&sama"), "unexpected: {err}");
 }
+
+#[test]
+fn muhedala_dispatches_by_arity() {
+    let source = format!(
+        "{}\n(movo f (muhedala (() 0) ((a) (celi a 1)) ((a b) (celi a b))))\n(tiga (f) (f 10) (f 10 20))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "(0 11 30)");
+}
+
+#[test]
+fn muhedala_supports_rest_and_dotted_clauses() {
+    let source = format!(
+        "{}\n(movo f (muhedala ((a) 'one) (args (tigamani args))))\n(movo g (muhedala ((a . rest) (tiga a rest))))\n(tiga (f 1) (f 1 2) (g 1 2 3))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "(one 2 (1 (2 3)))");
+}
+
+#[test]
+fn muhedala_no_matching_arity_raises_arity_error() {
+    let source = format!(
+        "{}\n(platasi (muhe (e) (lawa (kucha e))) ((muhedala ((a) a))))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "arity");
+}
+
+#[test]
+fn muhedala_clause_runs_multiple_body_forms() {
+    let source = format!(
+        "{}\n((muhedala ((a) (celi a 1) (celi a 2))) 10)",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "12");
+}

@@ -1049,6 +1049,10 @@ returns the syntax tree to compile.
 - `zidotiga`, `zidotigakucha`, and `sadatiga` are `odomu.mita` macros built on
   `call-with-values`; they are VM-only because native code has no multiple
   values.
+- `muhedala` is an `odomu.mita` arity-dispatched lambda macro
+  (`case-lambda`): clauses are `(formals body ...)`, and an atom `formals`
+  clause matches any arity. It expands to a variadic `muhe` using `apply` and
+  is VM-only.
 - `samasada` is top-level only. Macros cannot generate `sada` or `samasada`.
 - A literal tail such as `(a nyeplata b)` is indistinguishable from the reader
   form `(a . ,b)`; avoid literal `nyeplata` / `nyeplatatomo` symbols in a
@@ -1164,6 +1168,7 @@ Condition/restart macros:
 * `platamuhe` body-first `platasi` (`handler-case`)
 * `untamovodala` establish named restarts (`restart-case`)
 * `untamovo` invoke a restart (`invoke-restart`)
+* `muhedala` arity-dispatched lambda (`case-lambda`)
 
 Sequence helpers (`odomu/seq.mita`):
 

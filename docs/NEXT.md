@@ -906,3 +906,10 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `untamovo` invokes the nearest matching restart
 - [x] `handler-case` renamed to `platamuhe`
 - [x] permanent tests in `tests/condition_test.rs`
+
+## R7.18 — arity-dispatched lambda (complete)
+
+- [x] `muhedala` (`case-lambda`) with fixed, dotted, and rest clauses
+- [x] fix `upasi` to return false for atoms in the tree interpreter and VM
+- [x] permanent tests in `tests/arity_test.rs`, `tests/stdlib_test.rs`, and
+      `tests/eval_tests.rs`

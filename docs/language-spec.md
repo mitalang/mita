@@ -723,6 +723,11 @@ error kinds: `arity`, `division-by-zero`, `domain`, `error`, `ffi`, `format`,
 - Restarts are dynamic-exit only: they unwind to the restart point and do not
   re-enter the abandoned computation. They are VM-only; the native backend does
   not implement the `untamovodala`/`untamovo` macros.
+- `muhedala` is an `odomu.mita` arity-dispatched lambda:
+  `(muhedala ((a) body ...) ((a b) body ...) (args body ...))`. Fixed clauses
+  match their exact arity, dotted clauses match at least their fixed count, and
+  an atom `formals` clause matches any remaining arity. It expands to a
+  variadic `muhe` using `apply`; it is VM-only.
 
 ## 10. Numeric semantics
 
@@ -854,8 +859,8 @@ Core list/function helpers include `lawakucha`, `lawakuchakucha`,
 
 `odomu/macros.mita` also defines the macros `kasi`, `nyekasi`, `kuzitomo`
 (short-circuit and), `todo` (short-circuit or), `platamuhe`, and
-`tigadomu` (list iteration). Restart macros `untamovodala` and `untamovo`
-are also defined there. In the VM, the macro definitions of `kasi` and
+`tigadomu` (list iteration). Restart macros `untamovodala` and `untamovo`,
+and the arity-dispatch macro `muhedala`, are also defined there. In the VM, the macro definitions of `kasi` and
 `nyekasi` take precedence in call position over the compatibility functions
 of the same name.
 
