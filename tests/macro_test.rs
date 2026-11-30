@@ -514,3 +514,141 @@ fn odomu_todo_evaluates_short_circuit_operand_once() {
     );
     assert_eq!(eval_vm(&source), "1");
 }
+
+#[test]
+fn macro_binders_do_not_capture_user_names() {
+    let source = "(samasada with-temp (body) `(zido ((tmp 9)) ,body)) \
+                  (zido ((tmp 1)) (with-temp tmp))";
+    assert_eq!(eval_vm(source), "1");
+}
+
+#[test]
+fn macro_lambda_binders_do_not_capture_user_names() {
+    let source = "(samasada with-fn (body) \
+                    `(zido ((f (muhe (tmp) (celi tmp ,body)))) (f 1))) \
+                  (zido ((tmp 100)) (with-fn tmp))";
+    assert_eq!(eval_vm(source), "101");
+}
+
+#[test]
+fn macro_match_binders_do_not_capture_user_names() {
+    let source = "(samasada match-temp (v body) \
+                    `(tigadala ,v ((tmp) ,body) (else 0))) \
+                  (zido ((tmp 5)) (match-temp '(9) tmp))";
+    assert_eq!(eval_vm(source), "5");
+}
+
+#[test]
+fn macro_unquoted_targets_survive_movo() {
+    let source = "(samasada setit (v) `(zido ((v 0)) (movo ,v 42))) \
+                  (zido ((x 0)) (in (setit x) x))";
+    assert_eq!(eval_vm(source), "42");
+}
+
+#[test]
+fn macro_introduced_names_are_unique_across_macros() {
+    let source = "(samasada m1 () `(zido ((tmp 1)) (m2 tmp))) \
+                  (samasada m2 (x) `(zido ((tmp 2)) ,x)) \
+                  (m1)";
+    assert_eq!(eval_vm(source), "1");
+}
+
+#[test]
+fn user_supplied_binders_are_not_renamed() {
+    let source = "(samasada bind-it (name val body) `(zido ((,name ,val)) ,body)) \
+                  (bind-it x 7 x)";
+    assert_eq!(eval_vm(source), "7");
+}
+
+#[test]
+fn macro_binder_is_not_in_scope_in_its_initializer() {
+    let source = "(movo x 5) \
+                  (samasada m (body) `(zido ((x (celi x 1))) ,body)) \
+                  (m x)";
+    assert_eq!(eval_vm(source), "5");
+}
+
+#[test]
+fn macro_destructuring_binders_do_not_capture_user_names() {
+    let source = "(samasada with-pair (body) \
+                    `(zido (((tmp other) '(1 2))) ,body)) \
+                  (zido ((tmp 7)) (with-pair tmp))";
+    assert_eq!(eval_vm(source), "7");
+}
+
+#[test]
+fn macro_keyword_parameters_do_not_capture_user_names() {
+    let source = "(samasada kw (body) \
+                    `((muhe (&sama tmp) ,body) &tmp 9)) \
+                  (zido ((tmp 1)) (kw tmp))";
+    assert_eq!(eval_vm(source), "1");
+}
+
+#[test]
+fn macro_dotted_formals_stay_variadic() {
+    let source = "(samasada make-var () `(muhe (a . rest) (vector a rest))) \
+                  ((make-var) 1 2 3)";
+    assert_eq!(eval_vm(source), "#(1 (2 3))");
+}
+
+#[test]
+fn macro_letrec_binders_do_not_capture_user_names() {
+    let source = "(samasada with-rec (body) \
+                    `(zidokuzi ((tmp (muhe () 9))) ,body)) \
+                  (zido ((tmp 1)) (with-rec tmp))";
+    assert_eq!(eval_vm(source), "1");
+}
+
+#[test]
+fn macro_do_binders_do_not_capture_user_names() {
+    let source = "(samasada countdown (body) \
+                    `(zidodomu ((tmp 2 (lata tmp 1))) \
+                       ((shato tmp 0) ,body))) \
+                  (zido ((tmp 7)) (countdown tmp))";
+    assert_eq!(eval_vm(source), "7");
+}
+
+#[test]
+fn macro_local_sada_names_do_not_capture_user_names() {
+    let source = "(samasada with-local (body) \
+                    `(in (sada ((tmp (muhe () 9)))) ,body)) \
+                  (zido ((tmp 1)) (with-local tmp))";
+    assert_eq!(eval_vm(source), "1");
+}
+
+#[test]
+fn macro_match_type_binders_do_not_capture_user_names() {
+    let source = "(samasada match-any (v body) \
+                    `(tigadala ,v ((? tmp) ,body))) \
+                  (zido ((tmp 5)) (match-any 9 tmp))";
+    assert_eq!(eval_vm(source), "5");
+}
+
+#[test]
+fn macro_spliced_bindings_are_preserved() {
+    let source = "(samasada my-let (bindings body) `(zido (,@bindings) ,body)) \
+                  (my-let ((tmp 9)) tmp)";
+    assert_eq!(eval_vm(source), "9");
+}
+
+#[test]
+fn macro_spliced_bindings_do_not_mix_with_introduced_binders() {
+    let source = "(samasada my-let (bindings body) \
+                    `(zido ((tmp 1) ,@bindings) ,body)) \
+                  (zido ((tmp 5)) (my-let ((tmp 9)) tmp))";
+    assert_eq!(eval_vm(source), "9");
+}
+
+#[test]
+fn macro_spliced_match_clauses_are_preserved() {
+    let source = "(samasada matcher (v clauses) `(tigadala ,v ,@clauses)) \
+                  (matcher 2 ((1 'one) (2 'two)))";
+    assert_eq!(eval_vm(source), "two");
+}
+
+#[test]
+fn macro_underscore_binders_do_not_capture_user_names() {
+    let source = "(samasada with-ignore (body) `(zido ((_ 9)) ,body)) \
+                  (zido ((_ 1)) (with-ignore _))";
+    assert_eq!(eval_vm(source), "1");
+}

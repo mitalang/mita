@@ -551,9 +551,17 @@ validated syntactically but values are not checked. Valid tags are `mani`,
 (samasada name formals body ...)
 ```
 
-Defines a non-hygienic compile-time macro. Macro arguments are raw syntax
+Defines a binder-hygienic compile-time macro. Macro arguments are raw syntax
 trees. The macro body is evaluated in the tree interpreter and must return a
 syntax tree. Multiple body forms are sequenced like `in`.
+
+Binders written literally in a quasiquote template are alpha-renamed together
+with references to them in the same template: `muhe` formals, `zido`,
+`zidokuzi`, and `zidodomu` bindings, local `sada` names, and `tigadala`
+pattern bindings. `nyeplata` and `nyeplatatomo` regions are opaque, so user
+syntax passed as a macro argument is never renamed. Free identifiers in a
+template continue to resolve at the use site, and syntax built by calling list
+constructors at expansion time is not renamed.
 
 Macros are top-level or module-scoped; they cannot be nested inside a lambda
 or another macro body. A macro body may call top-level `sada` helpers and
@@ -631,7 +639,10 @@ Macros are expanded before special-form dispatch.
 - Macro arguments are unevaluated syntax trees.
 - `platashato`, `nyeplata`, and `nyeplatatomo` are available inside macro
   bodies.
-- Macros are non-hygienic; use `(gensym)` to avoid accidental capture.
+- Macros are binder-hygienic: binders introduced literally by a quasiquote
+  template are alpha-renamed with their references, without capturing user
+  syntax. Free identifiers and programmatically constructed syntax are not
+  renamed; use `(gensym)` for those cases.
 - `samasada` is top-level or module-scoped; its name cannot be a reserved
   special form.
 - Macros persist across files and REPL lines in one CLI session.

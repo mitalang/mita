@@ -15,7 +15,7 @@ MITA is no longer a toy reader/evaluator. The VM now has:
 - lexical closures with shared mutable cells, variadic/optional/keyword
   parameters, tail calls, named let, `zidokuzi`, `zidodomu`, and pattern
   matching;
-- non-hygienic `samasada` macros with quasiquote and `gensym`;
+- binder-hygienic `samasada` macros with quasiquote and `gensym`;
 - structured runtime errors with `platasi`/`plataunta`, plus a formal language
   specification in `docs/language-spec.md`;
 - modules (`tigasada`), imports (`movoin`), canonical-path caching, cycle
@@ -36,7 +36,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 | Area | MITA | Common Lisp | Scheme R7RS | Clojure | Racket |
 |---|---|---|---|---|---|
-| Hygienic macros | ❌ non-hygienic `samasada` | ❌ non-hygienic | ✅ `syntax-rules` | ✅ mostly hygienic | ✅ hygienic |
+| Hygienic macros | ⚠️ binder hygiene for `samasada` templates; no `syntax-rules` | ❌ non-hygienic | ✅ `syntax-rules` | ✅ mostly hygienic | ✅ hygienic |
 | Multiple values | ✅ `values`/`call-with-values`; missing `let-values`/`define-values` | ✅ `values`/`multiple-value-bind` | ✅ `values` | ⚠️ multiple arities, not values | ✅ |
 | First-class continuations | ❌ | ❌ | ✅ `call/cc` | ❌ | ✅ |
 | Conditions/restarts | ⚠️ `platasi`/`upano` only | ✅ conditions + restarts | ⚠️ exceptions/libraries | ⚠️ exceptions | ✅ |
@@ -99,9 +99,10 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 ### P1 — language expressiveness
 
-1. **Hygienic macros.** `samasada` is deliberately non-hygienic and `gensym`
-   is manual. Scheme/Racket-style `syntax-rules` or a hygiene layer is the
-   biggest single language gap.
+1. **Macro hygiene.** `samasada` now alpha-renames binders introduced by
+   quasiquote templates, which prevents a macro's temporary names from
+   capturing user syntax. Still missing: `syntax-rules`, syntax objects, and
+   renaming of free identifiers at the definition site.
 
 2. **Multiple values.** `values` and `call-with-values` are implemented, along
    with `values->list`, `list->values`, and the `receive` macro. Still missing:
@@ -155,9 +156,8 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
    sparse index, `--locked`/`--offline`, then `add/remove/update/tree/vendor`.
 2. **Native core parity**: floats, chars, vectors, hash tables, bytevectors,
    structs, and ports; then `movoin`/module integration.
-3. **Multiple-value binding + hygienic macros**: add `let-values`,
-   `let*-values`, and `define-values`, then a hygiene layer for `samasada`;
-   these unlock a large amount of Scheme-style library and macro code.
+3. **Multiple-value binding**: add `let-values`, `let*-values`, and
+   `define-values`; these unlock a large amount of Scheme-style library code.
 4. **Module dependency manifest**: make standard-library dependencies explicit
    without breaking native builds, then allow symbol-level inference only where
    it is unambiguous.
@@ -170,6 +170,6 @@ MITA now has a credible Lisp runtime and a stronger delivery story than most
 small Lisps: a formal spec, embedded standard library, HTTP/TLS, native cross
 targets, debugger/profiler, and deterministic module loading. Relative to
 Common Lisp, Scheme, Clojure, and Racket, the largest remaining gaps are
-**hygienic macros, complete multiple-value binding, continuations/conditions, an object
+**full macro hygiene (syntax-rules/syntax objects), complete multiple-value binding, continuations/conditions, an object
 system, package management, and native coverage** — in that order of language
 impact, with package management and native parity as the main adoption blockers.

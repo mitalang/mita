@@ -106,6 +106,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.13c: JSON parse/stringify
 - [x] R7.13d: POSIX regex helpers
 - [x] R7.14: multiple values (`values`, `call-with-values`, `values->list`, `receive`)
+- [x] R7.15: binder hygiene for `samasada` quasiquote templates
 
 ### R8. Runtime scalability
 

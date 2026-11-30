@@ -222,7 +222,7 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 - **Upvalue analysis**: `compile_lambda` builds a capture environment from the enclosing `locals`/`upvalue_names`/`capture_env`; nested lambdas forward outer bindings through `ensure_upvalue`
 - **Native macros**: `Compiler::expand_toplevel` expands `samasada` definitions and macro calls for the native backend before codegen.
 - **Modules**: top-level `(tigasada name ...)` sets `Compiler.current_module` and prefixes definitions with `module/`; `module_defs` provides module-local name resolution. Nested modules and module-scoped macros are not supported yet.
-- **Macros**: `MacroEnv` stores `samasada` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected.
+- **Macros**: `MacroEnv` stores `samasada` lambdas plus a tree `Context`; `compile_toplevel_shared` persists it across files/REPL. `compile_expr` expands macro calls before special forms, passing raw AST arguments. Quasiquote is evaluated by the tree interpreter; runtime VM quasiquote is rejected. `define_macro` alpha-renames binders written literally in quasiquote templates (`muhe`, `zido`, `zidokuzi`, `zidodomu`, local `sada`, `tigadala` patterns) while leaving `nyeplata`/`nyeplatatomo` regions untouched.
 
 ## LIBRARY FUNCTIONS (odomu.mita)
 All library functions use Hilichurlian (丘丘语) names aligned with their meanings:

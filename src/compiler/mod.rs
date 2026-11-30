@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::eval::Context;
 use crate::parser::Parser;
 use crate::expr::{tiga_expr, upa, Expr};
-use crate::token::{make_tiga, TokenType};
+use crate::token::{make_tiga, Token, TokenType};
 use crate::type_hint;
 use crate::vm::value::{Value, Closure, FuncObject, UpvalueDesc};
 use crate::vm::isa::*;
@@ -33,6 +33,7 @@ struct CaptureEnv {
 pub struct MacroEnv {
     defs: HashMap<String, Rc<Expr>>,
     ctx: Context,
+    hygiene_counter: u64,
 }
 
 impl MacroEnv {
@@ -40,11 +41,49 @@ impl MacroEnv {
         MacroEnv {
             defs: HashMap::new(),
             ctx: Context::new(1000),
+            hygiene_counter: 1,
         }
     }
 }
 
 pub type SharedMacros = Rc<RefCell<MacroEnv>>;
+
+fn head_expr(token: &Rc<Token>) -> Rc<Expr> {
+    Rc::new(Expr::Atom(token.clone()))
+}
+
+fn renamed_token(token: &Token, name: &str) -> Token {
+    Token {
+        typ: TokenType::Tiga,
+        text: name.to_string(),
+        num: 0,
+        float: 0.0,
+        ch: '\0',
+        line: token.line,
+        col: token.col,
+    }
+}
+
+fn fresh_hygiene_name(name: &str, counter: &mut u64) -> String {
+    let value = *counter;
+    *counter += 1;
+    format!("__mita_g{}_{}", value, name)
+}
+
+fn is_unquote_marker(name: &str) -> bool {
+    matches!(name, "plata" | "nyeplata" | "nyeplatatomo")
+}
+
+fn is_unquote_form(expr: &Rc<Expr>) -> bool {
+    match expr.as_ref() {
+        Expr::Cons { lawa, .. } => lawa
+            .get_atom()
+            .map(|token| is_unquote_marker(&token.text))
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 
 pub struct Compiler {
     func: FuncObject,
@@ -2327,6 +2366,589 @@ impl Compiler {
         )
     }
 
+    fn hygienize_macro_body(expr: Rc<Expr>, counter: &mut u64) -> Rc<Expr> {
+        if let Expr::Cons { lawa, kucha } = expr.as_ref() {
+            if let Some(head) = lawa.get_atom() {
+                if head.text == "platashato" {
+                    let template = kucha.lawa();
+                    let renamed = Self::hygienize_template(
+                        template,
+                        &mut HashMap::new(),
+                        counter,
+                    );
+                    return upa(head_expr(&head), upa(renamed, Rc::new(Expr::Nil)));
+                }
+                if matches!(head.text.as_str(), "plata" | "nyeplata" | "nyeplatatomo") {
+                    return expr;
+                }
+            }
+            let new_lawa = Self::hygienize_macro_body(lawa.clone(), counter);
+            let new_kucha = Self::map_hygiene_list(
+                kucha.clone(),
+                &mut |item| Self::hygienize_macro_body(item, counter),
+            );
+            return upa(new_lawa, new_kucha);
+        }
+        expr
+    }
+
+    fn map_hygiene_list(
+        list: Rc<Expr>,
+        f: &mut impl FnMut(Rc<Expr>) -> Rc<Expr>,
+    ) -> Rc<Expr> {
+        match list.as_ref() {
+            Expr::Nil => Rc::new(Expr::Nil),
+            Expr::Cons { lawa, kucha } => {
+                let new_lawa = f(lawa.clone());
+                let new_kucha = Self::map_hygiene_list(kucha.clone(), f);
+                upa(new_lawa, new_kucha)
+            }
+            other => f(Rc::new(other.clone())),
+        }
+    }
+
+    fn hygienize_template(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        match expr.as_ref() {
+            Expr::Nil => Rc::new(Expr::Nil),
+            Expr::Atom(token) => {
+                if token.typ == TokenType::Tiga {
+                    if let Some(name) = env.get(&token.text) {
+                        return Rc::new(Expr::Atom(Rc::new(renamed_token(token, name))));
+                    }
+                }
+                expr
+            }
+            Expr::Cons { lawa, kucha } => {
+                let head = lawa.get_atom().map(|token| token.text.clone());
+                match head.as_deref() {
+                    Some("plata") | Some("nyeplata") | Some("nyeplatatomo") => expr,
+                    Some("platashato") => {
+                        let template = Self::hygienize_template(kucha.lawa(), env, counter);
+                        upa(lawa.clone(), upa(template, Rc::new(Expr::Nil)))
+                    }
+                    Some("muhe") => Self::hygienize_muhe(expr.clone(), env, counter),
+                    Some("zido") => Self::hygienize_zido(expr.clone(), env, counter),
+                    Some("zidokuzi") => Self::hygienize_letrec(expr.clone(), env, counter),
+                    Some("zidodomu") => Self::hygienize_do(expr.clone(), env, counter),
+                    Some("tigadala") => Self::hygienize_match(expr.clone(), env, counter),
+                    Some("sada") => Self::hygienize_sada(expr.clone(), env, counter),
+                    Some("movo") => {
+                        let args = Self::hygienize_list(kucha.clone(), env, counter);
+                        upa(lawa.clone(), args)
+                    }
+                    _ => {
+                        let new_head = Self::hygienize_template(lawa.clone(), env, counter);
+                        let args = Self::hygienize_list(kucha.clone(), env, counter);
+                        upa(new_head, args)
+                    }
+                }
+            }
+        }
+    }
+
+    fn hygienize_list(
+        list: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        match list.as_ref() {
+            Expr::Nil => Rc::new(Expr::Nil),
+            Expr::Cons { lawa, kucha } => {
+                if let Expr::Cons { lawa: inner, .. } = lawa.as_ref() {
+                    if inner
+                        .get_atom()
+                        .map(|token| is_unquote_marker(&token.text))
+                        .unwrap_or(false)
+                    {
+                        let new_kucha = Self::hygienize_list(kucha.clone(), env, counter);
+                        return upa(lawa.clone(), new_kucha);
+                    }
+                }
+                let new_lawa = Self::hygienize_template(lawa.clone(), env, counter);
+                let new_kucha = Self::hygienize_list(kucha.clone(), env, counter);
+                upa(new_lawa, new_kucha)
+            }
+            Expr::Atom(token) if token.typ == TokenType::Tiga => {
+                if let Some(name) = env.get(&token.text) {
+                    Rc::new(Expr::Atom(Rc::new(renamed_token(token, name))))
+                } else {
+                    list
+                }
+            }
+            _ => list,
+        }
+    }
+
+    fn hygienize_muhe(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let args = expr.kucha();
+        let formals = args.lawa();
+        let body = args.kucha();
+        let mut body_env = env.clone();
+        let new_formals = Self::hygienize_formals(formals, &mut body_env, counter);
+        let new_body = Self::map_hygiene_list(body, &mut |item| {
+            Self::hygienize_template(item, &mut body_env, counter)
+        });
+        upa(expr.lawa(), upa(new_formals, new_body))
+    }
+
+    fn hygienize_formals(
+        formals: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        if let Expr::Atom(token) = formals.as_ref() {
+            if token.typ == TokenType::Tiga {
+                let name = fresh_hygiene_name(&token.text, counter);
+                env.insert(token.text.clone(), name.clone());
+                return Rc::new(Expr::Atom(Rc::new(renamed_token(token, &name))));
+            }
+            return formals;
+        }
+        let Expr::Cons { .. } = formals.as_ref() else {
+            return formals;
+        };
+        // Formals may contain unquoted macro syntax; leave the whole list alone.
+        let mut current = formals.clone();
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let Some(token) = lawa.get_atom() else {
+                        return formals;
+                    };
+                    if is_unquote_marker(&token.text) {
+                        return formals;
+                    }
+                    current = kucha.clone();
+                }
+                Expr::Atom(token) if token.typ == TokenType::Tiga => {
+                    if is_unquote_marker(&token.text) {
+                        return formals;
+                    }
+                    break;
+                }
+                _ => return formals,
+            }
+        }
+
+        let mut new_items = Vec::new();
+        let mut current = formals.clone();
+        let mut keyword_mode = false;
+        let mut dotted_tail = None;
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let token = lawa.get_atom().expect("formals checked");
+                    if token.typ != TokenType::Tiga {
+                        return formals;
+                    }
+                    if is_unquote_marker(&token.text) {
+                        return formals;
+                    }
+                    if token.text == "&sama" {
+                        keyword_mode = true;
+                        new_items.push(Rc::new(Expr::Atom(token.clone())));
+                    } else if token.text == "&kucha" || token.text == "&tiga" {
+                        new_items.push(Rc::new(Expr::Atom(token.clone())));
+                    } else if token.text.starts_with('&') {
+                        new_items.push(Rc::new(Expr::Atom(token.clone())));
+                    } else if keyword_mode {
+                        let name = fresh_hygiene_name(&token.text, counter);
+                        env.insert(token.text.clone(), name.clone());
+                        env.insert(format!("&{}", token.text), format!("&{}", name));
+                        new_items.push(Rc::new(Expr::Atom(Rc::new(renamed_token(&token, &name)))));
+                    } else {
+                        let name = fresh_hygiene_name(&token.text, counter);
+                        env.insert(token.text.clone(), name.clone());
+                        new_items.push(Rc::new(Expr::Atom(Rc::new(renamed_token(&token, &name)))));
+                    }
+                    current = kucha.clone();
+                }
+                Expr::Atom(token) => {
+                    if token.typ == TokenType::Tiga && !keyword_mode {
+                        let name = fresh_hygiene_name(&token.text, counter);
+                        env.insert(token.text.clone(), name.clone());
+                        dotted_tail =
+                            Some(Rc::new(Expr::Atom(Rc::new(renamed_token(token, &name)))));
+                    } else {
+                        dotted_tail = Some(Rc::new(Expr::Atom(token.clone())));
+                    }
+                    break;
+                }
+            }
+        }
+        let mut result = dotted_tail.unwrap_or_else(|| Rc::new(Expr::Nil));
+        for item in new_items.into_iter().rev() {
+            result = upa(item, result);
+        }
+        result
+    }
+
+    fn hygienize_zido(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let args = expr.kucha();
+        let first = args.lawa();
+        if let Some(name) = first.get_atom().filter(|token| token.typ == TokenType::Tiga) {
+            let mut init_env = env.clone();
+            let mut body_env = env.clone();
+            let fresh = fresh_hygiene_name(&name.text, counter);
+            body_env.insert(name.text.clone(), fresh.clone());
+            let renamed_name = Rc::new(Expr::Atom(Rc::new(renamed_token(&name, &fresh))));
+            let rest = args.kucha();
+            let bindings = rest.lawa();
+            let body = rest.kucha();
+            let new_bindings =
+                Self::hygienize_bindings(bindings, &mut init_env, &mut body_env, counter);
+            let new_body = Self::map_hygiene_list(body, &mut |item| {
+                Self::hygienize_template(item, &mut body_env, counter)
+            });
+            return upa(expr.lawa(), upa(renamed_name, upa(new_bindings, new_body)));
+        }
+        let body = args.kucha().lawa();
+        let mut init_env = env.clone();
+        let mut body_env = env.clone();
+        let new_bindings =
+            Self::hygienize_bindings(first, &mut init_env, &mut body_env, counter);
+        let new_body = Self::hygienize_template(body, &mut body_env, counter);
+        upa(expr.lawa(), upa(new_bindings, upa(new_body, Rc::new(Expr::Nil))))
+    }
+
+    fn hygienize_bindings(
+        bindings: Rc<Expr>,
+        init_env: &mut HashMap<String, String>,
+        body_env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let mut result = Vec::new();
+        let mut current = bindings.clone();
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let binding = lawa.clone();
+                    if is_unquote_form(&binding) {
+                        result.push(binding);
+                        current = kucha.clone();
+                        continue;
+                    }
+                    let pattern = binding.lawa();
+                    let init = binding.kucha().lawa();
+                    let new_init = Self::hygienize_template(init, init_env, counter);
+                    let new_pattern = Self::hygienize_binding_pattern(pattern, body_env, counter);
+                    result.push(upa(new_pattern, upa(new_init, Rc::new(Expr::Nil))));
+                    current = kucha.clone();
+                }
+                _ => return bindings,
+            }
+        }
+        let mut out = Rc::new(Expr::Nil);
+        for item in result.into_iter().rev() {
+            out = upa(item, out);
+        }
+        out
+    }
+
+    fn hygienize_binding_pattern(
+        pattern: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        match pattern.as_ref() {
+            Expr::Nil => pattern,
+            Expr::Atom(token) if token.typ == TokenType::Tiga => {
+                let name = fresh_hygiene_name(&token.text, counter);
+                env.insert(token.text.clone(), name.clone());
+                Rc::new(Expr::Atom(Rc::new(renamed_token(token, &name))))
+            }
+            Expr::Cons { lawa, kucha } => {
+                let head_name = lawa.get_atom().map(|token| token.text.clone());
+                if matches!(
+                    head_name.as_deref(),
+                    Some("plata") | Some("nyeplata") | Some("nyeplatatomo")
+                ) {
+                    return pattern;
+                }
+                let new_lawa = Self::hygienize_binding_pattern(lawa.clone(), env, counter);
+                let new_kucha = Self::hygienize_binding_pattern(kucha.clone(), env, counter);
+                upa(new_lawa, new_kucha)
+            }
+            _ => pattern,
+        }
+    }
+
+    fn hygienize_letrec(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let args = expr.kucha();
+        let bindings = args.lawa();
+        let body = args.kucha().lawa();
+        let mut body_env = env.clone();
+        let mut names = Vec::new();
+        let mut current = bindings.clone();
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    if is_unquote_form(lawa) {
+                        return expr;
+                    }
+                    if let Some(name) = lawa.lawa().get_atom() {
+                        let fresh = fresh_hygiene_name(&name.text, counter);
+                        body_env.insert(name.text.clone(), fresh.clone());
+                        names.push((name.text.clone(), fresh));
+                    } else {
+                        return expr;
+                    }
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut result = Vec::new();
+        let mut current = bindings;
+        let mut index = 0usize;
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let pattern = Rc::new(Expr::Atom(Rc::new(renamed_token(
+                        &lawa.lawa().get_atom().expect("checked"),
+                        &names[index].1,
+                    ))));
+                    let init = Self::hygienize_template(lawa.kucha().lawa(), &mut body_env, counter);
+                    result.push(upa(pattern, upa(init, Rc::new(Expr::Nil))));
+                    index += 1;
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut new_bindings = Rc::new(Expr::Nil);
+        for item in result.into_iter().rev() {
+            new_bindings = upa(item, new_bindings);
+        }
+        let new_body = Self::hygienize_template(body, &mut body_env, counter);
+        upa(expr.lawa(), upa(new_bindings, upa(new_body, Rc::new(Expr::Nil))))
+    }
+
+    fn hygienize_do(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let args = expr.kucha();
+        let bindings = args.lawa();
+        let mut body_env = env.clone();
+        let mut new_bindings = Vec::new();
+        let mut current = bindings;
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    if is_unquote_form(lawa) {
+                        new_bindings.push(lawa.clone());
+                        current = kucha.clone();
+                        continue;
+                    }
+                    let name = match lawa.lawa().get_atom() {
+                        Some(token) if token.typ == TokenType::Tiga => token,
+                        _ => return expr,
+                    };
+                    let fresh = fresh_hygiene_name(&name.text, counter);
+                    body_env.insert(name.text.clone(), fresh.clone());
+                    let mut init_env = env.clone();
+                    let init = Self::hygienize_template(lawa.kucha().lawa(), &mut init_env, counter);
+                    let step = lawa.kucha().kucha();
+                    let step = if step.is_nil() {
+                        Rc::new(Expr::Nil)
+                    } else {
+                        Self::hygienize_template(step.lawa(), &mut body_env, counter)
+                    };
+                    let renamed = Rc::new(Expr::Atom(Rc::new(renamed_token(&name, &fresh))));
+                    let binding = upa(renamed, upa(init, upa(step, Rc::new(Expr::Nil))));
+                    new_bindings.push(binding);
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut bindings_out = Rc::new(Expr::Nil);
+        for item in new_bindings.into_iter().rev() {
+            bindings_out = upa(item, bindings_out);
+        }
+        let test = Self::hygienize_template(args.kucha().lawa(), &mut body_env, counter);
+        let body = Self::map_hygiene_list(args.kucha().kucha(), &mut |item| {
+            Self::hygienize_template(item, &mut body_env, counter)
+        });
+        upa(expr.lawa(), upa(bindings_out, upa(test, body)))
+    }
+
+    fn hygienize_match(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let args = expr.kucha();
+        let key = Self::hygienize_template(args.lawa(), env, counter);
+        let mut clauses = Vec::new();
+        let mut current = args.kucha();
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let clause = lawa.clone();
+                    if is_unquote_form(&clause) {
+                        clauses.push(clause);
+                        current = kucha.clone();
+                        continue;
+                    }
+                    let head = clause.lawa();
+                    let head_name = head.get_atom().map(|token| token.text.clone());
+                    let is_default = clause.is_atom()
+                        || matches!(head_name.as_deref(), Some("else") | Some("plata"));
+                    let mut clause_env = env.clone();
+                    let (new_pattern, new_body) = if is_default {
+                        (head.clone(), clause.kucha())
+                    } else {
+                        let pattern = Self::hygienize_pattern(head.clone(), &mut clause_env, counter);
+                        (pattern, clause.kucha())
+                    };
+                    let new_body = Self::map_hygiene_list(new_body, &mut |item| {
+                        Self::hygienize_template(item, &mut clause_env, counter)
+                    });
+                    clauses.push(upa(new_pattern, new_body));
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut clauses_out = Rc::new(Expr::Nil);
+        for item in clauses.into_iter().rev() {
+            clauses_out = upa(item, clauses_out);
+        }
+        upa(expr.lawa(), upa(key, clauses_out))
+    }
+
+    fn hygienize_pattern(
+        pattern: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        match pattern.as_ref() {
+            Expr::Nil => pattern,
+            Expr::Atom(token) if token.typ == TokenType::Tiga => {
+                if token.text == "_" || Self::is_literal_match_symbol(&token.text) {
+                    return pattern;
+                }
+                let name = fresh_hygiene_name(&token.text, counter);
+                env.insert(token.text.clone(), name.clone());
+                Rc::new(Expr::Atom(Rc::new(renamed_token(token, &name))))
+            }
+            Expr::Cons { lawa, kucha } => {
+                let head = lawa.get_atom().map(|token| token.text.clone());
+                if matches!(
+                    head.as_deref(),
+                    Some("plata") | Some("nyeplata") | Some("nyeplatatomo")
+                ) {
+                    return pattern;
+                }
+                if head.as_deref() == Some("?") {
+                    let name = kucha.lawa();
+                    let name = match name.get_atom() {
+                        Some(token) if token.typ == TokenType::Tiga => token,
+                        _ => return pattern,
+                    };
+                    let fresh = fresh_hygiene_name(&name.text, counter);
+                    env.insert(name.text.clone(), fresh.clone());
+                    let renamed = Rc::new(Expr::Atom(Rc::new(renamed_token(&name, &fresh))));
+                    let sub = kucha.kucha();
+                    let new_sub = if sub.is_nil() {
+                        Rc::new(Expr::Nil)
+                    } else {
+                        Self::hygienize_pattern(sub.lawa(), env, counter)
+                    };
+                    let tail = if new_sub.is_nil() {
+                        Rc::new(Expr::Nil)
+                    } else {
+                        upa(new_sub, Rc::new(Expr::Nil))
+                    };
+                    return upa(lawa.clone(), upa(renamed, tail));
+                }
+                let new_lawa = Self::hygienize_pattern(lawa.clone(), env, counter);
+                let new_kucha = Self::hygienize_pattern(kucha.clone(), env, counter);
+                upa(new_lawa, new_kucha)
+            }
+            _ => pattern,
+        }
+    }
+
+    fn hygienize_sada(
+        expr: Rc<Expr>,
+        env: &mut HashMap<String, String>,
+        counter: &mut u64,
+    ) -> Rc<Expr> {
+        let definitions = expr.kucha().lawa();
+        let mut body_env = env.clone();
+        let mut names = Vec::new();
+        let mut current = definitions.clone();
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    if is_unquote_form(lawa) {
+                        return expr;
+                    }
+                    if let Some(name) = lawa.lawa().get_atom() {
+                        let fresh = fresh_hygiene_name(&name.text, counter);
+                        body_env.insert(name.text.clone(), fresh.clone());
+                        names.push(fresh);
+                    } else {
+                        return expr;
+                    }
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut result = Vec::new();
+        let mut current = definitions;
+        let mut index = 0usize;
+        loop {
+            match current.as_ref() {
+                Expr::Nil => break,
+                Expr::Cons { lawa, kucha } => {
+                    let name = lawa.lawa().get_atom().expect("checked");
+                    let renamed = Rc::new(Expr::Atom(Rc::new(renamed_token(&name, &names[index]))));
+                    let lambda = lawa.kucha().lawa();
+                    let lambda = Self::hygienize_muhe(lambda, &mut body_env, counter);
+                    result.push(upa(renamed, upa(lambda, Rc::new(Expr::Nil))));
+                    index += 1;
+                    current = kucha.clone();
+                }
+                _ => return expr,
+            }
+        }
+        let mut out = Rc::new(Expr::Nil);
+        for item in result.into_iter().rev() {
+            out = upa(item, out);
+        }
+        upa(expr.lawa(), upa(out, Rc::new(Expr::Nil)))
+    }
+
     fn define_macro(&mut self, spec: Rc<Expr>) {
         let parts = type_hint::proper_list(spec.as_ref())
             .unwrap_or_else(|| panic!("defmacro: expected (name formals body...)"));
@@ -2354,6 +2976,9 @@ impl Compiler {
             }
             upa(tiga_expr(make_tiga("in")), seq)
         };
+        let mut counter = self.macros.borrow().hygiene_counter;
+        let body = Self::hygienize_macro_body(body, &mut counter);
+        self.macros.borrow_mut().hygiene_counter = counter;
         let lambda = upa(
             tiga_expr(make_tiga("muhe")),
             upa(formals, upa(body, Rc::new(Expr::Nil))),

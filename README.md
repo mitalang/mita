@@ -1021,8 +1021,14 @@ returns the syntax tree to compile.
 
 - `platashato` (`` ` ``), `nyeplata` (`,`), and `nyeplatatomo` (`,@`) are
   supported in macro bodies.
-- Macros are non-hygienic; `(gensym)` is available in macro bodies for manual
-  hygiene.
+- `samasada` is binder-hygienic for binders written literally in a quasiquote
+  template. `muhe` formals, `zido` / `zidokuzi` / `zidodomu` bindings, local
+  `sada` names, and `tigadala` pattern bindings are alpha-renamed together with
+  their references. `nyeplata` / `nyeplatatomo` regions are left untouched, so
+  user syntax passed to the macro is never captured.
+- Free identifiers in a template still resolve at the use site, and syntax
+  built programmatically (for example with `tiga`) is not renamed; use
+  `(gensym)` when a macro must invent a name outside a quasiquote template.
 - Macro definitions persist across files and REPL lines in the CLI.
 - Macro bodies run in the tree interpreter and can call top-level `sada`
   helpers, including `odomu.mita` functions. They cannot call other macros.
@@ -1034,8 +1040,7 @@ returns the syntax tree to compile.
   form `(a . ,b)`; avoid literal `nyeplata` / `nyeplatatomo` symbols in a
   dotted `platashato` tail.
 - Runtime VM `platashato` is not implemented; using it outside a macro body is
-  a compile error. Macros are a VM feature; the native backend does not support
-  them yet.
+  a compile error. The native backend expands macros before code generation.
 
 ### Conditions (VM)
 
