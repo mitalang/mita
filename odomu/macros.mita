@@ -36,6 +36,53 @@
          (in (zido ((,var (lawa rest))) ,body)
              (loop (kucha rest))))))
 
-; receive: bind multiple values from a producer (SRFI-8 style)
-(samasada receive (formals producer body)
-  `(call-with-values ,producer (muhe ,formals ,body)))
+; zidotiga: bind multiple values (let-values) in parallel, then run body.
+; Producers are evaluated before any user binding is visible.
+(samasada zidotiga (clauses body)
+  (zido ((build (muhe (clauses temps binds)
+    (ka (nyasi clauses)
+        (tiga (domu temps) (domu binds))
+        (zido ((clause (lawa clauses))
+               (formals (lawa clause))
+               (producer (lawa (kucha clause)))
+               (tmp (gensym)))
+          (build (kucha clauses)
+                 (upa (tiga tmp
+                            (tiga 'call-with-values producer
+                                  (tiga 'muhe 'args 'args)))
+                      temps)
+                 (upa (tiga formals tmp) binds)))))))
+    (zido ((parts (build clauses '() '())))
+      (tiga 'zido (lawa parts)
+            (tiga 'zido (lawa (kucha parts)) body)))))
+
+; zidotigakucha: sequential multiple-value binding (let*-values).
+(samasada zidotigakucha (clauses body)
+  (zido ((build (muhe (clauses body)
+    (ka (nyasi clauses)
+        body
+        (zido ((clause (lawa clauses))
+               (formals (lawa clause))
+               (producer (lawa (kucha clause))))
+          (tiga 'call-with-values producer
+                (tiga 'muhe formals
+                      (build (kucha clauses) body))))))))
+    (build clauses body)))
+
+; sadatiga: define multiple top-level variables from one producer.
+(samasada sadatiga (formals producer)
+  (zido ((build (muhe (names tmp index)
+    (ka (nyasi names)
+        '()
+        (tomo
+          (tiga (tiga 'movo
+                      (lawa names)
+                      (tiga 'eleka index tmp)))
+          (build (kucha names) tmp (celi index 1)))))))
+    (zido ((tmp (gensym))
+           (binds (build formals tmp 0)))
+      (tiga 'zido
+            (tiga (tiga tmp
+                        (tiga 'call-with-values producer
+                              (tiga 'muhe 'args 'args))))
+            (upa 'in binds)))))

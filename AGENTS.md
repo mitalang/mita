@@ -268,6 +268,9 @@ All library functions use Hilichurlian (丘丘语) names aligned with their mean
 | unless | `nyekasi` | unless |
 | prog1 | `inusi` | prog1 |
 | prog2 | `indu` | prog2 |
+| multiple-value let | `zidotiga` | let-values |
+| sequential multiple-value let | `zidotigakucha` | let*-values |
+| multiple-value definition | `sadatiga` | define-values |
 
 ## NETWORKING & WEB SERVER
 - **Network library** (`odomu/net.mita`): `net_listen`, `net_accept`, `net_read`, `net_write`, `net_close`

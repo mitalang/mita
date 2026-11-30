@@ -477,23 +477,32 @@ p                     ; => #<point 1 9>
 - Binding positions may be list/dotted patterns:
   `(zido (((a b) '(1 2))) ...)` binds `a=1`, `b=2`;
   `(zido (((a . rest) lst)) ...)` binds the tail. Missing elements bind `nil`.
-- `(values a b ...)` returns multiple values, consumed by `call-with-values`/`receive`; `(values)` returns zero values. Destructuring uses ordinary lists (`tiga` or quoted lists).
+- `(values a b ...)` returns multiple values, consumed by `call-with-values` or the `zidotiga` family; `(values)` returns zero values. Destructuring uses ordinary lists (`tiga` or quoted lists).
 
 ### Multiple values (VM)
 
 ```lisp
 (call-with-values (muhe () (values 1 2))
                   (muhe (a b) (celi a b)))   ; => 3
-(receive (a b) (muhe () (values 4 5))
+(zidotiga (((a b) (muhe () (values 4 5))))
   (celi a b))                                ; => 9
-(values->list (values 1 2))                 ; => (1 2)
+(zidotigakucha (((a) (muhe () (values 1)))
+                ((b) (muhe () (values (celi a 1)))))
+  (tiga a b))                                ; => (1 2)
+(sadatiga (a b) (muhe () (values 4 5)))
+(celi a b)                                   ; => 9
+(values->list (values 1 2))                  ; => (1 2)
 ```
 
 - `(values ...)` returns zero, one, or multiple values as a distinct `values`
   object; a single value is returned directly.
 - `call-with-values` invokes a zero-argument producer and applies the consumer
   to the produced values.
-- `receive` is an `odomu` macro for binding multiple values.
+- `zidotiga` binds multiple values in parallel (`let-values`): every producer
+  is evaluated before any bound name is visible.
+- `zidotigakucha` binds multiple values sequentially (`let*-values`): later
+  producers can refer to earlier bindings.
+- `sadatiga` defines top-level names from one producer (`define-values`).
 - Multiple values are not ordinary lists; use `values->list` or `list->values`
   when a list is required.
 
@@ -1035,6 +1044,9 @@ returns the syntax tree to compile.
 - `kasi` / `nyekasi` / `kuzitomo` / `todo` are macros in `odomu.mita`, so they
   short-circuit. Their function definitions are retained for tree compatibility
   and first-class-value use.
+- `zidotiga`, `zidotigakucha`, and `sadatiga` are `odomu.mita` macros built on
+  `call-with-values`; they are VM-only because native code has no multiple
+  values.
 - `samasada` is top-level only. Macros cannot generate `sada` or `samasada`.
 - A literal tail such as `(a nyeplata b)` is indistinguishable from the reader
   form `(a . ,b)`; avoid literal `nyeplata` / `nyeplatatomo` symbols in a
@@ -1132,6 +1144,12 @@ Additional list/predicate/set functions:
 * `nyekasi` unless
 * `inusi` prog1
 * `indu` prog2
+
+Multiple-value macros:
+
+* `zidotiga` parallel multiple-value binding (`let-values`)
+* `zidotigakucha` sequential multiple-value binding (`let*-values`)
+* `sadatiga` top-level multiple-value definition (`define-values`)
 
 Sequence helpers (`odomu/seq.mita`):
 

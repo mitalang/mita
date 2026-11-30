@@ -94,8 +94,11 @@ and the roadmap, write it down here, and continue.
   performance targets; they guard against pathological regressions only.
 - Date/time uses UTC only: `sys_utc_time` returns six numbers and
   `sys_sleep_ms` accepts non-negative integers.
-- Multiple values are represented as lists: `(values ...)` builds the list and
-  `zido` patterns destructure lists/dotted pairs. Missing elements bind nil.
+- Multiple values use `Value::Values`; a single value is returned directly and
+  zero/multiple values are wrapped. `zidotiga` (parallel), `zidotigakucha`
+  (sequential), and `sadatiga` (top-level) are Hilichurlian binding forms;
+  `values`, `call-with-values`, `values->list`, and `list->values` remain
+  low-level primitive names.
 - Optional parameters use `&kucha`; `&tiga` is the explicit rest marker;
   `&sama` starts keyword parameters. Keyword calls use `&name value` pairs,
   missing keys bind nil, unknown keys are ignored, and keyword formals must be

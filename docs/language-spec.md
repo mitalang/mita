@@ -287,7 +287,7 @@ stack.
 
 Missing elements bind to `nil`. Destructuring operates on ordinary lists;
 `(values ...)` is for multiple-value returns and is consumed by
-`call-with-values`/`receive`.
+`call-with-values` and the `zidotiga` family.
 
 ### 5.7 Multiple values
 
@@ -295,8 +295,20 @@ Missing elements bind to `nil`. Destructuring operates on ordinary lists;
 directly; zero or multiple values are wrapped in a `values` object.
 `(call-with-values producer consumer)` calls a zero-argument producer and
 applies `consumer` to the produced values. `values->list` and `list->values`
-convert between the two representations. The `receive` macro in
-`odomu.macros` binds multiple values without constructing a list.
+convert between the two representations.
+
+`odomu.macros` provides the Hilichurlian binding forms:
+
+```lisp
+(zidotiga (((a b) producer) ...) body)       ; parallel (let-values)
+(zidotigakucha (((a b) producer) ...) body)   ; sequential (let*-values)
+(sadatiga (name ...) producer)                ; top-level (define-values)
+```
+
+`zidotiga` evaluates every producer before making any bound name visible.
+`zidotigakucha` binds each clause before evaluating the next producer.
+`sadatiga` is a top-level definition form: it defines its names as globals
+from the values produced by one expression.
 
 `values` objects are not conses; using one in a single-value context that
 expects a number, string, or list raises a type error.

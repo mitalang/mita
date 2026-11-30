@@ -102,9 +102,43 @@ fn values_are_not_single_numbers() {
 }
 
 #[test]
-fn receive_macro_binds_values() {
+fn zidotiga_binds_values_in_parallel() {
     let source = format!(
-        "{}\n(receive (a b) (muhe () (values 4 5)) (celi a b))",
+        "{}\n(zido ((a 9)) \
+          (zidotiga (((a) (muhe () (values 1))) \
+                     ((b) (muhe () (values a)))) \
+            (tiga a b)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "(1 9)");
+}
+
+#[test]
+fn zidotigakucha_binds_values_sequentially() {
+    let source = format!(
+        "{}\n(zido ((a 9)) \
+          (zidotigakucha (((a) (muhe () (values 1))) \
+                          ((b) (muhe () (values a)))) \
+            (tiga a b)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "(1 1)");
+}
+
+#[test]
+fn zidotiga_supports_rest_formals() {
+    let source = format!(
+        "{}\n(zidotiga (((a . rest) (muhe () (values 1 2 3)))) \
+          (tiga a rest))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "(1 (2 3))");
+}
+
+#[test]
+fn sadatiga_defines_multiple_globals() {
+    let source = format!(
+        "{}\n(sadatiga (a b) (muhe () (values 4 5))) (celi a b)",
         include_str!("../odomu.mita")
     );
     assert_eq!(eval_vm(&source), "9");

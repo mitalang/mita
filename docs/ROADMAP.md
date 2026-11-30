@@ -105,8 +105,9 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R7.13b: date/time primitives (`sys_unix_time`, `sys_sleep_ms`, `sys_utc_time`)
 - [x] R7.13c: JSON parse/stringify
 - [x] R7.13d: POSIX regex helpers
-- [x] R7.14: multiple values (`values`, `call-with-values`, `values->list`, `receive`)
+- [x] R7.14: multiple values (`values`, `call-with-values`, `values->list`)
 - [x] R7.15: binder hygiene for `samasada` quasiquote templates
+- [x] R7.16: Hilichurlian multiple-value binding (`zidotiga`, `zidotigakucha`, `sadatiga`)
 
 ### R8. Runtime scalability
 

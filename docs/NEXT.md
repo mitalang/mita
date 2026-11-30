@@ -443,7 +443,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 ## R7.10 — multiple values and destructuring (complete)
 
-- [x] `(values ...)` returns an argument list
+- [x] `(values ...)` returns true multiple values
 - [x] `zido` accepts list and dotted binding patterns
 - [x] nested patterns and missing elements (`nil`)
 - [x] destructured variables are shared cells
@@ -891,3 +891,11 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 ## Deferred (documented, not blockers for this session)
 
 - None.
+
+## R7.16 — Hilichurlian multiple-value binding (complete)
+
+- [x] `zidotiga` — parallel multiple-value binding (`let-values`)
+- [x] `zidotigakucha` — sequential multiple-value binding (`let*-values`)
+- [x] `sadatiga` — top-level multiple-value definition (`define-values`)
+- [x] English `receive` macro removed; generated temporaries use `gensym`
+- [x] permanent tests in `tests/values_test.rs`

@@ -37,6 +37,9 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | unquote | `nyeplata` | `nye`（不）+ `plata`（盾），打开引用 |
 | unquote-splicing | `nyeplatatomo` | `nyeplata` + `tomo`（join），打开并拼接 |
 | letrec | `zidokuzi` | `zido`（let）+ `kuzi`（grow），递归生长绑定 |
+| let-values | `zidotiga` | `zido`（let）+ `tiga`（bundle），并行绑定一捆值 |
+| let*-values | `zidotigakucha` | `zidotiga` + `kucha`（rest），按顺序绑定，后面的子句能看到前面的绑定 |
+| define-values | `sadatiga` | `sada`（solidify）+ `tiga`（bundle），把一捆值固化成顶层名字 |
 | while | `domusi` | `domu`（dance/turn）+ `si`（thing），循环/反复 |
 | do loop | `zidodomu` | `zido`（let）+ `domu`（dance/turn），带绑定的循环 |
 | for-each | `tigadomu` | `tiga`（bundle）+ `domu`（dance），遍历一捆 |
@@ -192,11 +195,12 @@ kuzi  -> kuzitomo
 - `null` / `consp` / `atom` → `nyasi` / `upasi` / `unusi`
 - `make-hash-table` / `hash?` / `hash-set!` / `hash-ref` / `hash-has-key?` / `hash-delete!` / `hash-count` / `hash-keys` / `hash-values` → `mitotiga` / `mitotigasi` / `mitotigamovo` / `mitotigamito` / `mitotigamitosi` / `mitotigaika` / `mitotigamani` / `mitotigalawa` / `mitotigakucha`
 - `eq` / `eql` → 直接使用 `shato`
+- `receive` → `zidotiga`（并行多值绑定）；顺序版本用 `zidotigakucha`，顶层定义用 `sadatiga`
 - tree-only `list` / `apply` → 删除；`list` 用 `tiga`，`apply` 不再提供
 
 ## 保留英文
 
-`sys_*`、`net_listen`、`net_accept`、`net_read`、`net_write`、`net_close`、`http_ok`、`http_not_found`、`url_decode`、`handle_connection`、`serve_loop`、`run_server`、`mite`，以及 `mod/abs/max/min/floor/ceiling/truncate/round/expt/random/sqrt/zerop/plusp/minusp/evenp/oddp/numberp`。
+`sys_*`、`net_listen`、`net_accept`、`net_read`、`net_write`、`net_close`、`http_ok`、`http_not_found`、`url_decode`、`handle_connection`、`serve_loop`、`run_server`、`mite`、`values`/`call-with-values`/`values->list`/`list->values`，以及 `mod/abs/max/min/floor/ceiling/truncate/round/expt/random/sqrt/zerop/plusp/minusp/evenp/oddp/numberp`。
 
 ## 注意
 
