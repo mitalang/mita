@@ -969,3 +969,11 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] index `.mita` files under `rootUri` at initialize
 - [x] definition/references/rename include indexed files
 - [x] permanent test in `tests/lsp_test.rs`
+
+## R9.18 — ESP32-family object targets (complete)
+
+- [x] target aliases for ESP32, S2/S3, C2/C3/C5/C6/C61, H2/H4/H21, and P4
+- [x] `--emit-object` emits Xtensa/RISC-V relocatable ELF objects
+- [x] target/attribute matrix documented; bootable ESP-IDF runtime remains
+      separate
+- [x] permanent test in `tests/native_build.rs`

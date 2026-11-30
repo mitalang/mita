@@ -23,6 +23,7 @@ pub struct BuildOptions {
     pub target: String,
     pub output: PathBuf,
     pub emit_mlir: Option<PathBuf>,
+    pub emit_object: bool,
     pub keep_temps: bool,
 }
 
@@ -32,8 +33,29 @@ impl Default for BuildOptions {
             target: "x86_64-unknown-linux-gnu".to_string(),
             output: PathBuf::from("a.out"),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         }
+    }
+}
+
+/// Embedded ESP32-family targets. These emit relocatable objects for an
+/// ESP-IDF build; bootable images require ESP-IDF and per-chip linker scripts.
+fn embedded_target(target: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    match target {
+        "esp32" => Some(("xtensa-esp32-elf", "", "esp32")),
+        "esp32s2" => Some(("xtensa-esp32s2-elf", "", "esp32s2")),
+        "esp32s3" => Some(("xtensa-esp32s3-elf", "", "esp32s3")),
+        "esp32c2" => Some(("riscv32-esp-elf", "+m,+c", "esp32c2")),
+        "esp32c3" => Some(("riscv32-esp-elf", "+m,+c", "esp32c3")),
+        "esp32c5" => Some(("riscv32-esp-elf", "+m,+a,+c", "esp32c5")),
+        "esp32c6" => Some(("riscv32-esp-elf", "+m,+a,+c", "esp32c6")),
+        "esp32c61" => Some(("riscv32-esp-elf", "+m,+c", "esp32c61")),
+        "esp32h2" => Some(("riscv32-esp-elf", "+m,+a,+c", "esp32h2")),
+        "esp32h4" => Some(("riscv32-esp-elf", "+m,+a,+c", "esp32h4")),
+        "esp32h21" => Some(("riscv32-esp-elf", "+m,+a,+c", "esp32h21")),
+        "esp32p4" => Some(("riscv32-esp-elf", "+m,+a,+f,+c", "esp32p4")),
+        _ => None,
     }
 }
 
@@ -62,7 +84,18 @@ pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>
     let lld_dir = std::path::Path::new(&lld)
         .parent()
         .ok_or_else(|| format!("cannot determine lld directory from '{}'", lld))?;
-    let clang_args = clang_target_args(&opts.target, lld_dir)?;
+    let embedded = embedded_target(&opts.target);
+    if embedded.is_some() && !opts.emit_object {
+        return Err(format!(
+            "target '{}' emits a relocatable object; pass --emit-object. Bootable ESP-IDF images require the ESP-IDF toolchain and a chip runtime.",
+            opts.target
+        ));
+    }
+    let clang_args = if embedded.is_none() {
+        clang_target_args(&opts.target, lld_dir)?
+    } else {
+        Vec::new()
+    };
 
     let tmp = temp_dir();
     std::fs::create_dir_all(&tmp)
@@ -97,18 +130,37 @@ pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>
             "mlir-translate",
         )?;
 
+        let (triple, features) = if let Some((triple, features, _)) = embedded {
+            (triple, features)
+        } else {
+            (opts.target.as_str(), "")
+        };
         let mut llc_args = vec![
             "-O2".to_string(),
             "-filetype=obj".to_string(),
-            format!("-mtriple={}", opts.target),
-            "-relocation-model=pic".to_string(),
+            format!("-mtriple={}", triple),
+            if embedded.is_some() {
+                "-relocation-model=static".to_string()
+            } else {
+                "-relocation-model=pic".to_string()
+            },
         ];
-        llc_args.extend(llc_target_args(&opts.target));
+        if !features.is_empty() {
+            llc_args.push(format!("-mattr={}", features));
+        } else {
+            llc_args.extend(llc_target_args(&opts.target));
+        }
         llc_args.push(ll_path.to_str().unwrap().to_string());
         llc_args.push("-o".to_string());
         llc_args.push(obj_path.to_str().unwrap().to_string());
 
         run(Command::new(&llc).args(&llc_args), "llc")?;
+
+        if embedded.is_some() {
+            std::fs::copy(&obj_path, &opts.output)
+                .map_err(|err| format!("cannot write {}: {}", opts.output.display(), err))?;
+            return Ok(());
+        }
 
         run(
             Command::new(&clang).args(&clang_args).args([
@@ -156,6 +208,7 @@ pub fn run_cli(args: &[String]) -> Result<(), String> {
                 }
                 opts.target = args[i].clone();
             }
+            "--emit-object" => opts.emit_object = true,
             "--emit-mlir" => {
                 i += 1;
                 if i >= args.len() {

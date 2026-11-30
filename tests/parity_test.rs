@@ -98,6 +98,7 @@ fn eval_native(source: &str) -> String {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )

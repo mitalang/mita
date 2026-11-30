@@ -61,6 +61,7 @@ fn run_program(source: &str) -> String {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -89,6 +90,7 @@ fn builds_and_runs_add_program() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -209,6 +211,7 @@ fn run_example(name: &str) -> String {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -238,6 +241,7 @@ fn run_files(files: &[(&str, &str)]) -> String {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -305,6 +309,7 @@ fn cond_implicit_else_panics_on_uncallable_head() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -396,6 +401,7 @@ fn run_cross(source: &str, target: &str, qemu: &str, sysroot: &str) -> String {
             target: target.into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -579,6 +585,7 @@ fn native_tcp_server_accepts_and_replies() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -668,6 +675,7 @@ fn native_http_helpers_serve_a_request() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -838,6 +846,7 @@ fn native_http_examples_serve_requests() {
                 target: "x86_64-unknown-linux-gnu".into(),
                 output: exe.clone(),
                 emit_mlir: None,
+                emit_object: false,
                 keep_temps: false,
             },
         )
@@ -928,6 +937,7 @@ fn native_https_example_accepts_tls_requests() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -1010,6 +1020,7 @@ fn native_https_fileserver_serves_static_files() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )
@@ -1259,6 +1270,7 @@ fn native_variadic_rejects_too_few_args() {
             target: "x86_64-unknown-linux-gnu".into(),
             output: exe,
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     );
@@ -1317,4 +1329,43 @@ fn native_domusi_and_dalasi() {
         "(dalasi 9 ((1) 'one) ((2 3) 'two) (else 'other))",
     );
     assert_eq!(out, "other\n");
+}
+
+#[test]
+fn embedded_targets_emit_elf_objects() {
+    if !tools_available() {
+        return;
+    }
+    let dir = tempdir();
+    let src = dir.join("prog.mita");
+    std::fs::write(&src, "(beru (celi 1 2))").unwrap();
+    for target in [
+        "esp32", "esp32s2", "esp32s3", "esp32c2", "esp32c3", "esp32c5",
+        "esp32c6", "esp32c61", "esp32h2", "esp32h4", "esp32h21", "esp32p4",
+    ] {
+        let output = dir.join(format!("{}.o", target));
+        build_files(
+            &[src.display().to_string()],
+            &BuildOptions {
+                target: target.to_string(),
+                output: output.clone(),
+                emit_object: true,
+                ..BuildOptions::default()
+            },
+        )
+        .unwrap_or_else(|err| panic!("{}: {}", target, err));
+        let bytes = std::fs::read(&output).unwrap();
+        assert_eq!(&bytes[..4], b"\x7fELF", "{}", target);
+    }
+    let err = build_files(
+        &[src.display().to_string()],
+        &BuildOptions {
+            target: "esp32c3".to_string(),
+            output: dir.join("bad.o"),
+            ..BuildOptions::default()
+        },
+    )
+    .expect_err("missing --emit-object should fail");
+    assert!(err.contains("--emit-object"), "{}", err);
+    let _ = std::fs::remove_dir_all(&dir);
 }

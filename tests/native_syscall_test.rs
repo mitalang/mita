@@ -41,6 +41,7 @@ fn build_with_libs(source: &str, libs: &[&str], target: &str) -> PathBuf {
             target: target.into(),
             output: exe.clone(),
             emit_mlir: None,
+            emit_object: false,
             keep_temps: false,
         },
     )

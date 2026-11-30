@@ -1040,7 +1040,10 @@ in function position is a build error. Unsupported forms generally fail at
 build time with a clear error; a few checks happen at run time.
 
 Native builds target Linux ELF; `x86_64`, `aarch64`, and `riscv64` triples are
-supported. The native runtime loads OpenSSL dynamically, so TLS builds need no
+supported. `--target` also accepts the ESP32 family (`esp32`, `esp32s2`,
+`esp32s3`, `esp32c2`, `esp32c3`, `esp32c5`, `esp32c6`, `esp32c61`, `esp32h2`,
+`esp32h4`, `esp32h21`, `esp32p4`) with `--emit-object`; these emit relocatable
+objects for an ESP-IDF link and do not include the POSIX runtime. The native runtime loads OpenSSL dynamically, so TLS builds need no
 extra link flags.
 
 ## 15. Execution environments and CLI

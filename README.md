@@ -177,6 +177,8 @@ mita tiga domu myproj           # run the manifest main
 mita sada --target x86_64-unknown-linux-gnu app.mita -o app
 mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
 mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
+mita sada --target esp32c3 --emit-object app.mita -o app.o
+mita sada --target esp32 --emit-object app.mita -o app-xtensa.o
 ```
 
 The VM, compiler, standard library, formatter, LSP, debugger, package tools,
@@ -192,6 +194,26 @@ Requirements:
 - `mlir-translate`, `llc`, `clang`, and `ld.lld` from LLVM/MLIR 19 (`apt install llvm-19 mlir-19-tools clang-19 lld-19`), on PATH or in `/usr/lib/llvm-19/bin`.
 - For cross targets, the target libc and GCC runtime libraries: `libc6-dev-arm64-cross`, `libc6-dev-riscv64-cross`, and `libgcc-*-dev-{arm64,riscv64}-cross`. `clang` drives `ld.lld`; no `gcc`/`cc` executable is invoked.
 - To *run* cross binaries on the host, use `qemu-aarch64 -L /usr/aarch64-linux-gnu <exe>` or `qemu-riscv64 -L /usr/riscv64-linux-gnu <exe>`.
+
+### ESP32-family object targets
+
+`--target` also accepts the ESP32 family. These targets emit **relocatable
+LLVM objects** (`--emit-object` is required), not bootable firmware. Link them
+with an ESP-IDF component/runtime; bootable images need ESP-IDF, the per-chip
+toolchain, and chip linker scripts.
+
+| target | core | LLVM triple | attributes |
+|---|---|---|---|
+| `esp32` | Xtensa LX6 | `xtensa-esp32-elf` | generic |
+| `esp32s2` / `esp32s3` | Xtensa LX7 | `xtensa-esp32s2-elf` / `xtensa-esp32s3-elf` | generic |
+| `esp32c2` / `esp32c3` | RISC-V | `riscv32-esp-elf` | `+m,+c` |
+| `esp32c5` / `esp32c6` / `esp32c61` | RISC-V | `riscv32-esp-elf` | `+m,+a,+c` (C61 conservative) |
+| `esp32h2` / `esp32h4` / `esp32h21` | RISC-V | `riscv32-esp-elf` | `+m,+a,+c` |
+| `esp32p4` | RISC-V | `riscv32-esp-elf` | `+m,+a,+f,+c` |
+
+The same targets are available for MLIR inspection with `--emit-mlir`. The
+POSIX runtime (files, sockets, TLS, FFI, `dlopen`) is not part of these objects;
+a bare-metal/ESP-IDF runtime is a separate component.
 
 Use `--emit-mlir <path>` to inspect the generated MLIR, and `--keep-temps` to keep the intermediate object files.
 
