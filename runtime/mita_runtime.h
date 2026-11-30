@@ -24,6 +24,8 @@
 #define MITA_TAG_CHAR 8
 #define MITA_TAG_VECTOR 9
 #define MITA_TAG_BYTES 10
+#define MITA_TAG_HASH 11
+#define MITA_TAG_STRUCT 12
 
 typedef struct {
     int64_t tag;
@@ -88,6 +90,26 @@ mita_value mita_bytes_ref(mita_value value, mita_value index);
 mita_value mita_bytes_set(mita_value value, mita_value index, mita_value byte);
 mita_value mita_bytes_to_list(mita_value value);
 mita_value mita_list_to_bytes(mita_value value);
+
+/* Hash tables. */
+mita_value mita_make_hash_table(void);
+mita_value mita_hash_p(mita_value value);
+mita_value mita_hash_set(mita_value table, mita_value key, mita_value value);
+mita_value mita_hash_ref(mita_value table, mita_value key);
+mita_value mita_hash_ref_default(mita_value table, mita_value key, mita_value fallback);
+mita_value mita_hash_has_key(mita_value table, mita_value key);
+mita_value mita_hash_delete(mita_value table, mita_value key);
+mita_value mita_hash_count(mita_value table);
+mita_value mita_hash_keys(mita_value table);
+mita_value mita_hash_values(mita_value table);
+
+/* Structs. */
+mita_value mita_make_struct(mita_value *args, int64_t argc);
+mita_value mita_struct_p(mita_value value);
+mita_value mita_struct_name(mita_value value);
+mita_value mita_struct_length(mita_value value);
+mita_value mita_struct_ref(mita_value value, mita_value index);
+mita_value mita_struct_set(mita_value value, mita_value index, mita_value item);
 
 /* Build a list from args[start..argc]. */
 mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc);

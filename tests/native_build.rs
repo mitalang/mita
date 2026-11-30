@@ -1118,6 +1118,46 @@ fn native_bytevectors() {
 }
 
 #[test]
+fn native_hash_tables() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(zido ((h (make-hash-table)))
+           (in
+             (hash-set! h 'a 1)
+             (hash-set! h 'b 2)
+             (beru (hash-ref h 'a))
+             (beru (hash-ref h 'missing 9))
+             (beru (hash-has-key? h 'b))
+             (hash-delete! h 'b)
+             (beru (hash-count h))
+             (beru (hash? h))
+             (beru (hash? 1))))",
+    );
+    assert_eq!(out, "1\n9\nda\n1\nda\nnye\nnil\n");
+}
+
+#[test]
+fn native_structs() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(zido ((s (make-struct 'point 3 4)))
+           (in
+             (beru (struct? s))
+             (beru (struct-name s))
+             (beru (struct-length s))
+             (beru (struct-ref s 0))
+             (struct-set! s 1 9)
+             (beru (struct-ref s 1))
+             (beru s)))",
+    );
+    assert_eq!(out, "da\npoint\n2\n3\n9\n#<point 3 9>\nnil\n");
+}
+
+#[test]
 fn native_variadic_fixed_plus_rest() {
     if !tools_available() {
         return;

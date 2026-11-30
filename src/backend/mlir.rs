@@ -3,7 +3,7 @@
 //! Lowers a list of top-level expressions to a single `module { ... }` of
 //! LLVM dialect IR. Every MITA value is `!llvm.struct<(i64, i64)>` (the
 //! `mita_value { int64_t tag; int64_t payload; }` C ABI). Scalars are built
-//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors/bytevectors) are
+//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors/bytevectors/hash/struct) are
 //! built by calling the C runtime constructors.
 //!
 //! Scope: integer/float/char/string/quote literals, `celi/lata/kuzi/gusha`,
@@ -55,6 +55,22 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_bytes_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_bytes_to_list(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_list_to_bytes(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_hash_table() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_p(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_ref(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_ref_default(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_has_key(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_delete(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_count(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_keys(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_hash_values(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_struct(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_struct_p(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_struct_name(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_struct_length(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_struct_ref(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_struct_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_car(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cdr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_truthy(!llvm.struct<(i64, i64)>) -> i64",
@@ -910,6 +926,9 @@ impl<'a> FnCtx<'a> {
                 Builtin::MakeVector => self.gen_make_vector(&args),
                 Builtin::Bytes => self.gen_bytes(&args),
                 Builtin::MakeBytes => self.gen_make_bytes(&args),
+                Builtin::HashNew => Ok(self.gen_hash_new()),
+                Builtin::HashRef => self.gen_hash_ref(&args),
+                Builtin::StructNew => self.gen_struct_new(&args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -920,6 +939,56 @@ impl<'a> FnCtx<'a> {
             return self.gen_direct_call(&name, arity, variadic, &args);
         }
         Err(format!("unsupported function: {}", name))
+    }
+
+    fn gen_hash_new(&mut self) -> String {
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_make_hash_table() : () -> {}\n",
+            result, VALUE_TY
+        ));
+        result
+    }
+
+    fn gen_hash_ref(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.len() != 2 && args.len() != 3 {
+            return Err("hash-ref expects 2 or 3 arguments".to_string());
+        }
+        let table = self.gen_expr(&args[0])?;
+        let key = self.gen_expr(&args[1])?;
+        let result = self.fresh();
+        if args.len() == 2 {
+            self.body.push_str(&format!(
+                "    {} = llvm.call @mita_hash_ref({}, {}) : ({}, {}) -> {}\n",
+                result, table, key, VALUE_TY, VALUE_TY, VALUE_TY
+            ));
+        } else {
+            let fallback = self.gen_expr(&args[2])?;
+            self.body.push_str(&format!(
+                "    {} = llvm.call @mita_hash_ref_default({}, {}, {}) : ({}, {}, {}) -> {}\n",
+                result, table, key, fallback, VALUE_TY, VALUE_TY, VALUE_TY, VALUE_TY
+            ));
+        }
+        Ok(result)
+    }
+
+    fn gen_struct_new(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let arr = self.alloca_array(vals.len());
+        for (i, val) in vals.iter().enumerate() {
+            let gep = self.emit_gep(&arr, i);
+            self.emit_store(&gep, val);
+        }
+        let argc = self.emit_const_i64(vals.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_make_struct({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
     }
 
     fn gen_bytes(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
@@ -1783,6 +1852,9 @@ enum Builtin {
     MakeVector,
     Bytes,
     MakeBytes,
+    HashNew,
+    HashRef,
+    StructNew,
     Unary(&'static str),
     Print,
     Ffi(&'static str),
@@ -1941,6 +2013,27 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         },
         "bytes->list" => Builtin::Unary("mita_bytes_to_list"),
         "list->bytes" => Builtin::Unary("mita_list_to_bytes"),
+        "make-hash-table" => Builtin::HashNew,
+        "hash?" => Builtin::Unary("mita_hash_p"),
+        "hash-set!" => Builtin::Runtime {
+            name: "mita_hash_set",
+            arity: 3,
+        },
+        "hash-ref" => Builtin::HashRef,
+        "hash-has-key?" => Builtin::Binary("mita_hash_has_key"),
+        "hash-delete!" => Builtin::Binary("mita_hash_delete"),
+        "hash-count" => Builtin::Unary("mita_hash_count"),
+        "hash-keys" => Builtin::Unary("mita_hash_keys"),
+        "hash-values" => Builtin::Unary("mita_hash_values"),
+        "make-struct" => Builtin::StructNew,
+        "struct?" => Builtin::Unary("mita_struct_p"),
+        "struct-name" => Builtin::Unary("mita_struct_name"),
+        "struct-length" => Builtin::Unary("mita_struct_length"),
+        "struct-ref" => Builtin::Binary("mita_struct_ref"),
+        "struct-set!" => Builtin::Runtime {
+            name: "mita_struct_set",
+            arity: 3,
+        },
         "vector?" => Builtin::Unary("mita_vector_p"),
         "vector-length" => Builtin::Unary("mita_vector_length"),
         "vector-ref" => Builtin::Binary("mita_vector_ref"),

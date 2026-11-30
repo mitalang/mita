@@ -37,6 +37,23 @@ struct mita_bytes {
     uint8_t data[];
 };
 
+struct mita_hash_entry {
+    mita_value key;
+    mita_value value;
+};
+
+struct mita_hash {
+    int64_t len;
+    int64_t cap;
+    struct mita_hash_entry *entries;
+};
+
+struct mita_struct {
+    mita_value name;
+    int64_t len;
+    mita_value fields[];
+};
+
 enum {
     MITA_GC_STRING = 1,
     MITA_GC_CONS = 2,
@@ -45,6 +62,8 @@ enum {
     MITA_GC_ENV = 5,
     MITA_GC_VECTOR = 6,
     MITA_GC_BYTES = 7,
+    MITA_GC_HASH = 8,
+    MITA_GC_STRUCT = 9,
 };
 
 struct mita_gc_header {
@@ -209,6 +228,22 @@ mita_value mita_gc_collect(void) {
             struct mita_vector *vector = (struct mita_vector *)payload;
             for (int64_t j = 0; j < vector->len; j++) {
                 gc_mark_value_work(vector->items[j], &work);
+            }
+            break;
+        }
+        case MITA_GC_HASH: {
+            struct mita_hash *hash = (struct mita_hash *)payload;
+            for (int64_t j = 0; j < hash->len; j++) {
+                gc_mark_value_work(hash->entries[j].key, &work);
+                gc_mark_value_work(hash->entries[j].value, &work);
+            }
+            break;
+        }
+        case MITA_GC_STRUCT: {
+            struct mita_struct *record = (struct mita_struct *)payload;
+            gc_mark_value_work(record->name, &work);
+            for (int64_t j = 0; j < record->len; j++) {
+                gc_mark_value_work(record->fields[j], &work);
             }
             break;
         }
@@ -732,6 +767,9 @@ static int mita_equal(mita_value a, mita_value b) {
         return ba->len == bb->len &&
                memcmp(ba->data, bb->data, (size_t)ba->len) == 0;
     }
+    case MITA_TAG_HASH:
+    case MITA_TAG_STRUCT:
+        return a.payload == b.payload;
     default:
         return 0;
     }
@@ -743,6 +781,221 @@ mita_value mita_eq(mita_value a, mita_value b) {
 
 mita_value mita_ne(mita_value a, mita_value b) {
     return mita_bool(!mita_equal(a, b));
+}
+
+static int hash_key_equal(mita_value a, mita_value b) {
+    if (a.tag != b.tag) {
+        return 0;
+    }
+    switch (a.tag) {
+    case MITA_TAG_NIL:
+        return 1;
+    case MITA_TAG_BOOL:
+    case MITA_TAG_INT:
+    case MITA_TAG_CHAR:
+        return a.payload == b.payload;
+    case MITA_TAG_FLOAT: {
+        double x, y;
+        memcpy(&x, &a.payload, sizeof(x));
+        memcpy(&y, &b.payload, sizeof(y));
+        return x == y;
+    }
+    case MITA_TAG_STRING:
+    case MITA_TAG_SYMBOL:
+        return string_equal(a, b);
+    default:
+        return 0;
+    }
+}
+
+static int valid_hash_key(mita_value key) {
+    switch (key.tag) {
+    case MITA_TAG_NIL:
+    case MITA_TAG_BOOL:
+    case MITA_TAG_INT:
+    case MITA_TAG_FLOAT:
+    case MITA_TAG_CHAR:
+    case MITA_TAG_STRING:
+    case MITA_TAG_SYMBOL:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static struct mita_hash *expect_hash(mita_value value, const char *op) {
+    if (value.tag != MITA_TAG_HASH) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected hash table, got tag %lld",
+                 op, (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (struct mita_hash *)(intptr_t)value.payload;
+}
+
+mita_value mita_make_hash_table(void) {
+    struct mita_hash *hash = (struct mita_hash *)gc_alloc(
+        sizeof(struct mita_hash), MITA_GC_HASH, 0);
+    hash->len = 0;
+    hash->cap = 0;
+    hash->entries = 0;
+    return make_tagged(MITA_TAG_HASH, (int64_t)(intptr_t)hash);
+}
+
+mita_value mita_hash_p(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_HASH);
+}
+
+mita_value mita_hash_set(mita_value table, mita_value key, mita_value value) {
+    struct mita_hash *hash = expect_hash(table, "hash-set!");
+    if (!valid_hash_key(key)) {
+        mita_panic("hash-set!: expected an atom key");
+    }
+    for (int64_t i = 0; i < hash->len; i++) {
+        if (hash_key_equal(hash->entries[i].key, key)) {
+            hash->entries[i].value = value;
+            return value;
+        }
+    }
+    if (hash->len == hash->cap) {
+        int64_t cap = hash->cap ? hash->cap * 2 : 8;
+        hash->entries = (struct mita_hash_entry *)realloc(
+            hash->entries, sizeof(struct mita_hash_entry) * (size_t)cap);
+        if (!hash->entries) {
+            mita_panic("hash-set!: out of memory");
+        }
+        hash->cap = cap;
+    }
+    hash->entries[hash->len].key = key;
+    hash->entries[hash->len].value = value;
+    hash->len++;
+    return value;
+}
+
+mita_value mita_hash_ref(mita_value table, mita_value key) {
+    struct mita_hash *hash = expect_hash(table, "hash-ref");
+    for (int64_t i = 0; i < hash->len; i++) {
+        if (hash_key_equal(hash->entries[i].key, key)) {
+            return hash->entries[i].value;
+        }
+    }
+    mita_panic("hash-ref: missing key");
+}
+
+mita_value mita_hash_ref_default(mita_value table, mita_value key, mita_value fallback) {
+    struct mita_hash *hash = expect_hash(table, "hash-ref");
+    for (int64_t i = 0; i < hash->len; i++) {
+        if (hash_key_equal(hash->entries[i].key, key)) {
+            return hash->entries[i].value;
+        }
+    }
+    return fallback;
+}
+
+mita_value mita_hash_has_key(mita_value table, mita_value key) {
+    struct mita_hash *hash = expect_hash(table, "hash-has-key?");
+    for (int64_t i = 0; i < hash->len; i++) {
+        if (hash_key_equal(hash->entries[i].key, key)) {
+            return mita_bool(1);
+        }
+    }
+    return mita_bool(0);
+}
+
+mita_value mita_hash_delete(mita_value table, mita_value key) {
+    struct mita_hash *hash = expect_hash(table, "hash-delete!");
+    for (int64_t i = 0; i < hash->len; i++) {
+        if (hash_key_equal(hash->entries[i].key, key)) {
+            for (int64_t j = i + 1; j < hash->len; j++) {
+                hash->entries[j - 1] = hash->entries[j];
+            }
+            hash->len--;
+            return mita_nil();
+        }
+    }
+    return mita_nil();
+}
+
+mita_value mita_hash_count(mita_value table) {
+    return mita_int(expect_hash(table, "hash-count")->len);
+}
+
+mita_value mita_hash_keys(mita_value table) {
+    struct mita_hash *hash = expect_hash(table, "hash-keys");
+    mita_value list = mita_nil();
+    for (int64_t i = hash->len - 1; i >= 0; i--) {
+        list = mita_cons(hash->entries[i].key, list);
+    }
+    return list;
+}
+
+mita_value mita_hash_values(mita_value table) {
+    struct mita_hash *hash = expect_hash(table, "hash-values");
+    mita_value list = mita_nil();
+    for (int64_t i = hash->len - 1; i >= 0; i--) {
+        list = mita_cons(hash->entries[i].value, list);
+    }
+    return list;
+}
+
+static struct mita_struct *expect_struct(mita_value value, const char *op) {
+    if (value.tag != MITA_TAG_STRUCT) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected struct, got tag %lld",
+                 op, (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (struct mita_struct *)(intptr_t)value.payload;
+}
+
+mita_value mita_make_struct(mita_value *args, int64_t argc) {
+    if (argc == 0) {
+        mita_panic("make-struct: expected a name");
+    }
+    if (args[0].tag != MITA_TAG_SYMBOL) {
+        mita_panic("make-struct: expected a symbol name");
+    }
+    struct mita_struct *record = (struct mita_struct *)gc_alloc(
+        sizeof(struct mita_struct) + sizeof(mita_value) * (size_t)(argc - 1),
+        MITA_GC_STRUCT,
+        argc - 1);
+    record->name = args[0];
+    record->len = argc - 1;
+    for (int64_t i = 1; i < argc; i++) {
+        record->fields[i - 1] = args[i];
+    }
+    return make_tagged(MITA_TAG_STRUCT, (int64_t)(intptr_t)record);
+}
+
+mita_value mita_struct_p(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_STRUCT);
+}
+
+mita_value mita_struct_name(mita_value value) {
+    return expect_struct(value, "struct-name")->name;
+}
+
+mita_value mita_struct_length(mita_value value) {
+    return mita_int(expect_struct(value, "struct-length")->len);
+}
+
+mita_value mita_struct_ref(mita_value value, mita_value index) {
+    struct mita_struct *record = expect_struct(value, "struct-ref");
+    int64_t i = as_number(index, "struct-ref");
+    if (i < 0 || i >= record->len) {
+        mita_panic("struct-ref: index out of range");
+    }
+    return record->fields[i];
+}
+
+mita_value mita_struct_set(mita_value value, mita_value index, mita_value item) {
+    struct mita_struct *record = expect_struct(value, "struct-set!");
+    int64_t i = as_number(index, "struct-set!");
+    if (i < 0 || i >= record->len) {
+        mita_panic("struct-set!: index out of range");
+    }
+    record->fields[i] = item;
+    return item;
 }
 
 mita_value mita_lt(mita_value a, mita_value b) {
@@ -1870,6 +2123,20 @@ static void print_value(mita_value v, int display) {
         putchar('(');
         print_cons_body(c, display);
         putchar(')');
+        break;
+    }
+    case MITA_TAG_HASH:
+        printf("#<hash-table %lld>", (long long)((struct mita_hash *)(intptr_t)v.payload)->len);
+        break;
+    case MITA_TAG_STRUCT: {
+        struct mita_struct *record = (struct mita_struct *)(intptr_t)v.payload;
+        fputs("#<", stdout);
+        print_value(record->name, 1);
+        for (int64_t i = 0; i < record->len; i++) {
+            putchar(' ');
+            print_value(record->fields[i], display);
+        }
+        putchar('>');
         break;
     }
     case MITA_TAG_BYTES: {
