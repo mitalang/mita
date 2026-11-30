@@ -552,3 +552,30 @@ fn restart_clause_supports_empty_args_and_multiple_forms() {
     );
     assert_eq!(eval_vm(&source), "42");
 }
+
+#[test]
+fn untazido_returns_from_a_named_block() {
+    let source = format!(
+        "{}\n(untazido done (untamovo 'done 42))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "42");
+}
+
+#[test]
+fn untazido_supports_multiple_body_forms() {
+    let source = format!(
+        "{}\n(untazido done (celi 1 1) (untamovo 'done 7))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "7");
+}
+
+#[test]
+fn untazido_nested_blocks_choose_the_nearest_name() {
+    let source = format!(
+        "{}\n(untazido outer (untazido inner (untamovo 'outer 9)))",
+        include_str!("../odomu.mita")
+    );
+    assert_eq!(eval_vm(&source), "9");
+}

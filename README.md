@@ -1096,6 +1096,8 @@ returns the syntax tree to compile.
   its `untamovodala` and running the clause body with the supplied arguments.
 - An optional `(else body ...)` clause in `untamovodala` runs when no restart
   name matches.
+- `(untazido name body ...)` is a named block; `(untamovo 'name value)` returns
+  from the nearest matching block, giving `block`/`return-from` semantics.
 - Globals, files, and sockets are not rolled back.
 - `body` and `cleanup` are compiled as thunks; `handler` must evaluate to a
   one-argument closure. Captured locals follow M2 closure rules: `movo` inside
@@ -1175,6 +1177,7 @@ Condition/restart macros:
 * `untamovodala` establish named restarts (`restart-case`)
 * `untamovo` invoke a restart (`invoke-restart`)
 * `muhedala` arity-dispatched lambda (`case-lambda`)
+* `untazido` named block / early return (`block` / `return-from`)
 
 Sequence helpers (`odomu/seq.mita`):
 

@@ -925,3 +925,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `regex-captures` returns the full match plus capture groups
 - [x] unmatched groups are `nil`; no match returns `nil`
 - [x] permanent tests in `tests/regex_test.rs`
+
+## R7.21 — named blocks (complete)
+
+- [x] `untazido` named block / early return
+- [x] returns through `untamovo` with the nearest matching name
+- [x] permanent tests in `tests/condition_test.rs`

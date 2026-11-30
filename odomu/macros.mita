@@ -179,3 +179,14 @@
                                (tiga 'muhe formals (body-of body))
                                args))))))))
     `(muhe ,args ,(build clauses args))))
+
+; untazido: named block with non-local return (block / return-from).
+; Use (untamovo 'name value) to return from the nearest matching block.
+(samasada untazido args
+  (zido ((name (lawa args))
+         (body (kucha args))
+         (body-of (muhe (forms)
+           (ka (nyasi (kucha forms))
+               (lawa forms)
+               (upa 'in forms)))))
+    `(untamovodala ,(body-of body) (,name (value) value))))
