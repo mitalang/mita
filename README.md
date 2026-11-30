@@ -164,7 +164,7 @@ mita tiga domu myproj           # run the manifest main
 
 ### Native builds
 
-`mita sada` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), integer/float arithmetic, chars, lists, vectors, bytevectors, hash tables, structs, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
+`mita sada` compiles `.mita` sources to a native Linux ELF via MLIR/LLVM, without the bytecode VM. The native subset includes closures, FFI (`mite`/`mite_str`), integer/float arithmetic, chars, lists, vectors, bytevectors, hash tables, structs, ports, control flow, core string operations, TCP sockets and HTTP helpers, macros, conditions, conservative GC, and the syscall helpers listed below. It generates MLIR (LLVM dialect), lowers it to LLVM IR with `mlir-translate`, emits an object with `llc`, and links it with an embedded C runtime using the target C compiler.
 
 ```bash
 mita sada --target x86_64-unknown-linux-gnu app.mita -o app
@@ -712,7 +712,7 @@ forms:
 - Malformed input and non-string arguments raise clean errors.
 - No ports or repeated-read cursor yet.
 
-### String ports (VM)
+### String ports (VM and native)
 
 ```lisp
 (movo p (open-output-string))
@@ -734,7 +734,7 @@ forms:
 - Writes/reads on closed ports raise clean `port` errors; string-output buffers
   remain readable.
 - `read-line` strips the trailing newline; `read-char` is Unicode-aware.
-- Native port parity is deferred.
+- String and file ports are available in the VM and native backend.
 
 ### Docstrings and multi-form bodies (VM)
 

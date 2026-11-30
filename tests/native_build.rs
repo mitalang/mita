@@ -1158,6 +1158,55 @@ fn native_structs() {
 }
 
 #[test]
+fn native_string_ports() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        r#"(zido ((p (open-output-string)))
+           (in
+             (write-to p 'a 1)
+             (display-to p "x")
+             (write-string p "y")
+             (beru (get-output-string p))
+             (beru (port? p))
+             (close-port p)
+             (beru (port? p))))"#,
+    );
+    assert_eq!(out, "\"a 1xy\"\nda\nda\nnil\n");
+
+    let out = run_program(
+        r#"(zido ((p (open-input-string "one\ntwo")))
+           (in
+             (beru (read-line p))
+             (beru (read-line p))
+             (beru (read-line p))
+             (beru (read-char (open-input-string "A")))))"#,
+    );
+    assert_eq!(out, "\"one\"\n\"two\"\nnil\n#\\A\nnil\n");
+}
+
+#[test]
+fn native_file_ports() {
+    if !tools_available() {
+        return;
+    }
+    let dir = tempdir();
+    let path = dir.join("ports.txt");
+    let source = format!(
+        "(zido ((p (open-output-file \"{}\")))
+           (in (write-string p \"hello\\nworld\") (close-port p)))
+         (zido ((q (open-input-file \"{}\")))
+           (in (beru (read-line q)) (beru (read-line q))))",
+        path.display(),
+        path.display()
+    );
+    let out = run_program(&source);
+    assert_eq!(out, "\"hello\"\n\"world\"\nnil\n");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn native_variadic_fixed_plus_rest() {
     if !tools_available() {
         return;

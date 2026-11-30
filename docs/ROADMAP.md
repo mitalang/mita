@@ -138,6 +138,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R9.13: native bytevectors (`bytes`, ref/set, list conversions)
 - [x] R9.14: native hash tables (`mitotiga`, ref/set/delete/keys/values)
 - [x] R9.15: native structs (`make-struct`, ref/set/name/length)
+- [x] R9.16: native string/file ports (`open-*`, `read-*`, `write-*`, `close-port`)
 - [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset
 

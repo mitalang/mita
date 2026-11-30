@@ -3,7 +3,7 @@
 //! Lowers a list of top-level expressions to a single `module { ... }` of
 //! LLVM dialect IR. Every MITA value is `!llvm.struct<(i64, i64)>` (the
 //! `mita_value { int64_t tag; int64_t payload; }` C ABI). Scalars are built
-//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors/bytevectors/hash/struct) are
+//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors/bytevectors/hash/struct/ports) are
 //! built by calling the C runtime constructors.
 //!
 //! Scope: integer/float/char/string/quote literals, `celi/lata/kuzi/gusha`,
@@ -71,6 +71,18 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_struct_length(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_struct_ref(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_struct_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_open_output_string() -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_open_input_string(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_open_input_file(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_open_output_file(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_port_p(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_write_to(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_display_to(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_write_string(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_get_output_string(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_read_line(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_read_char(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_close_port(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_car(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cdr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_truthy(!llvm.struct<(i64, i64)>) -> i64",
@@ -929,6 +941,7 @@ impl<'a> FnCtx<'a> {
                 Builtin::HashNew => Ok(self.gen_hash_new()),
                 Builtin::HashRef => self.gen_hash_ref(&args),
                 Builtin::StructNew => self.gen_struct_new(&args),
+                Builtin::PortWrite(name) => self.gen_output(name, &args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -1855,6 +1868,7 @@ enum Builtin {
     HashNew,
     HashRef,
     StructNew,
+    PortWrite(&'static str),
     Unary(&'static str),
     Print,
     Ffi(&'static str),
@@ -2034,6 +2048,24 @@ fn builtin_for(name: &str) -> Option<Builtin> {
             name: "mita_struct_set",
             arity: 3,
         },
+        "open-output-string" => Builtin::Runtime {
+            name: "mita_open_output_string",
+            arity: 0,
+        },
+        "open-input-string" => Builtin::Unary("mita_open_input_string"),
+        "open-input-file" => Builtin::Unary("mita_open_input_file"),
+        "open-output-file" => Builtin::Unary("mita_open_output_file"),
+        "port?" => Builtin::Unary("mita_port_p"),
+        "write-to" => Builtin::PortWrite("mita_write_to"),
+        "display-to" => Builtin::PortWrite("mita_display_to"),
+        "write-string" => Builtin::Runtime {
+            name: "mita_write_string",
+            arity: 2,
+        },
+        "get-output-string" => Builtin::Unary("mita_get_output_string"),
+        "read-line" => Builtin::Unary("mita_read_line"),
+        "read-char" => Builtin::Unary("mita_read_char"),
+        "close-port" => Builtin::Unary("mita_close_port"),
         "vector?" => Builtin::Unary("mita_vector_p"),
         "vector-length" => Builtin::Unary("mita_vector_length"),
         "vector-ref" => Builtin::Binary("mita_vector_ref"),

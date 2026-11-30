@@ -26,6 +26,7 @@
 #define MITA_TAG_BYTES 10
 #define MITA_TAG_HASH 11
 #define MITA_TAG_STRUCT 12
+#define MITA_TAG_PORT 13
 
 typedef struct {
     int64_t tag;
@@ -110,6 +111,20 @@ mita_value mita_struct_name(mita_value value);
 mita_value mita_struct_length(mita_value value);
 mita_value mita_struct_ref(mita_value value, mita_value index);
 mita_value mita_struct_set(mita_value value, mita_value index, mita_value item);
+
+/* Ports. */
+mita_value mita_open_output_string(void);
+mita_value mita_open_input_string(mita_value text);
+mita_value mita_open_input_file(mita_value path);
+mita_value mita_open_output_file(mita_value path);
+mita_value mita_port_p(mita_value value);
+mita_value mita_write_to(mita_value *args, int64_t argc);
+mita_value mita_display_to(mita_value *args, int64_t argc);
+mita_value mita_write_string(mita_value port, mita_value text);
+mita_value mita_get_output_string(mita_value port);
+mita_value mita_read_line(mita_value port);
+mita_value mita_read_char(mita_value port);
+mita_value mita_close_port(mita_value port);
 
 /* Build a list from args[start..argc]. */
 mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc);

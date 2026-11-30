@@ -8,6 +8,7 @@
  * and abort, matching the VM's panic behavior.
  */
 
+#define _GNU_SOURCE
 #include "mita_runtime.h"
 
 #include <dlfcn.h>
@@ -55,6 +56,24 @@ struct mita_struct {
 };
 
 enum {
+    MITA_PORT_OUTPUT_STRING = 1,
+    MITA_PORT_INPUT_STRING = 2,
+    MITA_PORT_OUTPUT_FILE = 3,
+};
+
+struct mita_port {
+    int kind;
+    int open;
+    char *data;
+    size_t len;
+    size_t cap;
+    size_t pos;
+    FILE *file;
+};
+
+static FILE *mita_print_stream;
+
+enum {
     MITA_GC_STRING = 1,
     MITA_GC_CONS = 2,
     MITA_GC_CLOSURE = 3,
@@ -64,6 +83,7 @@ enum {
     MITA_GC_BYTES = 7,
     MITA_GC_HASH = 8,
     MITA_GC_STRUCT = 9,
+    MITA_GC_PORT = 10,
 };
 
 struct mita_gc_header {
@@ -81,6 +101,7 @@ static mita_value mita_handler_value;
 
 __attribute__((constructor)) static void mita_gc_init(void) {
     mita_stack_bottom = (uintptr_t)__builtin_frame_address(0);
+    mita_print_stream = stdout;
 }
 
 static void *gc_alloc(size_t size, int kind, int64_t len) {
@@ -293,6 +314,7 @@ static jmp_buf mita_handlers[MITA_MAX_HANDLERS];
 static int mita_handler_depth = 0;
 
 static void print_value(mita_value v, int display);
+static const struct mita_string *text_value(mita_value value, const char *what);
 
 static mita_value error_value(const char *kind, const char *message) {
     return mita_cons(
@@ -632,6 +654,264 @@ mita_value mita_list_to_bytes(mita_value value) {
     return make_tagged(MITA_TAG_BYTES, (int64_t)(intptr_t)bytes);
 }
 
+static struct mita_port *expect_port(mita_value value, const char *op) {
+    if (value.tag != MITA_TAG_PORT) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected port, got tag %lld",
+                 op, (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (struct mita_port *)(intptr_t)value.payload;
+}
+
+static mita_value make_port(int kind) {
+    struct mita_port *port = (struct mita_port *)gc_alloc(
+        sizeof(struct mita_port), MITA_GC_PORT, 0);
+    port->kind = kind;
+    port->open = 1;
+    port->data = 0;
+    port->len = 0;
+    port->cap = 0;
+    port->pos = 0;
+    port->file = 0;
+    return make_tagged(MITA_TAG_PORT, (int64_t)(intptr_t)port);
+}
+
+mita_value mita_open_output_string(void) {
+    return make_port(MITA_PORT_OUTPUT_STRING);
+}
+
+mita_value mita_open_input_string(mita_value text) {
+    const struct mita_string *string = text_value(text, "open-input-string");
+    mita_value result = make_port(MITA_PORT_INPUT_STRING);
+    struct mita_port *port = (struct mita_port *)(intptr_t)result.payload;
+    port->len = (size_t)string->len;
+    port->cap = (size_t)string->len + 1;
+    port->data = (char *)xmalloc(port->cap);
+    memcpy(port->data, string->data, port->len);
+    port->data[port->len] = '\0';
+    return result;
+}
+
+mita_value mita_open_input_file(mita_value path) {
+    const struct mita_string *name = text_value(path, "open-input-file");
+    FILE *file = fopen(name->data, "rb");
+    if (!file) {
+        mita_panic("open-input-file: cannot open file");
+    }
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    if (size < 0) {
+        fclose(file);
+        mita_panic("open-input-file: cannot stat file");
+    }
+    mita_value result = make_port(MITA_PORT_INPUT_STRING);
+    struct mita_port *port = (struct mita_port *)(intptr_t)result.payload;
+    port->len = (size_t)size;
+    port->cap = (size_t)size + 1;
+    port->data = (char *)xmalloc(port->cap);
+    if (size > 0 && fread(port->data, 1, (size_t)size, file) != (size_t)size) {
+        fclose(file);
+        mita_panic("open-input-file: cannot read file");
+    }
+    fclose(file);
+    port->data[port->len] = '\0';
+    return result;
+}
+
+mita_value mita_open_output_file(mita_value path) {
+    const struct mita_string *name = text_value(path, "open-output-file");
+    FILE *file = fopen(name->data, "wb");
+    if (!file) {
+        mita_panic("open-output-file: cannot open file");
+    }
+    mita_value result = make_port(MITA_PORT_OUTPUT_FILE);
+    ((struct mita_port *)(intptr_t)result.payload)->file = file;
+    return result;
+}
+
+mita_value mita_port_p(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_PORT);
+}
+
+static void port_append(struct mita_port *port, const char *data, size_t len) {
+    if (!port->open) {
+        mita_panic("port: port is closed");
+    }
+    if (port->kind == MITA_PORT_OUTPUT_FILE) {
+        if (len > 0 && fwrite(data, 1, len, port->file) != len) {
+            mita_panic("port: write failed");
+        }
+        return;
+    }
+    if (port->kind != MITA_PORT_OUTPUT_STRING) {
+        mita_panic("port: not an output port");
+    }
+    if (port->len + len + 1 > port->cap) {
+        size_t cap = port->cap ? port->cap : 64;
+        while (cap < port->len + len + 1) {
+            cap *= 2;
+        }
+        port->data = (char *)realloc(port->data, cap);
+        if (!port->data) {
+            mita_panic("port: out of memory");
+        }
+        port->cap = cap;
+    }
+    memcpy(port->data + port->len, data, len);
+    port->len += len;
+    port->data[port->len] = '\0';
+}
+
+static void port_write_value(struct mita_port *port, mita_value value, int display) {
+    char *buffer = 0;
+    size_t size = 0;
+    FILE *stream = open_memstream(&buffer, &size);
+    if (!stream) {
+        mita_panic("port: cannot allocate output stream");
+    }
+    FILE *previous = mita_print_stream;
+    mita_print_stream = stream;
+    print_value(value, display);
+    fflush(stream);
+    fclose(stream);
+    mita_print_stream = previous;
+    port_append(port, buffer, size);
+    free(buffer);
+}
+
+mita_value mita_write_to(mita_value *args, int64_t argc) {
+    if (argc < 1) {
+        mita_panic("write-to: expected a port");
+    }
+    struct mita_port *port = expect_port(args[0], "write-to");
+    for (int64_t i = 1; i < argc; i++) {
+        if (i > 1) {
+            port_append(port, " ", 1);
+        }
+        port_write_value(port, args[i], 0);
+    }
+    return mita_nil();
+}
+
+mita_value mita_display_to(mita_value *args, int64_t argc) {
+    if (argc < 1) {
+        mita_panic("display-to: expected a port");
+    }
+    struct mita_port *port = expect_port(args[0], "display-to");
+    for (int64_t i = 1; i < argc; i++) {
+        if (i > 1) {
+            port_append(port, " ", 1);
+        }
+        port_write_value(port, args[i], 1);
+    }
+    return mita_nil();
+}
+
+mita_value mita_write_string(mita_value port_value, mita_value text) {
+    struct mita_port *port = expect_port(port_value, "write-string");
+    const struct mita_string *string = text_value(text, "write-string");
+    port_append(port, string->data, (size_t)string->len);
+    return mita_nil();
+}
+
+mita_value mita_get_output_string(mita_value port_value) {
+    struct mita_port *port = expect_port(port_value, "get-output-string");
+    if (port->kind != MITA_PORT_OUTPUT_STRING) {
+        mita_panic("get-output-string: expected output string port");
+    }
+    return mita_string(port->data ? port->data : "", (int64_t)port->len);
+}
+
+static int utf8_next(const char *data, size_t len, size_t *pos, uint32_t *out) {
+    if (*pos >= len) {
+        return 0;
+    }
+    unsigned char first = (unsigned char)data[*pos];
+    if (first < 0x80) {
+        *out = first;
+        *pos += 1;
+        return 1;
+    }
+    int extra = 0;
+    uint32_t value = 0;
+    if ((first & 0xE0) == 0xC0) {
+        extra = 1;
+        value = first & 0x1F;
+    } else if ((first & 0xF0) == 0xE0) {
+        extra = 2;
+        value = first & 0x0F;
+    } else if ((first & 0xF8) == 0xF0) {
+        extra = 3;
+        value = first & 0x07;
+    } else {
+        *out = first;
+        *pos += 1;
+        return 1;
+    }
+    if (*pos + (size_t)extra >= len) {
+        *out = first;
+        *pos += 1;
+        return 1;
+    }
+    for (int i = 1; i <= extra; i++) {
+        value = (value << 6) | ((unsigned char)data[*pos + (size_t)i] & 0x3F);
+    }
+    *pos += (size_t)extra + 1;
+    *out = value;
+    return 1;
+}
+
+mita_value mita_read_line(mita_value port_value) {
+    struct mita_port *port = expect_port(port_value, "read-line");
+    if (!port->open) {
+        mita_panic("read-line: port is closed");
+    }
+    if (port->kind != MITA_PORT_INPUT_STRING) {
+        mita_panic("read-line: expected input port");
+    }
+    if (port->pos >= port->len) {
+        return mita_nil();
+    }
+    size_t start = port->pos;
+    size_t end = start;
+    while (end < port->len && port->data[end] != '\n') {
+        end++;
+    }
+    size_t next = end < port->len ? end + 1 : end;
+    if (end > start && port->data[end - 1] == '\r') {
+        end--;
+    }
+    port->pos = next;
+    return mita_string(port->data + start, (int64_t)(end - start));
+}
+
+mita_value mita_read_char(mita_value port_value) {
+    struct mita_port *port = expect_port(port_value, "read-char");
+    if (!port->open) {
+        mita_panic("read-char: port is closed");
+    }
+    if (port->kind != MITA_PORT_INPUT_STRING) {
+        mita_panic("read-char: expected input port");
+    }
+    uint32_t codepoint = 0;
+    if (!utf8_next(port->data, port->len, &port->pos, &codepoint)) {
+        return mita_nil();
+    }
+    return mita_char((int64_t)codepoint);
+}
+
+mita_value mita_close_port(mita_value port_value) {
+    struct mita_port *port = expect_port(port_value, "close-port");
+    if (port->open && port->kind == MITA_PORT_OUTPUT_FILE && port->file) {
+        fclose(port->file);
+        port->file = 0;
+    }
+    port->open = 0;
+    return mita_nil();
+}
+
 mita_value mita_car(mita_value v) {
     if (v.tag != MITA_TAG_CONS) {
         return mita_nil();
@@ -769,6 +1049,7 @@ static int mita_equal(mita_value a, mita_value b) {
     }
     case MITA_TAG_HASH:
     case MITA_TAG_STRUCT:
+    case MITA_TAG_PORT:
         return a.payload == b.payload;
     default:
         return 0;
@@ -1923,7 +2204,7 @@ mita_value mita_ffi_str(mita_value lib, mita_value name, mita_value *args,
 }
 
 static void print_string(const struct mita_string *s) {
-    fwrite(s->data, 1, (size_t)s->len, stdout);
+    fwrite(s->data, 1, (size_t)s->len, mita_print_stream);
 }
 
 static const struct mita_string *text_value(mita_value value, const char *what) {
@@ -2046,36 +2327,36 @@ static void print_cons_body(const struct mita_cons *c, int display);
 
 static void print_char_raw(uint32_t cp) {
     if (cp < 0x80) {
-        putchar((int)cp);
+        fputc((int)cp, mita_print_stream);
     } else if (cp < 0x800) {
-        putchar(0xC0 | (int)(cp >> 6));
-        putchar(0x80 | (int)(cp & 0x3F));
+        fputc(0xC0 | (int)(cp >> 6), mita_print_stream);
+        fputc(0x80 | (int)(cp & 0x3F), mita_print_stream);
     } else if (cp < 0x10000) {
-        putchar(0xE0 | (int)(cp >> 12));
-        putchar(0x80 | (int)((cp >> 6) & 0x3F));
-        putchar(0x80 | (int)(cp & 0x3F));
+        fputc(0xE0 | (int)(cp >> 12), mita_print_stream);
+        fputc(0x80 | (int)((cp >> 6) & 0x3F), mita_print_stream);
+        fputc(0x80 | (int)(cp & 0x3F), mita_print_stream);
     } else {
-        putchar(0xF0 | (int)(cp >> 18));
-        putchar(0x80 | (int)((cp >> 12) & 0x3F));
-        putchar(0x80 | (int)((cp >> 6) & 0x3F));
-        putchar(0x80 | (int)(cp & 0x3F));
+        fputc(0xF0 | (int)(cp >> 18), mita_print_stream);
+        fputc(0x80 | (int)((cp >> 12) & 0x3F), mita_print_stream);
+        fputc(0x80 | (int)((cp >> 6) & 0x3F), mita_print_stream);
+        fputc(0x80 | (int)(cp & 0x3F), mita_print_stream);
     }
 }
 
 static void print_char_literal(uint32_t cp) {
-    fputs("#\\", stdout);
+    fputs("#\\", mita_print_stream);
     switch (cp) {
-    case ' ': fputs("space", stdout); break;
-    case '\n': fputs("newline", stdout); break;
-    case '\t': fputs("tab", stdout); break;
-    case '\r': fputs("return", stdout); break;
-    case 0: fputs("nul", stdout); break;
-    case '\\': fputs("backslash", stdout); break;
+    case ' ': fputs("space", mita_print_stream); break;
+    case '\n': fputs("newline", mita_print_stream); break;
+    case '\t': fputs("tab", mita_print_stream); break;
+    case '\r': fputs("return", mita_print_stream); break;
+    case 0: fputs("nul", mita_print_stream); break;
+    case '\\': fputs("backslash", mita_print_stream); break;
     default:
         if (cp >= 0x20 && cp < 0x7F) {
-            putchar((int)cp);
+            fputc((int)cp, mita_print_stream);
         } else {
-            printf("x%X", cp);
+            fprintf(mita_print_stream, "x%X", cp);
         }
     }
 }
@@ -2085,18 +2366,18 @@ static void print_char_literal(uint32_t cp) {
 static void print_value(mita_value v, int display) {
     switch (v.tag) {
     case MITA_TAG_NIL:
-        fputs("nil", stdout);
+        fputs("nil", mita_print_stream);
         break;
     case MITA_TAG_BOOL:
-        fputs(v.payload ? "da" : "nye", stdout);
+        fputs(v.payload ? "da" : "nye", mita_print_stream);
         break;
     case MITA_TAG_INT:
-        printf("%lld", (long long)v.payload);
+        fprintf(mita_print_stream, "%lld", (long long)v.payload);
         break;
     case MITA_TAG_FLOAT: {
         double number;
         memcpy(&number, &v.payload, sizeof(number));
-        printf("%.17g", number);
+        fprintf(mita_print_stream, "%.17g", number);
         break;
     }
     case MITA_TAG_CHAR:
@@ -2108,11 +2389,11 @@ static void print_value(mita_value v, int display) {
         break;
     case MITA_TAG_STRING:
         if (!display) {
-            putchar('"');
+            fputc('"', mita_print_stream);
         }
         print_string((const struct mita_string *)(intptr_t)v.payload);
         if (!display) {
-            putchar('"');
+            fputc('"', mita_print_stream);
         }
         break;
     case MITA_TAG_SYMBOL:
@@ -2120,54 +2401,54 @@ static void print_value(mita_value v, int display) {
         break;
     case MITA_TAG_CONS: {
         const struct mita_cons *c = (const struct mita_cons *)(intptr_t)v.payload;
-        putchar('(');
+        fputc('(', mita_print_stream);
         print_cons_body(c, display);
-        putchar(')');
+        fputc(')', mita_print_stream);
         break;
     }
     case MITA_TAG_HASH:
-        printf("#<mitotiga %lld>", (long long)((struct mita_hash *)(intptr_t)v.payload)->len);
+        fprintf(mita_print_stream, "#<mitotiga %lld>", (long long)((struct mita_hash *)(intptr_t)v.payload)->len);
         break;
     case MITA_TAG_STRUCT: {
         struct mita_struct *record = (struct mita_struct *)(intptr_t)v.payload;
-        fputs("#<", stdout);
+        fputs("#<", mita_print_stream);
         print_value(record->name, 1);
         for (int64_t i = 0; i < record->len; i++) {
-            putchar(' ');
+            fputc(' ', mita_print_stream);
             print_value(record->fields[i], display);
         }
-        putchar('>');
+        fputc('>', mita_print_stream);
         break;
     }
     case MITA_TAG_BYTES: {
         struct mita_bytes *bytes = (struct mita_bytes *)(intptr_t)v.payload;
-        fputs("#u8(", stdout);
+        fputs("#u8(", mita_print_stream);
         for (int64_t i = 0; i < bytes->len; i++) {
             if (i > 0) {
-                putchar(' ');
+                fputc(' ', mita_print_stream);
             }
-            printf("%u", (unsigned)bytes->data[i]);
+            fprintf(mita_print_stream, "%u", (unsigned)bytes->data[i]);
         }
-        putchar(')');
+        fputc(')', mita_print_stream);
         break;
     }
     case MITA_TAG_VECTOR: {
         struct mita_vector *vector = (struct mita_vector *)(intptr_t)v.payload;
-        fputs("#(", stdout);
+        fputs("#(", mita_print_stream);
         for (int64_t i = 0; i < vector->len; i++) {
             if (i > 0) {
-                putchar(' ');
+                fputc(' ', mita_print_stream);
             }
             print_value(vector->items[i], display);
         }
-        putchar(')');
+        fputc(')', mita_print_stream);
         break;
     }
     case MITA_TAG_CLOSURE:
-        fputs("<closure>", stdout);
+        fputs("<closure>", mita_print_stream);
         break;
     default:
-        fputs("<unknown>", stdout);
+        fputs("<unknown>", mita_print_stream);
         break;
     }
 }
@@ -2179,10 +2460,10 @@ static void print_cons_body(const struct mita_cons *c, int display) {
         return;
     }
     if (cdr.tag == MITA_TAG_CONS) {
-        putchar(' ');
+        fputc(' ', mita_print_stream);
         print_cons_body((const struct mita_cons *)(intptr_t)cdr.payload, display);
     } else {
-        fputs(" . ", stdout);
+        fputs(" . ", mita_print_stream);
         print_value(cdr, display);
     }
 }

@@ -82,7 +82,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 
 2. **Native parity is narrow.**
    The native backend now supports floats, chars, vectors, bytevectors, hash
-   tables, and structs, but not rationals, complex numbers, bignums, ports,
+   tables, structs, and ports, but not rationals, complex numbers, bignums,
    `movoin`, `tigadala`, `zidodomu`, or modules. A full application can run in
    the VM and still be impossible to ship natively.
 
