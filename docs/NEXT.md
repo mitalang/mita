@@ -938,3 +938,11 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `textDocument/definition` and `textDocument/references`
 - [x] `textDocument/rename` returning workspace edits
 - [x] permanent tests in `tests/lsp_test.rs`
+
+## R11.8 — package search and local publish (complete)
+
+- [x] `tiga mitosi <query> [dir]` searches registry index names
+- [x] `tiga valomovo [dir]` copies a project into a local registry and writes a
+      checksummed release entry
+- [x] publishing rejects remote registries and path dependencies
+- [x] permanent tests in `tests/pkg_test.rs`

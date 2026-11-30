@@ -958,6 +958,166 @@ fn resolve_dependencies(
     Ok(resolved)
 }
 
+
+pub struct Published {
+    pub name: String,
+    pub version: Version,
+    pub directory: PathBuf,
+    pub checksum: String,
+}
+
+/// Searches registry package names for `query`, returning sorted versions.
+pub fn search(
+    manifest: &Manifest,
+    project_root: &Path,
+    query: &str,
+) -> Result<Vec<(String, Vec<String>)>, String> {
+    let registry = registry_root(manifest, project_root)?;
+    let index = registry.join("index");
+    let entries = std::fs::read_dir(&index)
+        .map_err(|err| format!("cannot read registry index {}: {}", index.display(), err))?;
+    let needle = query.to_lowercase();
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("cannot read {}: {}", index.display(), err))?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.to_lowercase().contains(&needle) {
+            continue;
+        }
+        let releases = read_releases(&registry, &name)?;
+        let mut versions: Vec<String> = releases
+            .iter()
+            .map(|release| release.version.to_string())
+            .collect();
+        versions.sort();
+        found.push((name, versions));
+    }
+    found.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(found)
+}
+
+fn copy_publish_tree(source: &Path, target: &Path, registry: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(target)
+        .map_err(|err| format!("cannot create {}: {}", target.display(), err))?;
+    let registry = registry
+        .canonicalize()
+        .unwrap_or_else(|_| registry.to_path_buf());
+    for entry in std::fs::read_dir(source)
+        .map_err(|err| format!("cannot read {}: {}", source.display(), err))?
+    {
+        let entry = entry.map_err(|err| format!("cannot read {}: {}", source.display(), err))?;
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if matches!(name.as_str(), ".git" | ".mita" | "target" | "mita.lock") {
+            continue;
+        }
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
+        if canonical == registry || canonical.starts_with(&registry) {
+            continue;
+        }
+        let destination = target.join(entry.file_name());
+        let file_type = entry
+            .file_type()
+            .map_err(|err| format!("cannot stat {}: {}", path.display(), err))?;
+        if file_type.is_dir() {
+            copy_publish_tree(&path, &destination, &registry)?;
+        } else if file_type.is_file() {
+            std::fs::copy(&path, &destination).map_err(|err| {
+                format!(
+                    "cannot copy {} to {}: {}",
+                    path.display(),
+                    destination.display(),
+                    err
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
+/// Publishes the current project into a local registry (index + packages).
+pub fn publish(project_root: &Path, manifest: &Manifest) -> Result<Published, String> {
+    if let Some(registry) = &manifest.registry {
+        if registry.starts_with("http://")
+            || registry.starts_with("https://")
+            || registry.starts_with("file://")
+        {
+            return Err("publish requires a local registry path".to_string());
+        }
+    }
+    let name = manifest
+        .name
+        .clone()
+        .ok_or_else(|| "manifest is missing a package name".to_string())?;
+    let version = Version::parse(
+        manifest
+            .version
+            .as_deref()
+            .ok_or_else(|| "manifest is missing a package version".to_string())?,
+    )?;
+    for dependency in manifest.dependencies.iter().chain(manifest.dev_dependencies.iter()) {
+        if matches!(dependency.source, DependencySource::Path(_)) {
+            return Err(format!(
+                "cannot publish path dependency '{}'; use a registry dependency",
+                dependency.name
+            ));
+        }
+    }
+    let registry = registry_root(manifest, project_root)?;
+    let target = package_dir(&registry, &name, version);
+    if target.exists() {
+        return Err(format!(
+            "{} {} is already published at {}",
+            name,
+            version.to_string(),
+            target.display()
+        ));
+    }
+    copy_publish_tree(project_root, &target, &registry)?;
+    let checksum = checksum_dir(&target)?;
+    let mut dependencies = String::new();
+    if !manifest.dependencies.is_empty() {
+        let entries: Vec<String> = manifest
+            .dependencies
+            .iter()
+            .map(|dependency| {
+                let requirement = dependency.requirement.clone().unwrap_or_default();
+                format!(
+                    "(dep \"{}\" \"{}\")",
+                    dependency.name.replace('"', "\\\""),
+                    requirement.replace('"', "\\\"")
+                )
+            })
+            .collect();
+        dependencies = format!(" (dependencies {})", entries.join(" "));
+    }
+    let index = registry.join("index").join(&name);
+    if let Some(parent) = index.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|err| format!("cannot create {}: {}", parent.display(), err))?;
+    }
+    let mut text = std::fs::read_to_string(&index).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&format!(
+        "(release (version \"{}\") (checksum \"{}\"){})\n",
+        version.to_string(), checksum, dependencies
+    ));
+    std::fs::write(&index, text)
+        .map_err(|err| format!("cannot write {}: {}", index.display(), err))?;
+    Ok(Published {
+        name,
+        version,
+        directory: target,
+        checksum,
+    })
+}
+
 pub fn install(project_root: &Path, manifest: &Manifest) -> Result<Vec<Installed>, String> {
     install_inner(project_root, manifest, false)
 }

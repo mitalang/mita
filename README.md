@@ -68,6 +68,8 @@ CLI subcommands use Hilichurlian names:
 | `mita tiga tomo` | install locked package dependencies |
 | `mita tiga movo` | update dependencies and rewrite the lock |
 | `mita tiga tigasi` | list locked packages |
+| `mita tiga mitosi <query>` | search registry packages |
+| `mita tiga valomovo` | publish the project to a local registry |
 | `mita tiga domu` | run a package |
 | `mita lsp` | language server (protocol name) |
 
@@ -149,6 +151,10 @@ mita tiga domu myproj           # run the manifest main
   when they still satisfy the manifest; `tiga movo` re-resolves them. Path
   dependencies are used in place. `tiga domu` adds manifest paths, locked registry directories, and
   locked path dependencies to `MITA_PATH`, then exits after the program.
+  `tiga mitosi <query>` searches registry index names and prints available
+  versions. `tiga valomovo` copies the project into
+  `packages/<name>/<version>` and appends a checksummed release to `index/<name>`.
+  Publishing requires a local registry path and rejects path dependencies.
 
   A v2 registry is a directory or `http(s)://`/`file://` tarball with:
 

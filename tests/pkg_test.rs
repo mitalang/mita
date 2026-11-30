@@ -472,3 +472,77 @@ fn pkg_install_downloads_a_tarball_registry() {
     assert_eq!(stdout(&out).trim(), "12");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pkg_search_lists_matching_registry_versions() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    write_package(&registry, "liba", "1.0.0", 1);
+    write_package(&registry, "liba", "1.2.0", 12);
+    write_package(&registry, "other", "2.0.0", 20);
+    let project = dir.join("app");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package (name \"app\") (registry \"{}\"))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+
+    let out = run(&[
+        "tiga",
+        "mitosi",
+        "liba",
+        &project.display().to_string(),
+    ]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("liba 1.0.0 1.2.0"), "{}", text);
+    assert!(!text.contains("other"), "{}", text);
+
+    let out = run(&[
+        "tiga",
+        "mitosi",
+        "missing",
+        &project.display().to_string(),
+    ]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("no packages matching"), "{}", stdout(&out));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pkg_publish_writes_package_and_index() {
+    let dir = tempdir();
+    let registry = dir.join("registry");
+    let project = dir.join("mylib");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("main.mita"), "(sada ((value (muhe () 7))))\n").unwrap();
+    std::fs::write(
+        project.join("mita.pkg"),
+        format!(
+            "(mita-package (name \"mylib\") (version \"0.1.0\") (main \"main.mita\") (registry \"{}\"))\n",
+            registry.display()
+        ),
+    )
+    .unwrap();
+
+    let out = run(&["tiga", "valomovo", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("published mylib 0.1.0"), "{}", stdout(&out));
+    assert!(registry.join("packages/mylib/0.1.0/main.mita").is_file());
+    let index = std::fs::read_to_string(registry.join("index/mylib")).unwrap();
+    assert!(index.contains("(version \"0.1.0\")"), "{}", index);
+    assert!(index.contains("(checksum \"sha256:"), "{}", index);
+
+    let out = run(&["tiga", "valomovo", &project.display().to_string()]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("already published"), "{}", stderr(&out));
+
+    let out = run(&["tiga", "mitosi", "mylib", &project.display().to_string()]);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(stdout(&out).contains("mylib 0.1.0"), "{}", stdout(&out));
+    let _ = std::fs::remove_dir_all(&dir);
+}

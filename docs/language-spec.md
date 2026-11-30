@@ -1053,6 +1053,8 @@ mita sada [build options] files... -o output
 mita dada [--check] [-w] [file ...]
 mita tiga zido [dir]
 mita tiga tomo [dir]
+mita tiga mitosi <query> [dir]
+mita tiga valomovo [dir]
 mita tiga domu [dir]
 mita lsp
 ```
@@ -1067,7 +1069,9 @@ mita lsp
   share one VM and macro environment, and execution stops at the first error.
 - `sada` builds a native Linux ELF.
 - `dada` formats source.
-- `tiga` manages packages; `zido` creates, `tomo` installs, `domu` runs.
+- `tiga` manages packages; `zido` creates, `tomo` installs, `movo` updates,
+  `tigasi` lists, `mitosi` searches the registry, `valomovo` publishes to a
+  local registry, and `domu` runs.
 - `lsp` is the Language Server Protocol server. It supports document sync,
   diagnostics, completion, hover, go-to-definition, references, and rename for
   the current document.

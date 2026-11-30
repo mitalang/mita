@@ -360,6 +360,8 @@ fn print_usage() {
          \x20 tiga tomo [dir]   install locked manifest dependencies\n\
          \x20 tiga movo [dir]   update dependencies and rewrite the lock\n\
          \x20 tiga tigasi [dir] list locked packages\n\
+         \x20 tiga mitosi <query> [dir] search registry packages\n\
+         \x20 tiga valomovo [dir]      publish the project to a local registry\n\
          \x20 tiga domu [dir]   run the manifest main file\n\
          \x20 lsp                run the language server on stdin/stdout\n\
          \x20 -doprompt <0|1>  disable or enable the REPL prompt\n\
@@ -608,19 +610,27 @@ enum PkgAction {
 
 fn handle_pkg(args: &[String]) -> Result<PkgAction, String> {
     let sub = args.first().map(String::as_str).unwrap_or("");
-    let dir = args
-        .get(1)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let pkg_dir = |index: usize| {
+        args.get(index)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+    };
     match sub {
-        "zido" => pkg_init(&dir),
-        "tomo" => pkg_install(&dir),
-        "movo" => pkg_update(&dir),
-        "domu" => pkg_run(&dir),
-        "tigasi" => pkg_list(&dir),
-        "" => Err("usage: mita tiga <zido|tomo|movo|domu|tigasi> [dir]".to_string()),
+        "zido" => pkg_init(&pkg_dir(1)),
+        "tomo" => pkg_install(&pkg_dir(1)),
+        "movo" => pkg_update(&pkg_dir(1)),
+        "domu" => pkg_run(&pkg_dir(1)),
+        "tigasi" => pkg_list(&pkg_dir(1)),
+        "mitosi" => {
+            let query = args
+                .get(1)
+                .ok_or_else(|| "usage: mita tiga mitosi <query> [dir]".to_string())?;
+            pkg_search(&pkg_dir(2), query)
+        }
+        "valomovo" => pkg_publish(&pkg_dir(1)),
+        "" => Err("usage: mita tiga <zido|tomo|movo|tigasi|mitosi|valomovo|domu> [dir]".to_string()),
         other => Err(format!(
-            "unknown subcommand '{}' (expected zido, tomo, movo, domu, or tigasi)",
+            "unknown subcommand '{}' (expected zido, tomo, movo, tigasi, mitosi, valomovo, or domu)",
             other
         )),
     }
@@ -688,6 +698,37 @@ fn pkg_sync(dir: &Path, update: bool) -> Result<PkgAction, String> {
             );
         }
     }
+    Ok(PkgAction::InstallDone)
+}
+
+fn pkg_search(dir: &Path, query: &str) -> Result<PkgAction, String> {
+    let root = std::fs::canonicalize(dir)
+        .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
+    let manifest_path = root.join("mita.pkg");
+    let manifest = mita::pkg::parse_manifest(&manifest_path)?;
+    let packages = mita::pkg::search(&manifest, &root, query)?;
+    if packages.is_empty() {
+        println!("no packages matching '{}'", query);
+    } else {
+        for (name, versions) in packages {
+            println!("{} {}", name, versions.join(" "));
+        }
+    }
+    Ok(PkgAction::InstallDone)
+}
+
+fn pkg_publish(dir: &Path) -> Result<PkgAction, String> {
+    let root = std::fs::canonicalize(dir)
+        .map_err(|err| format!("cannot open {}: {}", dir.display(), err))?;
+    let manifest_path = root.join("mita.pkg");
+    let manifest = mita::pkg::parse_manifest(&manifest_path)?;
+    let published = mita::pkg::publish(&root, &manifest)?;
+    println!(
+        "published {} {} -> {}",
+        published.name,
+        published.version.to_string(),
+        published.directory.display()
+    );
     Ok(PkgAction::InstallDone)
 }
 

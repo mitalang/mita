@@ -180,7 +180,9 @@ mita sada odomu/sys.mita odomu/signal.mita app.mita -o app
 Hilichurlian subcommands: `domu` (run files/expressions), `sada` (native
 build), `dada` (formatter), `tiga zido` (package init), `tiga tomo` (install
 locked dependencies), `tiga movo` (update dependencies), `tiga tigasi` (list
-locked packages), `tiga domu` (package run). `lsp` keeps its protocol name; no
+locked packages), `tiga mitosi` (search registry packages), `tiga valomovo`
+(publish to a local registry), and `tiga domu` (package run). `lsp` keeps its
+protocol name; no
 English subcommand aliases.
 
 ## NATIVE BUILD (mita sada)

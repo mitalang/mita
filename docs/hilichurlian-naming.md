@@ -71,6 +71,8 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | package init | `zido` | here，建立在这里 |
 | package install | `tomo` | join，把依赖接进来 |
 | package run | `domu` | dance/turn，运行包 |
+| package search | `mitosi` | `mito`（know）+ `si`（thing），查找包 |
+| package publish | `valomovo` | `valo`（goodbye）+ `movo`（move），把包送出去 |
 | pattern match | `tigadala` | `tiga`（bundle）+ `dala`（which），which-bundle |
 | multi-list map | `sitomo` | `si`（thing/map）+ `tomo`（join），join maps |
 | right fold | `mosiunta` | `mosi`（eat/fold）+ `unta`（after/right） |

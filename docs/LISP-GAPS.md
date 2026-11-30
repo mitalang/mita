@@ -137,7 +137,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
   `block`/`return-from` as `untazido`/`untamovo`.)
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
-- Test runner and package publishing/search commands.
+- CLI test runner (the in-language `dadasada` runner already exists).
 - LSP workspace-wide rename/definitions across files (current navigation is
   document-local).
 - Broader FFI (more arguments, callbacks, structs, buffers).
