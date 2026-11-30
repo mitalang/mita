@@ -264,6 +264,34 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("list->values", builtin_list_to_values);
     vm.register_builtin("values?", builtin_values_p);
     vm.register_builtin("regex-captures", builtin_regex_captures);
+    vm.register_builtin("string-normalize", builtin_string_normalize);
+}
+
+fn builtin_string_normalize(_vm: &mut VM, args: &[Value]) -> Value {
+    if args.is_empty() || args.len() > 2 {
+        arity_error("string-normalize", "1 or 2 arguments", args.len());
+    }
+    let text = expect_string("string-normalize", &args[0]);
+    let form = match args.get(1) {
+        Some(Value::String(value)) | Some(Value::Symbol(value)) => value.to_string(),
+        Some(other) => runtime_error(
+            "type",
+            format!("string-normalize: expected a form symbol, got {}", other.type_name()),
+        ),
+        None => "nfc".to_string(),
+    };
+    use unicode_normalization::UnicodeNormalization;
+    let normalized = match form.as_str() {
+        "nfc" => text.nfc().collect::<String>(),
+        "nfd" => text.nfd().collect::<String>(),
+        "nfkc" => text.nfkc().collect::<String>(),
+        "nfkd" => text.nfkd().collect::<String>(),
+        other => runtime_error(
+            "domain",
+            format!("string-normalize: unknown form '{}'", other),
+        ),
+    };
+    Value::String(normalized.into())
 }
 
 fn builtin_string_find(_vm: &mut VM, args: &[Value]) -> Value {

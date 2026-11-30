@@ -247,3 +247,49 @@ fn navigation_spans_open_documents() {
     server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
     assert_eq!(server.finish(), 0);
 }
+
+#[test]
+fn navigation_indexes_closed_workspace_files() {
+    let dir = std::env::temp_dir().join(format!(
+        "mita-lsp-workspace-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("lib.mita"),
+        "(sada ((shared (muhe () 1))))\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("use.mita"), "(shared)\n").unwrap();
+
+    let mut server = Server::spawn();
+    let root = format!("file://{}", dir.display());
+    server.send(&format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"rootUri":"{}"}}}}"#,
+        root
+    ));
+    let response = server.recv();
+    assert!(response.contains("hoverProvider"), "{response}");
+    server.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    server.send(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///use.mita","languageId":"mita","version":1,"text":"(shared)"}}}"#,
+    );
+    let _ = server.recv();
+
+    server.send(
+        r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///use.mita"},"position":{"line":0,"character":1}}}"#,
+    );
+    let response = server.recv();
+    let lib_uri = format!("file://{}", dir.join("lib.mita").display());
+    assert!(response.contains(&lib_uri), "{response}");
+
+    server.send(r#"{"jsonrpc":"2.0","id":3,"method":"shutdown","params":{}}"#);
+    let _ = server.recv();
+    server.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    assert_eq!(server.finish(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}

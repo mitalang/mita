@@ -138,10 +138,8 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 - Proper `dynamic-wind`/continuation-aware cleanup (current `plataunta` is not
   continuation-aware).
 - CLI test runner (the in-language `dadasada` runner already exists).
-- LSP indexing of closed files on disk (open documents are indexed).
 - FFI callbacks, structs, and buffers (0–2 mixed and 3–4 integer arguments are
   supported).
-- Unicode normalization.
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.
 - Threads/STM/agents or a documented concurrency model beyond `fork`.
 

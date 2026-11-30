@@ -688,13 +688,36 @@ fn location_json(uri: &str, occurrence: &Occurrence) -> Json {
 
 struct Server {
     documents: std::collections::HashMap<String, String>,
+    workspace: std::collections::HashMap<String, String>,
     shutdown: bool,
+}
+
+fn collect_workspace_files(root: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if matches!(name.as_str(), ".git" | ".mita" | "target") {
+            continue;
+        }
+        if path.is_dir() {
+            collect_workspace_files(&path, files);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("mita") {
+            files.push(path);
+        }
+        if files.len() > 2000 {
+            return;
+        }
+    }
 }
 
 impl Server {
     fn new() -> Self {
         Server {
             documents: std::collections::HashMap::new(),
+            workspace: std::collections::HashMap::new(),
             shutdown: false,
         }
     }
@@ -713,7 +736,10 @@ impl Server {
 
         if let Some(id) = id {
             let response = match method {
-                "initialize" => ok_response(id, initialize_result()),
+                "initialize" => {
+                    self.load_workspace(&params);
+                    ok_response(id, initialize_result())
+                }
                 "shutdown" => {
                     self.shutdown = true;
                     ok_response(id, Json::Null)
@@ -781,6 +807,35 @@ impl Server {
     ) -> Result<(), String> {
         let notification = diagnostics_notification(uri, diagnostics(text));
         write_message(writer, &notification)
+    }
+
+    fn load_workspace(&mut self, params: &Json) {
+        let root = params
+            .get("rootUri")
+            .and_then(Json::as_str)
+            .or_else(|| params.get("rootPath").and_then(Json::as_str));
+        let Some(root) = root else {
+            return;
+        };
+        let root = root.strip_prefix("file://").unwrap_or(root);
+        let mut files = Vec::new();
+        collect_workspace_files(std::path::Path::new(root), &mut files);
+        for path in files {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                let uri = format!("file://{}", path.display());
+                self.workspace.insert(uri, text);
+            }
+        }
+    }
+
+    fn all_documents(&self) -> Vec<(String, String)> {
+        let mut documents: std::collections::HashMap<String, String> = self.workspace.clone();
+        for (uri, text) in &self.documents {
+            documents.insert(uri.clone(), text.clone());
+        }
+        let mut documents: Vec<(String, String)> = documents.into_iter().collect();
+        documents.sort_by(|left, right| left.0.cmp(&right.0));
+        documents
     }
 
     fn document_position(&self, params: &Json) -> Option<(String, String, usize, usize)> {
@@ -855,13 +910,11 @@ impl Server {
         let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
-        documents.sort_by(|left, right| left.0.cmp(right.0));
         let mut locations = Vec::new();
-        for (uri, source) in documents {
-            for definition in definitions(source) {
+        for (uri, source) in self.all_documents() {
+            for definition in definitions(&source) {
                 if definition.text == occurrence.text {
-                    locations.push(location_json(uri, &definition));
+                    locations.push(location_json(&uri, &definition));
                 }
             }
         }
@@ -880,13 +933,11 @@ impl Server {
         let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
-        documents.sort_by(|left, right| left.0.cmp(right.0));
         let mut locations = Vec::new();
-        for (uri, source) in documents {
-            for candidate in occurrences(source) {
+        for (uri, source) in self.all_documents() {
+            for candidate in occurrences(&source) {
                 if candidate.text == occurrence.text {
-                    locations.push(location_json(uri, &candidate));
+                    locations.push(location_json(&uri, &candidate));
                 }
             }
         }
@@ -904,11 +955,9 @@ impl Server {
         let Some(occurrence) = occurrence_at(&document_occurrences, line, character) else {
             return Json::Null;
         };
-        let mut documents: Vec<(&String, &String)> = self.documents.iter().collect();
-        documents.sort_by(|left, right| left.0.cmp(right.0));
         let mut changes = Vec::new();
-        for (uri, source) in documents {
-            let edits: Vec<Json> = occurrences(source)
+        for (uri, source) in self.all_documents() {
+            let edits: Vec<Json> = occurrences(&source)
                 .iter()
                 .filter(|candidate| candidate.text == occurrence.text)
                 .map(|candidate| {
@@ -919,7 +968,7 @@ impl Server {
                 })
                 .collect();
             if !edits.is_empty() {
-                changes.push((uri.clone(), Json::Array(edits)));
+                changes.push((uri, Json::Array(edits)));
             }
         }
         Json::Object(vec![("changes".into(), Json::Object(changes))])

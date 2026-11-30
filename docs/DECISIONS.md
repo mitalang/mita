@@ -106,6 +106,7 @@ and the roadmap, write it down here, and continue.
   missing keys bind nil, unknown keys are ignored, and keyword formals must be
   last. Missing optionals bind to nil, and non-variadic arity is a closed
   range.
+- `string-normalize` uses `unicode-normalization` for NFC/NFD/NFKC/NFKD.
 - `mite`/`mite_str` accept 0–2 int/string arguments or 3–4 integer arguments in
   the VM; native FFI remains 0–2.
 - `apply`/`eval` are builtins; `eval` compiles with a fresh macro environment
@@ -149,9 +150,9 @@ and the roadmap, write it down here, and continue.
   printed. Commands use stdin and diagnostics use stderr to keep stdout clean.
 - The LSP server is dependency-free: JSON-RPC over stdio with full-document
   sync, structural/parser diagnostics, static keyword/builtin completion, and
-  hover, definition, references, and rename across open documents. It does not
-  yet index closed files, incremental sync, or UTF-16 position mapping beyond
-  ASCII code units.
+  hover, definition, references, and rename across open documents and `.mita`
+  files indexed from `rootUri`. It does not yet implement incremental sync or
+  UTF-16 position mapping beyond ASCII code units.
 - Cross-platform support is compile-first: Unix-only facilities (`syscall`,
   uid/gid, signals, fork/waitpid, poll-based socket waits, POSIX regex) are
   `#[cfg(unix)]`; non-Unix builds register stubs that raise a clean
@@ -327,8 +328,8 @@ and the roadmap, write it down here, and continue.
 - `untazido` is a named block built on restarts; `untamovo` returns from the
   nearest matching block. It is VM-only.
 - LSP navigation parses all open documents and matches symbols textually.
-  Definition, references, and rename span open documents; closed files on disk
-  are not indexed yet.
+  Definition, references, and rename span open documents and workspace files
+  indexed from `rootUri`.
 - Structured errors are `(error kind "message")` lists; `error?`,
   `error-kind`, and `error-message` are the stable accessors. `platamuhe` is
   sugar for `platasi` with the body first. `untamovodala` establishes named

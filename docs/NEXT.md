@@ -958,3 +958,14 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `mite`/`mite_str` accept 3–4 integer arguments in the VM
 - [x] C test helper `mita_test_sum4`
 - [x] permanent test in `tests/vm_tests.rs`
+
+## R7.22 — Unicode normalization (complete)
+
+- [x] `string-normalize` with NFC/NFD/NFKC/NFKD forms
+- [x] permanent tests in `tests/string_normalize_test.rs`
+
+## R15.3 — LSP workspace indexing (complete)
+
+- [x] index `.mita` files under `rootUri` at initialize
+- [x] definition/references/rename include indexed files
+- [x] permanent test in `tests/lsp_test.rs`

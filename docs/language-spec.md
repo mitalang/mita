@@ -784,7 +784,8 @@ characters, `string_ref` returns a `Char`, and `substring` uses character
 indices. `string->list` returns a list of chars; `list->string` accepts chars
 or strings. `string-append` concatenates strings/symbols.
 
-`display` is human-readable (raw strings/chars). `write` and `beru` use the
+`string-normalize` applies Unicode NFC/NFD/NFKC/NFKD normalization; the form
+defaults to `nfc`. `display` is human-readable (raw strings/chars). `write` and `beru` use the
 machine-readable printer (quoted/escaped strings, `#\a`); `beru` adds a
 trailing newline, `write` does not. `format` supports `~a`, `~s`, `~d`, `~x`,
 `~o`, `~b`, `~c`, `~~`, and `~%`; width/precision and other directives raise a
@@ -1075,7 +1076,8 @@ mita lsp
   local registry, and `domu` runs.
 - `lsp` is the Language Server Protocol server. It supports document sync,
   diagnostics, completion, hover, go-to-definition, references, and rename.
-  Navigation spans all open documents.
+  Navigation spans open documents and `.mita` files under the initialize
+  `rootUri`.
 - `-e <expr>` evaluates and prints an expression.
 - `-sexpr` selects s-expression printing.
 - `-trace`/`--trace`, `-debug`/`--debug`, `-break`/`--break <line>`
@@ -1167,7 +1169,7 @@ open-input-file open-input-string open-output-file open-output-string plusp
 port? pupu pupudomu pupueleka pupukuzi pupumani pupumovo pupusada random ratio
 rational? read read-char read-line real-part regex-captures regex-find regex-match?
 regex-replace regex-split round shato sqrt string->list string->symbol
-string-append string-downcase string-upcase string=? string_length string_ref
+string-append string-downcase string-normalize string-upcase string=? string_length string_ref
 struct-length struct-name struct-ref struct-set! struct? substring
 symbol->string sys_accept sys_access_log sys_append_file sys_args sys_close
 sys_connect sys_delete_file sys_exit sys_file_exists sys_file_size sys_getegid
