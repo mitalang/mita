@@ -32,6 +32,11 @@ struct mita_vector {
     mita_value items[];
 };
 
+struct mita_bytes {
+    int64_t len;
+    uint8_t data[];
+};
+
 enum {
     MITA_GC_STRING = 1,
     MITA_GC_CONS = 2,
@@ -39,6 +44,7 @@ enum {
     MITA_GC_CELL = 4,
     MITA_GC_ENV = 5,
     MITA_GC_VECTOR = 6,
+    MITA_GC_BYTES = 7,
 };
 
 struct mita_gc_header {
@@ -485,6 +491,112 @@ mita_value mita_list_to_vector(mita_value value) {
     return make_tagged(MITA_TAG_VECTOR, (int64_t)(intptr_t)vector);
 }
 
+mita_value mita_bytes(mita_value *items, int64_t len) {
+    struct mita_bytes *bytes = (struct mita_bytes *)gc_alloc(
+        sizeof(struct mita_bytes) + (size_t)len,
+        MITA_GC_BYTES,
+        len);
+    bytes->len = len;
+    for (int64_t i = 0; i < len; i++) {
+        int64_t value = as_number(items[i], "bytes");
+        if (value < 0 || value > 255) {
+            mita_panic("bytes: byte value out of range");
+        }
+        bytes->data[i] = (uint8_t)value;
+    }
+    return make_tagged(MITA_TAG_BYTES, (int64_t)(intptr_t)bytes);
+}
+
+mita_value mita_make_bytes(mita_value len, mita_value fill) {
+    int64_t count = as_number(len, "make-bytes");
+    int64_t value = as_number(fill, "make-bytes");
+    if (count < 0 || value < 0 || value > 255) {
+        mita_panic("make-bytes: invalid length or fill");
+    }
+    struct mita_bytes *bytes = (struct mita_bytes *)gc_alloc(
+        sizeof(struct mita_bytes) + (size_t)count,
+        MITA_GC_BYTES,
+        count);
+    bytes->len = count;
+    memset(bytes->data, (int)value, (size_t)count);
+    return make_tagged(MITA_TAG_BYTES, (int64_t)(intptr_t)bytes);
+}
+
+mita_value mita_bytes_p(mita_value value) {
+    return mita_bool(value.tag == MITA_TAG_BYTES);
+}
+
+static struct mita_bytes *expect_bytes(mita_value value, const char *op) {
+    if (value.tag != MITA_TAG_BYTES) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "%s: expected bytes, got tag %lld",
+                 op, (long long)value.tag);
+        mita_panic(msg);
+    }
+    return (struct mita_bytes *)(intptr_t)value.payload;
+}
+
+mita_value mita_bytes_length(mita_value value) {
+    return mita_int(expect_bytes(value, "bytes-length")->len);
+}
+
+mita_value mita_bytes_ref(mita_value value, mita_value index) {
+    struct mita_bytes *bytes = expect_bytes(value, "bytes-ref");
+    int64_t i = as_number(index, "bytes-ref");
+    if (i < 0 || i >= bytes->len) {
+        mita_panic("bytes-ref: index out of range");
+    }
+    return mita_int(bytes->data[i]);
+}
+
+mita_value mita_bytes_set(mita_value value, mita_value index, mita_value byte) {
+    struct mita_bytes *bytes = expect_bytes(value, "bytes-set!");
+    int64_t i = as_number(index, "bytes-set!");
+    int64_t b = as_number(byte, "bytes-set!");
+    if (i < 0 || i >= bytes->len || b < 0 || b > 255) {
+        mita_panic("bytes-set!: index or byte out of range");
+    }
+    bytes->data[i] = (uint8_t)b;
+    return mita_int(b);
+}
+
+mita_value mita_bytes_to_list(mita_value value) {
+    struct mita_bytes *bytes = expect_bytes(value, "bytes->list");
+    mita_value list = mita_nil();
+    for (int64_t i = bytes->len - 1; i >= 0; i--) {
+        list = mita_cons(mita_int(bytes->data[i]), list);
+    }
+    return list;
+}
+
+mita_value mita_list_to_bytes(mita_value value) {
+    int64_t len = 0;
+    mita_value current = value;
+    while (current.tag == MITA_TAG_CONS) {
+        len++;
+        current = ((struct mita_cons *)(intptr_t)current.payload)->cdr;
+    }
+    if (current.tag != MITA_TAG_NIL) {
+        mita_panic("list->bytes: expected a proper list");
+    }
+    struct mita_bytes *bytes = (struct mita_bytes *)gc_alloc(
+        sizeof(struct mita_bytes) + (size_t)len,
+        MITA_GC_BYTES,
+        len);
+    bytes->len = len;
+    current = value;
+    for (int64_t i = 0; i < len; i++) {
+        struct mita_cons *cons = (struct mita_cons *)(intptr_t)current.payload;
+        int64_t item = as_number(cons->car, "list->bytes");
+        if (item < 0 || item > 255) {
+            mita_panic("list->bytes: byte value out of range");
+        }
+        bytes->data[i] = (uint8_t)item;
+        current = cons->cdr;
+    }
+    return make_tagged(MITA_TAG_BYTES, (int64_t)(intptr_t)bytes);
+}
+
 mita_value mita_car(mita_value v) {
     if (v.tag != MITA_TAG_CONS) {
         return mita_nil();
@@ -613,6 +725,12 @@ static int mita_equal(mita_value a, mita_value b) {
             }
         }
         return 1;
+    }
+    case MITA_TAG_BYTES: {
+        struct mita_bytes *ba = (struct mita_bytes *)(intptr_t)a.payload;
+        struct mita_bytes *bb = (struct mita_bytes *)(intptr_t)b.payload;
+        return ba->len == bb->len &&
+               memcmp(ba->data, bb->data, (size_t)ba->len) == 0;
     }
     default:
         return 0;
@@ -1751,6 +1869,18 @@ static void print_value(mita_value v, int display) {
         const struct mita_cons *c = (const struct mita_cons *)(intptr_t)v.payload;
         putchar('(');
         print_cons_body(c, display);
+        putchar(')');
+        break;
+    }
+    case MITA_TAG_BYTES: {
+        struct mita_bytes *bytes = (struct mita_bytes *)(intptr_t)v.payload;
+        fputs("#u8(", stdout);
+        for (int64_t i = 0; i < bytes->len; i++) {
+            if (i > 0) {
+                putchar(' ');
+            }
+            printf("%u", (unsigned)bytes->data[i]);
+        }
         putchar(')');
         break;
     }

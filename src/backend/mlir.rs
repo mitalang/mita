@@ -3,7 +3,7 @@
 //! Lowers a list of top-level expressions to a single `module { ... }` of
 //! LLVM dialect IR. Every MITA value is `!llvm.struct<(i64, i64)>` (the
 //! `mita_value { int64_t tag; int64_t payload; }` C ABI). Scalars are built
-//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors) are
+//! with `llvm.insertvalue`; heap-backed values (strings/symbols/lists/vectors/bytevectors) are
 //! built by calling the C runtime constructors.
 //!
 //! Scope: integer/float/char/string/quote literals, `celi/lata/kuzi/gusha`,
@@ -47,6 +47,14 @@ const DECLS: &[&str] = &[
     "llvm.func @mita_vector_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_vector_to_list(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_list_to_vector(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes(!llvm.ptr, i64) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_make_bytes(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes_p(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes_length(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes_ref(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes_set(!llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>, !llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_bytes_to_list(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
+    "llvm.func @mita_list_to_bytes(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_car(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_cdr(!llvm.struct<(i64, i64)>) -> !llvm.struct<(i64, i64)>",
     "llvm.func @mita_truthy(!llvm.struct<(i64, i64)>) -> i64",
@@ -900,6 +908,8 @@ impl<'a> FnCtx<'a> {
                 Builtin::StringConcat => self.gen_output("mita_sys_string_concat", &args),
                 Builtin::Vector => self.gen_vector(&args),
                 Builtin::MakeVector => self.gen_make_vector(&args),
+                Builtin::Bytes => self.gen_bytes(&args),
+                Builtin::MakeBytes => self.gen_make_bytes(&args),
                 Builtin::Runtime { name, arity } => {
                     self.gen_runtime_call(name, arity, &args)
                 }
@@ -910,6 +920,43 @@ impl<'a> FnCtx<'a> {
             return self.gen_direct_call(&name, arity, variadic, &args);
         }
         Err(format!("unsupported function: {}", name))
+    }
+
+    fn gen_bytes(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        let mut vals = Vec::with_capacity(args.len());
+        for arg in args {
+            vals.push(self.gen_expr(arg)?);
+        }
+        let arr = self.alloca_array(vals.len());
+        for (i, val) in vals.iter().enumerate() {
+            let gep = self.emit_gep(&arr, i);
+            self.emit_store(&gep, val);
+        }
+        let argc = self.emit_const_i64(vals.len() as i64);
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_bytes({}, {}) : (!llvm.ptr, i64) -> {}\n",
+            result, arr, argc, VALUE_TY
+        ));
+        Ok(result)
+    }
+
+    fn gen_make_bytes(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
+        if args.is_empty() || args.len() > 2 {
+            return Err("make-bytes expects 1 or 2 arguments".to_string());
+        }
+        let len = self.gen_expr(&args[0])?;
+        let fill = if args.len() == 2 {
+            self.gen_expr(&args[1])?
+        } else {
+            self.emit_int(0)
+        };
+        let result = self.fresh();
+        self.body.push_str(&format!(
+            "    {} = llvm.call @mita_make_bytes({}, {}) : ({}, {}) -> {}\n",
+            result, len, fill, VALUE_TY, VALUE_TY, VALUE_TY
+        ));
+        Ok(result)
     }
 
     fn gen_vector(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
@@ -1734,6 +1781,8 @@ enum Builtin {
     Binary(&'static str),
     Vector,
     MakeVector,
+    Bytes,
+    MakeBytes,
     Unary(&'static str),
     Print,
     Ffi(&'static str),
@@ -1881,6 +1930,17 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         "mite_str" => Builtin::Ffi("mita_ffi_str"),
         "vector" => Builtin::Vector,
         "make-vector" => Builtin::MakeVector,
+        "bytes" => Builtin::Bytes,
+        "make-bytes" => Builtin::MakeBytes,
+        "bytes?" => Builtin::Unary("mita_bytes_p"),
+        "bytes-length" => Builtin::Unary("mita_bytes_length"),
+        "bytes-ref" => Builtin::Binary("mita_bytes_ref"),
+        "bytes-set!" => Builtin::Runtime {
+            name: "mita_bytes_set",
+            arity: 3,
+        },
+        "bytes->list" => Builtin::Unary("mita_bytes_to_list"),
+        "list->bytes" => Builtin::Unary("mita_list_to_bytes"),
         "vector?" => Builtin::Unary("mita_vector_p"),
         "vector-length" => Builtin::Unary("mita_vector_length"),
         "vector-ref" => Builtin::Binary("mita_vector_ref"),

@@ -23,6 +23,7 @@
 #define MITA_TAG_FLOAT 7
 #define MITA_TAG_CHAR 8
 #define MITA_TAG_VECTOR 9
+#define MITA_TAG_BYTES 10
 
 typedef struct {
     int64_t tag;
@@ -77,6 +78,16 @@ mita_value mita_vector_ref(mita_value value, mita_value index);
 mita_value mita_vector_set(mita_value value, mita_value index, mita_value item);
 mita_value mita_vector_to_list(mita_value value);
 mita_value mita_list_to_vector(mita_value value);
+
+/* Bytevectors. */
+mita_value mita_bytes(mita_value *items, int64_t len);
+mita_value mita_make_bytes(mita_value len, mita_value fill);
+mita_value mita_bytes_p(mita_value value);
+mita_value mita_bytes_length(mita_value value);
+mita_value mita_bytes_ref(mita_value value, mita_value index);
+mita_value mita_bytes_set(mita_value value, mita_value index, mita_value byte);
+mita_value mita_bytes_to_list(mita_value value);
+mita_value mita_list_to_bytes(mita_value value);
 
 /* Build a list from args[start..argc]. */
 mita_value mita_rest_list(mita_value *args, int64_t start, int64_t argc);

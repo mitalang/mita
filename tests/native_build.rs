@@ -1094,6 +1094,30 @@ fn native_vectors() {
 }
 
 #[test]
+fn native_bytevectors() {
+    if !tools_available() {
+        return;
+    }
+    let out = run_program(
+        "(zido ((b (bytes 1 2 3)))
+           (in
+             (bytes-set! b 1 9)
+             (beru (bytes-length b))
+             (beru (bytes-ref b 1))
+             (beru b)
+             (beru (bytes->list b))
+             (beru (list->bytes '(4 5)))
+             (beru (make-bytes 2 0))
+             (beru (bytes? b))
+             (beru (bytes? 1))))",
+    );
+    assert_eq!(
+        out,
+        "3\n9\n#u8(1 9 3)\n(1 9 3)\n#u8(4 5)\n#u8(0 0)\nda\nnye\nnil\n"
+    );
+}
+
+#[test]
 fn native_variadic_fixed_plus_rest() {
     if !tools_available() {
         return;

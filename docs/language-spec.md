@@ -916,8 +916,8 @@ collection/live count.
 `mita sada` compiles MITA to a Linux ELF through MLIR/LLVM.
 
 Supported values are signed 64-bit integers, floats, chars, booleans, nil,
-strings, symbols, conses, vectors, and closures. Rationals, complex numbers,
-bignums, hash tables, bytevectors, structs, and ports are not available.
+strings, symbols, conses, vectors, bytevectors, and closures. Rationals,
+complex numbers, bignums, hash tables, structs, and ports are not available.
 
 Supported syntax:
 
@@ -956,6 +956,7 @@ Supported builtins:
 | lists | `lawa`, `kucha`, `upa`, `upasi`, `unusi`, `nyasi` |
 | strings | `substring`, `string_length`, `string=?`, `string->symbol`, `symbol->string`, `number->string`, `display`, `write`, `sys_string_find`, `sys_string_concat`, `sys_string_ends_with` |
 | vectors | `vector`, `make-vector`, `vector?`, `vector-length`, `vector-ref`, `vector-set!`, `vector->list`, `list->vector` |
+| bytevectors | `bytes`, `make-bytes`, `bytes?`, `bytes-length`, `bytes-ref`, `bytes-set!`, `bytes->list`, `list->bytes` |
 | output | `beru`, `sys_log` |
 | FFI | `mite`, `mite_str` |
 | sockets | `sys_listen`, `sys_accept`, `sys_connect`, `sys_read`, `sys_write`, `sys_close`, `sys_peer_addr`, `sys_tls_listen` |
@@ -966,7 +967,7 @@ Supported builtins:
 
 Not supported natively: non-blocking HTTP helpers (`sys_set_nonblocking`,
 `sys_wait_readable`, `sys_read_http_timeout`), `sys_spawn`/`sys_waitpid`,
-environment and time helpers, JSON, regex, hash/byte/struct/port operations,
+environment and time helpers, JSON, regex, hash/struct/port operations,
 `string_ref`, `string->list`, `list->string`, `string-append`, and character
 operations.
 
