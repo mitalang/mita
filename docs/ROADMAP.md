@@ -136,7 +136,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R9.11: native float and char literals, promotion, equality, and printing
 - [x] R9.12: native vectors (`vector`, `make-vector`, ref/set, list conversions)
 - [x] R9.13: native bytevectors (`bytes`, ref/set, list conversions)
-- [x] R9.14: native hash tables (`make-hash-table`, ref/set/delete/keys/values)
+- [x] R9.14: native hash tables (`mitotiga`, ref/set/delete/keys/values)
 - [x] R9.15: native structs (`make-struct`, ref/set/name/length)
 - [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset

@@ -63,7 +63,7 @@ fn json_parse_primitives_arrays_and_objects() {
     assert_eq!(eval_vm("(json-parse \"-1.5\")"), "-1.5");
     assert_eq!(eval_vm("(json-parse \"[1,2,3]\")"), "#(1 2 3)");
     assert_eq!(
-        eval_vm(r#"(hash-ref (json-parse "{\"a\":1}") "a")"#),
+        eval_vm(r#"(mitotigamito (json-parse "{\"a\":1}") "a")"#),
         "1"
     );
 }
@@ -92,7 +92,7 @@ fn json_parse_handles_escapes_and_unicode() {
 fn json_stringify_round_trips_structures() {
     let source = r#"(movo v (json-parse "{\"a\":[1,2],\"b\":\"x\"}"))
       (movo v2 (json-parse (json-stringify v)))
-      (shato (hash-ref v2 "a") (json-parse "[1,2]"))"#;
+      (shato (mitotigamito v2 "a") (json-parse "[1,2]"))"#;
     assert_eq!(eval_vm(source), "da");
 
     assert_eq!(eval_vm(r#"(shato (json-stringify '(1 2)) "[1,2]")"#), "da");

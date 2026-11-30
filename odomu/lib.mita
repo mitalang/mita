@@ -1,4 +1,4 @@
-; odomu/lib.mita — sort and hash-table helpers
+; odomu/lib.mita — sort and mitotiga helpers
 
 ; sequence helpers for sorting
 (sada (
@@ -32,12 +32,12 @@
     (zido ((less? (ka (nyasi cmp) aba (lawa cmp))))
       (tigadada-sort lst less?))))
 
-  ; hash-table <-> association-list helpers
-  (mitotiga (muhe (h)
-    (si (muhe (k) (upa k (hash-ref h k))) (hash-keys h))))
+  ; mitotiga <-> association-list helpers
+  (mitotigatiga (muhe (h)
+    (si (muhe (k) (upa k (mitotigamito h k))) (mitotigalawa h))))
 
   (tigamito (muhe (pairs)
-    (zido ((h (make-hash-table)))
-      (in (tigadomu p pairs (hash-set! h (lawa p) (kucha p)))
+    (zido ((h (mitotiga)))
+      (in (tigadomu p pairs (mitotigamovo h (lawa p) (kucha p)))
           h))))
 ))

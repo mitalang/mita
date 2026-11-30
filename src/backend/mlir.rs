@@ -952,7 +952,7 @@ impl<'a> FnCtx<'a> {
 
     fn gen_hash_ref(&mut self, args: &[Rc<Expr>]) -> Result<String, String> {
         if args.len() != 2 && args.len() != 3 {
-            return Err("hash-ref expects 2 or 3 arguments".to_string());
+            return Err("mitotigamito expects 2 or 3 arguments".to_string());
         }
         let table = self.gen_expr(&args[0])?;
         let key = self.gen_expr(&args[1])?;
@@ -2013,18 +2013,18 @@ fn builtin_for(name: &str) -> Option<Builtin> {
         },
         "bytes->list" => Builtin::Unary("mita_bytes_to_list"),
         "list->bytes" => Builtin::Unary("mita_list_to_bytes"),
-        "make-hash-table" => Builtin::HashNew,
-        "hash?" => Builtin::Unary("mita_hash_p"),
-        "hash-set!" => Builtin::Runtime {
+        "mitotiga" => Builtin::HashNew,
+        "mitotigasi" => Builtin::Unary("mita_hash_p"),
+        "mitotigamovo" => Builtin::Runtime {
             name: "mita_hash_set",
             arity: 3,
         },
-        "hash-ref" => Builtin::HashRef,
-        "hash-has-key?" => Builtin::Binary("mita_hash_has_key"),
-        "hash-delete!" => Builtin::Binary("mita_hash_delete"),
-        "hash-count" => Builtin::Unary("mita_hash_count"),
-        "hash-keys" => Builtin::Unary("mita_hash_keys"),
-        "hash-values" => Builtin::Unary("mita_hash_values"),
+        "mitotigamito" => Builtin::HashRef,
+        "mitotigamitosi" => Builtin::Binary("mita_hash_has_key"),
+        "mitotigaika" => Builtin::Binary("mita_hash_delete"),
+        "mitotigamani" => Builtin::Unary("mita_hash_count"),
+        "mitotigalawa" => Builtin::Unary("mita_hash_keys"),
+        "mitotigakucha" => Builtin::Unary("mita_hash_values"),
         "make-struct" => Builtin::StructNew,
         "struct?" => Builtin::Unary("mita_struct_p"),
         "struct-name" => Builtin::Unary("mita_struct_name"),

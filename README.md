@@ -386,7 +386,7 @@ machine-readable printer (quoted and escaped strings, `#\a` chars). `format`
 supports `~a`, `~s`, `~~`, and `~%`; width/precision directives are not
 implemented yet.
 
-### Vectors (VM)
+### Vectors (VM and native)
 
 ```lisp
 (vector 1 2 3)                 ; => #(1 2 3)
@@ -401,28 +401,28 @@ implemented yet.
 - Vectors are mutable and compare structurally with `shato`.
 - Out-of-range indices, negative lengths, improper lists, and non-vector
   arguments raise clean runtime errors.
-- Vectors are VM-only; the native backend has no vector support yet.
+- Vectors are available in both the VM and native backend.
 
-### Hash tables (VM)
+### Mitotiga (hash tables, VM and native)
 
 ```lisp
-(movo t (make-hash-table))
-(hash-set! t 'answer 42)
-(hash-ref t 'answer)        ; => 42
-(hash-ref t 'missing 0)     ; => 0
-(hash-has-key? t 'answer)   ; => da
-(hash-count t)              ; => 1
+(movo t (mitotiga))
+(mitotigamovo t 'answer 42)
+(mitotigamito t 'answer)        ; => 42
+(mitotigamito t 'missing 0)     ; => 0
+(mitotigamitosi t 'answer)   ; => da
+(mitotigamani t)              ; => 1
 ```
 
-- `make-hash-table`, `hash?`, `hash-set!`, `hash-ref`, `hash-has-key?`,
-  `hash-delete!`, `hash-count`, `hash-keys`, `hash-values`.
+- `mitotiga`, `mitotigasi`, `mitotigamovo`, `mitotigamito`, `mitotigamitosi`,
+  `mitotigaika`, `mitotigamani`, `mitotigalawa`, `mitotigakucha`.
 - Keys are atoms: nil, bool, number, char, string, symbol, float. Float keys
   compare by bit pattern; `1` and `1.0` are different keys.
 - Cons/vector/closure keys are clean type errors.
-- Printing uses `#<hash-table N>`; equality is identity only.
-- VM-only; the native backend has no hash tables yet.
+- Printing uses `#<mitotiga N>`; equality is identity only.
+- Available in both the VM and native backend. Key order is not specified.
 
-### Bytevectors (VM)
+### Bytevectors (VM and native)
 
 ```lisp
 (bytes 1 2 255)        ; => #u8(1 2 255)
@@ -438,9 +438,9 @@ implemented yet.
 - Byte values outside 0..255 raise clean `range` errors; bad indices raise
   `index` errors; improper lists are `type` errors.
 - Bytevectors compare structurally and print as `#u8(...)`.
-- VM-only; the native backend has no bytevectors yet.
+- Available in both the VM and native backend.
 
-### Structs (VM)
+### Structs (VM and native)
 
 ```lisp
 (movo p (make-struct 'point 1 2))
@@ -456,7 +456,7 @@ p                     ; => #<point 1 9>
 - Records are mutable, named, and positional. Equality is identity only.
 - Out-of-range fields are `index` errors; non-symbol names and non-struct
   arguments are `type` errors.
-- VM-only; the native backend has no structs yet.
+- Available in both the VM and native backend. Struct equality is identity only.
 
 ### Recursive bindings (VM)
 
@@ -547,7 +547,7 @@ p                     ; => #<point 1 9>
 - Comparison uses `shato` semantics.
 - A bare final expression or `(else expr)` is the default; no match returns
   `nil`.
-- VM-only; native `dalasi` is deferred.
+- Available in the VM and native backend.
 
 ### Pattern matching (VM)
 
@@ -758,20 +758,20 @@ forms:
 (tigadada '(3 1 2))                         ; => (1 2 3)
 (tigadada '(3 1 2) (muhe (a b) (unta a b))) ; => (3 2 1)
 (tigadomu x '(1 2 3) (beru x))              ; iterate a list
-(mitotiga h)                                ; hash -> ((key . value) ...)
+(mitotigatiga h)                            ; mitotiga -> ((key . value) ...)
 (tigamito '((a . 1) (b . 2)))               ; alist -> hash
 ```
 
 - `tigadada` is merge sort; the optional comparator returns truthy when its
   first argument should come first.
 - `tigadomu` iterates a proper list.
-- `mitotiga` / `tigamito` convert between hash tables and association lists.
+- `mitotigatiga` / `tigamito` convert between hash tables and association lists.
 
 ### Pairs are immutable
 
 `upa` creates immutable cons pairs. There are no `set-car!`/`set-cdr!`
 mutators. Use vectors (`vector-set!`), structs (`struct-set!`), or hash tables
-(`hash-set!`) when mutable state is needed. Pairs still compare structurally
+(`mitotigamovo`) when mutable state is needed. Pairs still compare structurally
 with `shato`.
 
 ### In-language tests (`odomu/test.mita`)
@@ -796,7 +796,7 @@ Load `odomu/test.mita` (the base library is embedded), then use:
 
 ```lisp
 (json-parse "{\"a\":[1,2],\"b\":true}")
-; => #<hash-table 2>
+; => #<mitotiga 2>
 
 (json-stringify (vector 1 "x" da))
 ; => "[1,\"x\",true]"

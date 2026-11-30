@@ -104,7 +104,7 @@ fn rational_accessors_and_conversions() {
 fn rationals_work_as_hash_keys_and_in_lists() {
     assert_eq!(
         eval_vm(
-            "(zido ((h (make-hash-table))) (in (hash-set! h (ratio 1 2) 'half) (hash-ref h (ratio 2 4))))"
+            "(zido ((h (mitotiga))) (in (mitotigamovo h (ratio 1 2) 'half) (mitotigamito h (ratio 2 4))))"
         ),
         "half"
     );

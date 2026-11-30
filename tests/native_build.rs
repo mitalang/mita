@@ -1123,17 +1123,17 @@ fn native_hash_tables() {
         return;
     }
     let out = run_program(
-        "(zido ((h (make-hash-table)))
+        "(zido ((h (mitotiga)))
            (in
-             (hash-set! h 'a 1)
-             (hash-set! h 'b 2)
-             (beru (hash-ref h 'a))
-             (beru (hash-ref h 'missing 9))
-             (beru (hash-has-key? h 'b))
-             (hash-delete! h 'b)
-             (beru (hash-count h))
-             (beru (hash? h))
-             (beru (hash? 1))))",
+             (mitotigamovo h 'a 1)
+             (mitotigamovo h 'b 2)
+             (beru (mitotigamito h 'a))
+             (beru (mitotigamito h 'missing 9))
+             (beru (mitotigamitosi h 'b))
+             (mitotigaika h 'b)
+             (beru (mitotigamani h))
+             (beru (mitotigasi h))
+             (beru (mitotigasi 1))))",
     );
     assert_eq!(out, "1\n9\nda\n1\nda\nnye\nnil\n");
 }

@@ -70,7 +70,8 @@ fn audit_covers_examples_and_bench() {
 fn removed_names_are_gone() {
     let removed = [
         "tido", "plama", "pupu", "celida", "movoda", "eq", "eql", "consp", "atom",
-        "null", "list",
+        "null", "list", "make-hash-table", "hash?", "hash-set!", "hash-ref",
+        "hash-has-key?", "hash-delete!", "hash-count", "hash-keys", "hash-values",
     ];
     let removed: HashSet<&str> = removed.into_iter().collect();
 
@@ -124,7 +125,11 @@ fn removed_names_are_gone_from_rust_strings() {
     ];
     for file in files {
         let source = std::fs::read_to_string(root.join(file)).unwrap();
-        for name in ["tido", "plama", "celida", "movoda"] {
+        for name in [
+            "tido", "plama", "celida", "movoda", "make-hash-table", "hash?",
+            "hash-set!", "hash-ref", "hash-has-key?", "hash-delete!", "hash-count",
+            "hash-keys", "hash-values",
+        ] {
             let quoted = format!("\"{}\"", name);
             assert!(
                 !source.contains(&quoted),

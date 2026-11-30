@@ -56,37 +56,37 @@ fn eval_vm_result(source: &str) -> Result<String, String> {
 
 #[test]
 fn empty_hash_table() {
-    assert_eq!(eval_vm("(make-hash-table)"), "#<hash-table 0>");
-    assert_eq!(eval_vm("(hash-count (make-hash-table))"), "0");
-    assert_eq!(eval_vm("(hash? (make-hash-table))"), "da");
-    assert_eq!(eval_vm("(hash? '())"), "nye");
+    assert_eq!(eval_vm("(mitotiga)"), "#<mitotiga 0>");
+    assert_eq!(eval_vm("(mitotigamani (mitotiga))"), "0");
+    assert_eq!(eval_vm("(mitotigasi (mitotiga))"), "da");
+    assert_eq!(eval_vm("(mitotigasi '())"), "nye");
 }
 
 #[test]
 fn set_ref_overwrite_and_delete() {
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 'a 1) (hash-ref t 'a)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 'a 1) (mitotigamito t 'a)"),
         "1"
     );
     assert_eq!(
         eval_vm(
-            "(movo t (make-hash-table)) (hash-set! t 'a 1) (hash-set! t 'a 2) (hash-count t)"
+            "(movo t (mitotiga)) (mitotigamovo t 'a 1) (mitotigamovo t 'a 2) (mitotigamani t)"
         ),
         "1"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 'a 1) (hash-has-key? t 'a)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 'a 1) (mitotigamitosi t 'a)"),
         "da"
     );
     assert_eq!(
         eval_vm(
-            "(movo t (make-hash-table)) (hash-set! t 'a 1) (hash-delete! t 'a) (hash-count t)"
+            "(movo t (mitotiga)) (mitotigamovo t 'a 1) (mitotigaika t 'a) (mitotigamani t)"
         ),
         "0"
     );
     assert_eq!(
         eval_vm(
-            "(movo t (make-hash-table)) (hash-set! t 'a 1) (hash-delete! t 'a) (hash-has-key? t 'a)"
+            "(movo t (mitotiga)) (mitotigamovo t 'a 1) (mitotigaika t 'a) (mitotigamitosi t 'a)"
         ),
         "nye"
     );
@@ -95,46 +95,46 @@ fn set_ref_overwrite_and_delete() {
 #[test]
 fn missing_keys_and_defaults() {
     let err = eval_vm_result(
-        "(movo t (make-hash-table)) (hash-ref t 'missing)",
+        "(movo t (mitotiga)) (mitotigamito t 'missing)",
     )
     .expect_err("expected missing key error");
     assert!(err.contains("key"), "unexpected: {err}");
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-ref t 'missing 42)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamito t 'missing 42)"),
         "42"
     );
 }
 
 #[test]
 fn atom_key_types() {
-    let source = "(movo t (make-hash-table))
-      (hash-set! t \"s\" 1)
-      (hash-set! t 2 2)
-      (hash-set! t #\\a 3)
-      (hash-set! t da 4)
-      (hash-set! t nil 5)
-      (hash-set! t 1.5 6)
-      (hash-count t)";
+    let source = "(movo t (mitotiga))
+      (mitotigamovo t \"s\" 1)
+      (mitotigamovo t 2 2)
+      (mitotigamovo t #\\a 3)
+      (mitotigamovo t da 4)
+      (mitotigamovo t nil 5)
+      (mitotigamovo t 1.5 6)
+      (mitotigamani t)";
     assert_eq!(eval_vm(source), "6");
 
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t #\\a 3) (hash-ref t #\\a)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t #\\a 3) (mitotigamito t #\\a)"),
         "3"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t da 4) (hash-ref t da)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t da 4) (mitotigamito t da)"),
         "4"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t nil 5) (hash-ref t nil)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t nil 5) (mitotigamito t nil)"),
         "5"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 1.0 1) (hash-ref t 1.0)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 1.0 1) (mitotigamito t 1.0)"),
         "1"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 1.0 1) (hash-has-key? t 1)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 1.0 1) (mitotigamitosi t 1)"),
         "nye"
     );
 }
@@ -142,15 +142,15 @@ fn atom_key_types() {
 #[test]
 fn keys_and_values_lists() {
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 'a 7) (hash-keys t)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 'a 7) (mitotigalawa t)"),
         "(a)"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t 'a 7) (hash-values t)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t 'a 7) (mitotigakucha t)"),
         "(7)"
     );
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (hash-set! t \"s\" 7) (hash-keys t)"),
+        eval_vm("(movo t (mitotiga)) (mitotigamovo t \"s\" 7) (mitotigalawa t)"),
         "(\"s\")"
     );
 }
@@ -158,11 +158,11 @@ fn keys_and_values_lists() {
 #[test]
 fn hash_equality_is_identity() {
     assert_eq!(
-        eval_vm("(movo t (make-hash-table)) (shato t t)"),
+        eval_vm("(movo t (mitotiga)) (shato t t)"),
         "da"
     );
     assert_eq!(
-        eval_vm("(shato (make-hash-table) (make-hash-table))"),
+        eval_vm("(shato (mitotiga) (mitotiga))"),
         "nye"
     );
 }
@@ -170,11 +170,11 @@ fn hash_equality_is_identity() {
 #[test]
 fn hash_errors_are_clean() {
     for source in [
-        "(movo t (make-hash-table)) (hash-set! t '(1) 1)",
-        "(movo t (make-hash-table)) (hash-set! t (vector 1) 1)",
-        "(hash-ref 1 'a)",
-        "(hash-count '())",
-        "(hash-set! (make-hash-table) 'a)",
+        "(movo t (mitotiga)) (mitotigamovo t '(1) 1)",
+        "(movo t (mitotiga)) (mitotigamovo t (vector 1) 1)",
+        "(mitotigamito 1 'a)",
+        "(mitotigamani '())",
+        "(mitotigamovo (mitotiga) 'a)",
     ] {
         let err = eval_vm_result(source).expect_err("expected error");
         assert!(

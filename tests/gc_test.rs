@@ -81,8 +81,8 @@ fn vector_cycles_are_collected() {
 fn hash_and_struct_cycles_are_collected() {
     assert_eq!(
         cycle_result(
-            "(movo root (make-hash-table))
-             (hash-set! root 'self root)"
+            "(movo root (mitotiga))
+             (mitotigamovo root 'self root)"
         ),
         "#(da da)"
     );

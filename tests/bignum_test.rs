@@ -114,7 +114,7 @@ fn bigint_comparison_and_mixed_numeric_promotion() {
 fn bigint_hash_keys_and_sharing() {
     assert_eq!(
         eval_vm(
-            "(zido ((h (make-hash-table))) (in (hash-set! h (bigint \"12345678901234567890\") 'big) (hash-ref h (bigint \"12345678901234567890\"))))"
+            "(zido ((h (mitotiga))) (in (mitotigamovo h (bigint \"12345678901234567890\") 'big) (mitotigamito h (bigint \"12345678901234567890\"))))"
         ),
         "big"
     );

@@ -826,7 +826,7 @@ static int valid_hash_key(mita_value key) {
 static struct mita_hash *expect_hash(mita_value value, const char *op) {
     if (value.tag != MITA_TAG_HASH) {
         char msg[128];
-        snprintf(msg, sizeof(msg), "%s: expected hash table, got tag %lld",
+        snprintf(msg, sizeof(msg), "%s: expected mitotiga, got tag %lld",
                  op, (long long)value.tag);
         mita_panic(msg);
     }
@@ -847,9 +847,9 @@ mita_value mita_hash_p(mita_value value) {
 }
 
 mita_value mita_hash_set(mita_value table, mita_value key, mita_value value) {
-    struct mita_hash *hash = expect_hash(table, "hash-set!");
+    struct mita_hash *hash = expect_hash(table, "mitotigamovo");
     if (!valid_hash_key(key)) {
-        mita_panic("hash-set!: expected an atom key");
+        mita_panic("mitotigamovo: expected an atom key");
     }
     for (int64_t i = 0; i < hash->len; i++) {
         if (hash_key_equal(hash->entries[i].key, key)) {
@@ -862,7 +862,7 @@ mita_value mita_hash_set(mita_value table, mita_value key, mita_value value) {
         hash->entries = (struct mita_hash_entry *)realloc(
             hash->entries, sizeof(struct mita_hash_entry) * (size_t)cap);
         if (!hash->entries) {
-            mita_panic("hash-set!: out of memory");
+            mita_panic("mitotigamovo: out of memory");
         }
         hash->cap = cap;
     }
@@ -873,17 +873,17 @@ mita_value mita_hash_set(mita_value table, mita_value key, mita_value value) {
 }
 
 mita_value mita_hash_ref(mita_value table, mita_value key) {
-    struct mita_hash *hash = expect_hash(table, "hash-ref");
+    struct mita_hash *hash = expect_hash(table, "mitotigamito");
     for (int64_t i = 0; i < hash->len; i++) {
         if (hash_key_equal(hash->entries[i].key, key)) {
             return hash->entries[i].value;
         }
     }
-    mita_panic("hash-ref: missing key");
+    mita_panic("mitotigamito: missing key");
 }
 
 mita_value mita_hash_ref_default(mita_value table, mita_value key, mita_value fallback) {
-    struct mita_hash *hash = expect_hash(table, "hash-ref");
+    struct mita_hash *hash = expect_hash(table, "mitotigamito");
     for (int64_t i = 0; i < hash->len; i++) {
         if (hash_key_equal(hash->entries[i].key, key)) {
             return hash->entries[i].value;
@@ -893,7 +893,7 @@ mita_value mita_hash_ref_default(mita_value table, mita_value key, mita_value fa
 }
 
 mita_value mita_hash_has_key(mita_value table, mita_value key) {
-    struct mita_hash *hash = expect_hash(table, "hash-has-key?");
+    struct mita_hash *hash = expect_hash(table, "mitotigamitosi");
     for (int64_t i = 0; i < hash->len; i++) {
         if (hash_key_equal(hash->entries[i].key, key)) {
             return mita_bool(1);
@@ -903,7 +903,7 @@ mita_value mita_hash_has_key(mita_value table, mita_value key) {
 }
 
 mita_value mita_hash_delete(mita_value table, mita_value key) {
-    struct mita_hash *hash = expect_hash(table, "hash-delete!");
+    struct mita_hash *hash = expect_hash(table, "mitotigaika");
     for (int64_t i = 0; i < hash->len; i++) {
         if (hash_key_equal(hash->entries[i].key, key)) {
             for (int64_t j = i + 1; j < hash->len; j++) {
@@ -917,11 +917,11 @@ mita_value mita_hash_delete(mita_value table, mita_value key) {
 }
 
 mita_value mita_hash_count(mita_value table) {
-    return mita_int(expect_hash(table, "hash-count")->len);
+    return mita_int(expect_hash(table, "mitotigamani")->len);
 }
 
 mita_value mita_hash_keys(mita_value table) {
-    struct mita_hash *hash = expect_hash(table, "hash-keys");
+    struct mita_hash *hash = expect_hash(table, "mitotigalawa");
     mita_value list = mita_nil();
     for (int64_t i = hash->len - 1; i >= 0; i--) {
         list = mita_cons(hash->entries[i].key, list);
@@ -930,7 +930,7 @@ mita_value mita_hash_keys(mita_value table) {
 }
 
 mita_value mita_hash_values(mita_value table) {
-    struct mita_hash *hash = expect_hash(table, "hash-values");
+    struct mita_hash *hash = expect_hash(table, "mitotigakucha");
     mita_value list = mita_nil();
     for (int64_t i = hash->len - 1; i >= 0; i--) {
         list = mita_cons(hash->entries[i].value, list);
@@ -2126,7 +2126,7 @@ static void print_value(mita_value v, int display) {
         break;
     }
     case MITA_TAG_HASH:
-        printf("#<hash-table %lld>", (long long)((struct mita_hash *)(intptr_t)v.payload)->len);
+        printf("#<mitotiga %lld>", (long long)((struct mita_hash *)(intptr_t)v.payload)->len);
         break;
     case MITA_TAG_STRUCT: {
         struct mita_struct *record = (struct mita_struct *)(intptr_t)v.payload;

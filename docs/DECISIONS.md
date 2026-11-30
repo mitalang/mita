@@ -59,7 +59,7 @@ and the roadmap, write it down here, and continue.
 - `format` supports `~a`, `~s`, `~~`, `~%`; no width/precision yet.
 - Vectors are mutable `Rc<RefCell<Vec<Value>>>` with structural equality and
   `#(...)` printing. No vector literal syntax yet.
-- Hash tables are mutable and keyed by atoms only; float keys use bit-pattern
+- `mitotiga` (hash tables) are mutable and keyed by atoms only; float keys use bit-pattern
   equality. Hash-table equality is identity.
 - Bytevectors are mutable `Rc<RefCell<Vec<u8>>>` with `#u8(...)` printing and
   structural equality. Byte values are validated to 0..255.
@@ -335,7 +335,7 @@ and the roadmap, write it down here, and continue.
 ## R6 containers
 
 - Vectors are mutable `Rc<RefCell<Vec<Value>>>`.
-- Hash tables are keyed by structural equality for now.
+- `mitotiga` tables are keyed by structural equality for now.
 - `apply`/`eval`/`read` come after the data types.
 
 ## R8/R9 runtime

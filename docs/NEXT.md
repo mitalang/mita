@@ -111,9 +111,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 ## R6.2 — hash tables (complete)
 
 - [x] `Value::HashTable` with atom keys
-- [x] `make-hash-table`, `hash?`, `hash-set!`, `hash-ref`
-- [x] `hash-has-key?`, `hash-delete!`, `hash-count`
-- [x] `hash-keys` / `hash-values`
+- [x] `mitotiga`, `mitotigasi`, `mitotigamovo`, `mitotigamito`
+- [x] `mitotigamitosi`, `mitotigaika`, `mitotigamani`
+- [x] `mitotigalawa` / `mitotigakucha`
 - [x] clean key/type/arity errors; identity equality
 - [x] permanent tests in `tests/hash_test.rs`
 - [x] full `cargo test` green, commit with R6.2
@@ -396,7 +396,7 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 
 - [x] `tigadada` merge sort with optional comparator
 - [x] `tigadomu` list iteration macro
-- [x] `mitotiga` hash → alist and `tigamito` alist → hash
+- [x] `mitotigatiga` hash → alist and `tigamito` alist → hash
 - [x] sort/hash conversion tests in `tests/odomu_extra_test.rs`
 - [x] full `cargo test` green (475 tests)
 

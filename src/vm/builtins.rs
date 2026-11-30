@@ -123,15 +123,15 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("vector-set!", builtin_vector_set);
     vm.register_builtin("vector->list", builtin_vector_to_list);
     vm.register_builtin("list->vector", builtin_list_to_vector);
-    vm.register_builtin("make-hash-table", builtin_make_hash_table);
-    vm.register_builtin("hash?", builtin_hash_p);
-    vm.register_builtin("hash-set!", builtin_hash_set);
-    vm.register_builtin("hash-ref", builtin_hash_ref);
-    vm.register_builtin("hash-has-key?", builtin_hash_has_key);
-    vm.register_builtin("hash-delete!", builtin_hash_delete);
-    vm.register_builtin("hash-count", builtin_hash_count);
-    vm.register_builtin("hash-keys", builtin_hash_keys);
-    vm.register_builtin("hash-values", builtin_hash_values);
+    vm.register_builtin("mitotiga", builtin_make_hash_table);
+    vm.register_builtin("mitotigasi", builtin_hash_p);
+    vm.register_builtin("mitotigamovo", builtin_hash_set);
+    vm.register_builtin("mitotigamito", builtin_hash_ref);
+    vm.register_builtin("mitotigamitosi", builtin_hash_has_key);
+    vm.register_builtin("mitotigaika", builtin_hash_delete);
+    vm.register_builtin("mitotigamani", builtin_hash_count);
+    vm.register_builtin("mitotigalawa", builtin_hash_keys);
+    vm.register_builtin("mitotigakucha", builtin_hash_values);
     vm.register_builtin("bytes", builtin_bytes);
     vm.register_builtin("make-bytes", builtin_make_bytes);
     vm.register_builtin("bytes?", builtin_bytes_p);
@@ -2112,7 +2112,7 @@ fn expect_hash_table<'a>(
         Value::HashTable(table) => table,
         other => runtime_error(
             "type",
-            format!("{}: expected hash table, got {}", name, other.type_name()),
+            format!("{}: expected mitotiga, got {}", name, other.type_name()),
         ),
     }
 }
@@ -2132,24 +2132,24 @@ fn expect_hash_key(name: &str, value: &Value) -> HashKey {
 
 fn builtin_make_hash_table(_vm: &mut VM, args: &[Value]) -> Value {
     if !args.is_empty() {
-        arity_error("make-hash-table", "no arguments", args.len());
+        arity_error("mitotiga", "no arguments", args.len());
     }
     Value::new_hash_table(std::collections::HashMap::new())
 }
 
 fn builtin_hash_p(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
-        arity_error("hash?", "exactly 1 argument", args.len());
+        arity_error("mitotigasi", "exactly 1 argument", args.len());
     }
     Value::Bool(matches!(args[0], Value::HashTable(_)))
 }
 
 fn builtin_hash_set(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 3 {
-        arity_error("hash-set!", "exactly 3 arguments", args.len());
+        arity_error("mitotigamovo", "exactly 3 arguments", args.len());
     }
-    let table = expect_hash_table("hash-set!", &args[0]);
-    let key = expect_hash_key("hash-set!", &args[1]);
+    let table = expect_hash_table("mitotigamovo", &args[0]);
+    let key = expect_hash_key("mitotigamovo", &args[1]);
     let value = args[2].clone();
     table.borrow_mut().insert(key, value.clone());
     crate::vm::gc::shade_value(&value);
@@ -2158,51 +2158,51 @@ fn builtin_hash_set(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_hash_ref(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 && args.len() != 3 {
-        arity_error("hash-ref", "2 or 3 arguments", args.len());
+        arity_error("mitotigamito", "2 or 3 arguments", args.len());
     }
-    let table = expect_hash_table("hash-ref", &args[0]);
-    let key = expect_hash_key("hash-ref", &args[1]);
+    let table = expect_hash_table("mitotigamito", &args[0]);
+    let key = expect_hash_key("mitotigamito", &args[1]);
     if let Some(value) = table.borrow().get(&key) {
         return value.clone();
     }
     if args.len() == 3 {
         return args[2].clone();
     }
-    runtime_error("key", "hash-ref: missing key".to_string())
+    runtime_error("key", "mitotigamito: missing key".to_string())
 }
 
 fn builtin_hash_has_key(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
-        arity_error("hash-has-key?", "exactly 2 arguments", args.len());
+        arity_error("mitotigamitosi", "exactly 2 arguments", args.len());
     }
-    let table = expect_hash_table("hash-has-key?", &args[0]);
-    let key = expect_hash_key("hash-has-key?", &args[1]);
+    let table = expect_hash_table("mitotigamitosi", &args[0]);
+    let key = expect_hash_key("mitotigamitosi", &args[1]);
     Value::Bool(table.borrow().contains_key(&key))
 }
 
 fn builtin_hash_delete(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 2 {
-        arity_error("hash-delete!", "exactly 2 arguments", args.len());
+        arity_error("mitotigaika", "exactly 2 arguments", args.len());
     }
-    let table = expect_hash_table("hash-delete!", &args[0]);
-    let key = expect_hash_key("hash-delete!", &args[1]);
+    let table = expect_hash_table("mitotigaika", &args[0]);
+    let key = expect_hash_key("mitotigaika", &args[1]);
     table.borrow_mut().remove(&key);
     Value::Nil
 }
 
 fn builtin_hash_count(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
-        arity_error("hash-count", "exactly 1 argument", args.len());
+        arity_error("mitotigamani", "exactly 1 argument", args.len());
     }
-    let table = expect_hash_table("hash-count", &args[0]);
+    let table = expect_hash_table("mitotigamani", &args[0]);
     Value::Number(table.borrow().len() as i64)
 }
 
 fn builtin_hash_keys(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
-        arity_error("hash-keys", "exactly 1 argument", args.len());
+        arity_error("mitotigalawa", "exactly 1 argument", args.len());
     }
-    let table = expect_hash_table("hash-keys", &args[0]);
+    let table = expect_hash_table("mitotigalawa", &args[0]);
     let table = table.borrow();
     let mut list = Value::Nil;
     for key in table.keys() {
@@ -2213,9 +2213,9 @@ fn builtin_hash_keys(_vm: &mut VM, args: &[Value]) -> Value {
 
 fn builtin_hash_values(_vm: &mut VM, args: &[Value]) -> Value {
     if args.len() != 1 {
-        arity_error("hash-values", "exactly 1 argument", args.len());
+        arity_error("mitotigakucha", "exactly 1 argument", args.len());
     }
-    let table = expect_hash_table("hash-values", &args[0]);
+    let table = expect_hash_table("mitotigakucha", &args[0]);
     let table = table.borrow();
     let mut list = Value::Nil;
     for value in table.values() {

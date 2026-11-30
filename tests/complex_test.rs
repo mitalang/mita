@@ -93,7 +93,7 @@ fn complex_equality_abs_and_sign() {
 fn complex_hash_keys() {
     assert_eq!(
         eval_vm(
-            "(zido ((h (make-hash-table))) (in (hash-set! h (complex 1 2) 'c) (hash-ref h (complex 1 2))))"
+            "(zido ((h (mitotiga))) (in (mitotigamovo h (complex 1 2) 'c) (mitotigamito h (complex 1 2))))"
         ),
         "c"
     );

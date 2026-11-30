@@ -75,7 +75,7 @@ fn mutable_state_uses_vectors_structs_or_hashes() {
         "#<box 9>"
     );
     assert_eq!(
-        eval_vm("(movo h (make-hash-table)) (hash-set! h 'a 1) (hash-ref h 'a)"),
+        eval_vm("(movo h (mitotiga)) (mitotigamovo h 'a 1) (mitotigamito h 'a)"),
         "1"
     );
 }

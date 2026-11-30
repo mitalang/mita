@@ -241,7 +241,7 @@ impl Value {
             Value::Symbol(_) => "symbol",
             Value::Cons(_) => "cons",
             Value::Vector(_) => "vector",
-            Value::HashTable(_) => "hash-table",
+            Value::HashTable(_) => "mitotiga",
             Value::Bytes(_) => "bytes",
             Value::Struct(_) => "struct",
             Value::Port(_) | Value::InputPort(_) | Value::FileOutputPort(_) => "port",
@@ -302,7 +302,7 @@ impl fmt::Debug for Value {
                 write!(f, ")")
             }
             Value::HashTable(table) => {
-                write!(f, "#<hash-table {}>", table.borrow().len())
+                write!(f, "#<mitotiga {}>", table.borrow().len())
             }
             Value::Bytes(items) => {
                 write!(f, "#u8(")?;

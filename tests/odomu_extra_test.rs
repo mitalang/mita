@@ -71,14 +71,14 @@ fn tigadada_sorts_numbers_and_uses_custom_comparators() {
 
 #[test]
 fn hash_alist_conversions_round_trip() {
-    let source = "(movo h (make-hash-table))
-      (hash-set! h 'a 1)
-      (hash-set! h 'b 2)
-      (kucha (mito 'a (mitotiga h)))";
+    let source = "(movo h (mitotiga))
+      (mitotigamovo h 'a 1)
+      (mitotigamovo h 'b 2)
+      (kucha (mito 'a (mitotigatiga h)))";
     assert_eq!(with_odomu(source), "1");
 
     let source = "(movo h (tigamito '((a . 1) (b . 2))))
-      (tiga (hash-ref h 'a) (hash-ref h 'b))";
+      (tiga (mitotigamito h 'a) (mitotigamito h 'b))";
     assert_eq!(with_odomu(source), "(1 2)");
 }
 

@@ -171,7 +171,7 @@ MITA values are dynamically typed.
 | symbol | immutable name; equality is by text | identifiers, `string->symbol` |
 | cons | immutable pair | `upa` |
 | vector | mutable indexed sequence | `vector`, `make-vector` |
-| hash table | mutable key/value map | `make-hash-table` |
+| mitotiga (hash table) | mutable key/value map | `mitotiga` |
 | bytevector | mutable byte sequence | `bytes`, `make-bytes` |
 | struct | named mutable record | `make-struct` |
 | port | string/file input or output | port constructors |
@@ -825,7 +825,7 @@ Sequence helpers in `odomu/seq.mita`:
 | `sadaberudomu` | string for-each |
 
 Sorting and hash conversion helpers: `tigadada`, `tigadada-sort`,
-`tigadada-merge`, `tigatake`, `tigadrop`, `mitotiga`, `tigamito`.
+`tigadada-merge`, `tigatake`, `tigadrop`, `mitotigatiga`, `tigamito`.
 
 ### 12.3 Networking and HTTP
 
@@ -957,7 +957,7 @@ Supported builtins:
 | strings | `substring`, `string_length`, `string=?`, `string->symbol`, `symbol->string`, `number->string`, `display`, `write`, `sys_string_find`, `sys_string_concat`, `sys_string_ends_with` |
 | vectors | `vector`, `make-vector`, `vector?`, `vector-length`, `vector-ref`, `vector-set!`, `vector->list`, `list->vector` |
 | bytevectors | `bytes`, `make-bytes`, `bytes?`, `bytes-length`, `bytes-ref`, `bytes-set!`, `bytes->list`, `list->bytes` |
-| hash tables | `make-hash-table`, `hash?`, `hash-set!`, `hash-ref`, `hash-has-key?`, `hash-delete!`, `hash-count`, `hash-keys`, `hash-values` |
+| hash tables | `mitotiga`, `mitotigasi`, `mitotigamovo`, `mitotigamito`, `mitotigamitosi`, `mitotigaika`, `mitotigamani`, `mitotigalawa`, `mitotigakucha` |
 | structs | `make-struct`, `struct?`, `struct-name`, `struct-length`, `struct-ref`, `struct-set!` |
 | output | `beru`, `sys_log` |
 | FFI | `mite`, `mite_str` |
@@ -1091,10 +1091,10 @@ char-downcase char-lower-case? char-numeric? char-upcase char-upper-case?
 char-whitespace? char? close-port complex complex? conjugate denominator
 display display-to error-kind error-message error? eval evenp expt floor
 format function-arity function-doc function-name function? get-output-string
-gusha hash-count hash-delete! hash-has-key? hash-keys hash-ref hash-set!
-hash-values hash? imag-part integer->char json-parse json-stringify kucha kuzi
+gusha mitotigamani mitotigaika mitotigamitosi mitotigalawa mitotigamito mitotigamovo
+mitotigakucha mitotigasi imag-part integer->char json-parse json-stringify kucha kuzi
 kw-ref lata lawa list->bytes list->string list->vector logand logior lognot
-logxor make-bytes make-hash-table make-struct make-vector max min minusp mite
+logxor make-bytes mitotiga make-struct make-vector max min minusp mite
 mite_str mod number->string numberp numerator nyasi nyeshato oddp
 open-input-file open-input-string open-output-file open-output-string plusp
 port? pupu pupudomu pupueleka pupukuzi pupumani pupumovo pupusada random ratio

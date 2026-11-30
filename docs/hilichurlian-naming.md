@@ -41,7 +41,12 @@ MITA 的语言层名字按丘丘语本义、隐喻和复合词构造。丘丘语
 | do loop | `zidodomu` | `zido`（let）+ `domu`（dance/turn），带绑定的循环 |
 | for-each | `tigadomu` | `tiga`（bundle）+ `domu`（dance），遍历一捆 |
 | sort | `tigadada` | `tiga`（bundle）+ `dada`（good），把一捆排好 |
-| hash → alist | `mitotiga` | `mito`（know）+ `tiga`（bundle） |
+| hash table | `mitotiga` | `mito`（know）+ `tiga`（bundle），可按名字知道的一捆 |
+| hash table? | `mitotigasi` | `mitotiga` + `si`（thing） |
+| hash set! / ref / has-key? | `mitotigamovo` / `mitotigamito` / `mitotigamitosi` | `mitotiga` + move/know |
+| hash delete! / count | `mitotigaika` / `mitotigamani` | remove / count |
+| hash keys / values | `mitotigalawa` / `mitotigakucha` | head/rest of the bundle |
+| hash → alist | `mitotigatiga` | `mitotiga` + `tiga`（bundle） |
 | alist → hash | `tigamito` | `tiga`（bundle）+ `mito`（know） |
 | assert equal | `mitodada` | `mito`（know）+ `dada`（good），确认相等 |
 | run tests | `dadasada` | `dada`（good）+ `sada`（solidify），固化测试结果 |
@@ -185,6 +190,7 @@ kuzi  -> kuzitomo
 - `celida`（旧 *）→ `kuzi`
 - `movoda`（旧 /）→ `gusha`
 - `null` / `consp` / `atom` → `nyasi` / `upasi` / `unusi`
+- `make-hash-table` / `hash?` / `hash-set!` / `hash-ref` / `hash-has-key?` / `hash-delete!` / `hash-count` / `hash-keys` / `hash-values` → `mitotiga` / `mitotigasi` / `mitotigamovo` / `mitotigamito` / `mitotigamitosi` / `mitotigaika` / `mitotigamani` / `mitotigalawa` / `mitotigakucha`
 - `eq` / `eql` → 直接使用 `shato`
 - tree-only `list` / `apply` → 删除；`list` 用 `tiga`，`apply` 不再提供
 
