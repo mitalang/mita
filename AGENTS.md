@@ -147,7 +147,7 @@ Plus logging helpers: `sys_log` (raw line to stdout), `sys_peer_addr` (client IP
 ## C FFI (mite)
 Syntax: `(mite "libpath.so" "func_name" arg1 arg2)`
 - Loads shared library dynamically (cached per-VM)
-- Calls C function with 0-2 `int64_t` arguments
+- Calls C function with 0-2 `int64_t`/string arguments or 3-4 `int64_t` arguments
 - Returns `int64_t` as MITA number
 - Example: `(mite "libm.so" "pow" 2 3)` → `8`
 

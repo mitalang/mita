@@ -47,7 +47,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 | Numeric tower | ⚠️ int/float/rational/complex/bignum, but fixed-width rationals | ✅ full tower | ✅ exact/inexact | ✅ ratios/bignums | ✅ full tower |
 | Reader extensibility | ❌ no reader macros | ✅ | ⚠️ limited | ✅ tagged literals/reader | ✅ reader extensions |
 | Native compilation | ⚠️ subset only | ✅ via implementations | ✅ via implementations | ❌ JVM | ✅ JIT/AOT |
-| FFI | ⚠️ 0–2 int/string args | ✅ full | ⚠️ implementation-specific | ✅ JNI | ✅ FFI |
+| FFI | ⚠️ 0–2 int/string or 3–4 int args | ✅ full | ⚠️ implementation-specific | ✅ JNI | ✅ FFI |
 | Tooling | ⚠️ debugger/LSP/formatter, v2 package core | ✅ mature | ⚠️ varies | ✅ mature | ✅ mature |
 
 ## 3. Where MITA is already competitive
@@ -139,7 +139,8 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
   continuation-aware).
 - CLI test runner (the in-language `dadasada` runner already exists).
 - LSP indexing of closed files on disk (open documents are indexed).
-- Broader FFI (more arguments, callbacks, structs, buffers).
+- FFI callbacks, structs, and buffers (0–2 mixed and 3–4 integer arguments are
+  supported).
 - Unicode normalization.
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.
 - Threads/STM/agents or a documented concurrency model beyond `fork`.

@@ -946,8 +946,9 @@ collection/live count.
 
 ### 12.6 FFI, processes, and TLS
 
-- `(mite "lib.so" "symbol" arg ...)` calls C with 0–2 int/string arguments and
-  returns an integer. `mite_str` returns a string or nil.
+- `(mite "lib.so" "symbol" arg ...)` calls C with 0–2 int/string arguments or
+  3–4 integer arguments and returns an integer. `mite_str` returns a string or
+  nil.
 - `(sys_spawn (muhe () ...))` forks the VM and runs the closure in a child;
   `(sys_waitpid pid)` returns the exit code or `128 + signal`. Unix only.
 - `(sys_tls_listen port host cert.pem key.pem)` returns a TLS listener fd;

@@ -6,6 +6,10 @@ int64_t mita_test_add(int64_t a, int64_t b) {
     return a + b;
 }
 
+int64_t mita_test_sum4(int64_t a, int64_t b, int64_t c, int64_t d) {
+    return a + b + c + d;
+}
+
 int64_t mita_test_negate(int64_t x) {
     return -x;
 }

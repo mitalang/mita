@@ -841,7 +841,25 @@ fn builtin_ffi_exec(vm: &mut VM, args: &[Value]) -> Value {
                     _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
                 }
             }
-            n => runtime_error("ffi", format!("mite: unsupported argument count: {} (max 2)", n)),
+            3 => match (&cargs[0], &cargs[1], &cargs[2]) {
+                (Value::Number(_), Value::Number(_), Value::Number(_)) => {
+                    let func: libloading::Symbol<unsafe extern "C" fn(i64, i64, i64) -> i64> = lib
+                        .get(func_name.as_bytes())
+                        .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                    func(arg_num(&cargs[0]), arg_num(&cargs[1]), arg_num(&cargs[2]))
+                }
+                _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
+            },
+            4 => match (&cargs[0], &cargs[1], &cargs[2], &cargs[3]) {
+                (Value::Number(_), Value::Number(_), Value::Number(_), Value::Number(_)) => {
+                    let func: libloading::Symbol<unsafe extern "C" fn(i64, i64, i64, i64) -> i64> = lib
+                        .get(func_name.as_bytes())
+                        .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                    func(arg_num(&cargs[0]), arg_num(&cargs[1]), arg_num(&cargs[2]), arg_num(&cargs[3]))
+                }
+                _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
+            },
+            n => runtime_error("ffi", format!("mite: unsupported argument count: {} (max 4)", n)),
         }
     };
 
@@ -1063,7 +1081,25 @@ fn builtin_ffi_exec_str(vm: &mut VM, args: &[Value]) -> Value {
                     _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
                 }
             }
-            n => runtime_error("ffi", format!("mite_str: unsupported argument count: {} (max 2)", n)),
+            3 => match (&cargs[0], &cargs[1], &cargs[2]) {
+                (Value::Number(_), Value::Number(_), Value::Number(_)) => {
+                    let func: libloading::Symbol<unsafe extern "C" fn(i64, i64, i64) -> *const std::os::raw::c_char> = lib
+                        .get(func_name.as_bytes())
+                        .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                    func(arg_num(&cargs[0]), arg_num(&cargs[1]), arg_num(&cargs[2]))
+                }
+                _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
+            },
+            4 => match (&cargs[0], &cargs[1], &cargs[2], &cargs[3]) {
+                (Value::Number(_), Value::Number(_), Value::Number(_), Value::Number(_)) => {
+                    let func: libloading::Symbol<unsafe extern "C" fn(i64, i64, i64, i64) -> *const std::os::raw::c_char> = lib
+                        .get(func_name.as_bytes())
+                        .unwrap_or_else(|e| runtime_error("ffi", format!("mite: symbol not found '{}': {}", func_name, e)));
+                    func(arg_num(&cargs[0]), arg_num(&cargs[1]), arg_num(&cargs[2]), arg_num(&cargs[3]))
+                }
+                _ => runtime_error("io", format!("mite: unsupported argument types: {:?}", cargs)),
+            },
+            n => runtime_error("ffi", format!("mite_str: unsupported argument count: {} (max 4)", n)),
         }
     };
 

@@ -106,6 +106,8 @@ and the roadmap, write it down here, and continue.
   missing keys bind nil, unknown keys are ignored, and keyword formals must be
   last. Missing optionals bind to nil, and non-variadic arity is a closed
   range.
+- `mite`/`mite_str` accept 0–2 int/string arguments or 3–4 integer arguments in
+  the VM; native FFI remains 0–2.
 - `apply`/`eval` are builtins; `eval` compiles with a fresh macro environment
   and shares the current VM's globals. `VM::call_value` isolates caller frames,
   registers, and the explicit stack while the callee runs.

@@ -952,3 +952,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] definition/references/rename search every open document
 - [x] workspace edits include all matching open documents
 - [x] permanent tests in `tests/lsp_test.rs`
+
+## R9.17 — VM FFI argument width (complete)
+
+- [x] `mite`/`mite_str` accept 3–4 integer arguments in the VM
+- [x] C test helper `mita_test_sum4`
+- [x] permanent test in `tests/vm_tests.rs`
