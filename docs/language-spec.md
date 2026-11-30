@@ -783,8 +783,9 @@ or strings. `string-append` concatenates strings/symbols.
 
 `display` is human-readable (raw strings/chars). `write` and `beru` use the
 machine-readable printer (quoted/escaped strings, `#\a`); `beru` adds a
-trailing newline, `write` does not. `format` supports `~a`, `~s`, `~~`, and
-`~%`; width/precision directives and other directives raise a `format` error.
+trailing newline, `write` does not. `format` supports `~a`, `~s`, `~d`, `~x`,
+`~o`, `~b`, `~c`, `~~`, and `~%`; width/precision and other directives raise a
+`format` error.
 
 ### 11.2 Characters
 

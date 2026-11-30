@@ -140,7 +140,7 @@ Legend: ✅ comparable, ⚠️ partial, ❌ absent.
 - Test runner and package publishing/search commands.
 - Richer LSP (definitions, references, rename, hover docs).
 - Broader FFI (more arguments, callbacks, structs, buffers).
-- More `format` directives, Unicode normalization, regex captures.
+- Unicode normalization and regex captures.
 - Standard-library coverage comparable to Quicklisp/Clojure contrib/Racket.
 - Threads/STM/agents or a documented concurrency model beyond `fork`.
 

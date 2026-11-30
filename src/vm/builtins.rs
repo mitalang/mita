@@ -1979,6 +1979,39 @@ fn builtin_format(_vm: &mut VM, args: &[Value]) -> Value {
                 next += 1;
                 out.push_str(&value.to_string());
             }
+            'd' | 'x' | 'o' | 'b' => {
+                let value = values.get(next).unwrap_or(&Value::Nil);
+                next += 1;
+                let number = match value {
+                    Value::Number(n) => *n,
+                    other => runtime_error(
+                        "type",
+                        format!(
+                            "format: ~{} expects an integer, got {}",
+                            directive,
+                            other.type_name()
+                        ),
+                    ),
+                };
+                match directive {
+                    'd' => out.push_str(&number.to_string()),
+                    'x' => out.push_str(&format!("{:x}", number)),
+                    'o' => out.push_str(&format!("{:o}", number)),
+                    'b' => out.push_str(&format!("{:b}", number)),
+                    _ => unreachable!(),
+                }
+            }
+            'c' => {
+                let value = values.get(next).unwrap_or(&Value::Nil);
+                next += 1;
+                match value {
+                    Value::Char(c) => out.push(*c),
+                    other => runtime_error(
+                        "type",
+                        format!("format: ~c expects a char, got {}", other.type_name()),
+                    ),
+                }
+            }
             other => runtime_error(
                 "format",
                 format!("format: unknown directive ~{}", other),

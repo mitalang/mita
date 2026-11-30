@@ -56,7 +56,8 @@ and the roadmap, write it down here, and continue.
   `symbol->string` accepts symbols only.
 - Output has two modes: `display` (human-readable, raw strings/chars) and
   `write` (machine-readable). `beru` remains the line-oriented debug printer.
-- `format` supports `~a`, `~s`, `~~`, `~%`; no width/precision yet.
+- `format` supports `~a`, `~s`, `~d`, `~x`, `~o`, `~b`, `~c`, `~~`, `~%`;
+  no width/precision yet.
 - Vectors are mutable `Rc<RefCell<Vec<Value>>>` with structural equality and
   `#(...)` printing. No vector literal syntax yet.
 - `mitotiga` (hash tables) are mutable and keyed by atoms only; float keys use bit-pattern

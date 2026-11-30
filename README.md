@@ -379,6 +379,8 @@ numbers.
 (write "hi")                ; prints: "hi"      (returns nil)
 (format "~a / ~s" "x" "x")  ; => "x / \"x\""
 (format "~a~%" 1)           ; => "1\n"
+(format "~d ~x ~o ~b" 15 15 15 15) ; => "15 f 17 1111"
+(format "~c" #\a)          ; => "a"
 ```
 
 `display` is human-readable (raw strings/chars); `write` and `beru` use the

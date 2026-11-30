@@ -913,3 +913,9 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] fix `upasi` to return false for atoms in the tree interpreter and VM
 - [x] permanent tests in `tests/arity_test.rs`, `tests/stdlib_test.rs`, and
       `tests/eval_tests.rs`
+
+## R7.19 — format directives (complete)
+
+- [x] `~d`, `~x`, `~o`, `~b` integer formatting
+- [x] `~c` character formatting
+- [x] tests for directives and type errors
