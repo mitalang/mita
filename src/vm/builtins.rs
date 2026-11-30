@@ -263,6 +263,7 @@ pub fn register_all(vm: &mut VM) {
     vm.register_builtin("values->list", builtin_values_to_list);
     vm.register_builtin("list->values", builtin_list_to_values);
     vm.register_builtin("values?", builtin_values_p);
+    #[cfg(unix)]
     vm.register_builtin("regex-captures", builtin_regex_captures);
     vm.register_builtin("string-normalize", builtin_string_normalize);
 }
