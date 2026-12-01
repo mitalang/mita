@@ -87,7 +87,7 @@ pub fn build_files(inputs: &[String], opts: &BuildOptions) -> Result<(), String>
     let embedded = embedded_target(&opts.target);
     if embedded.is_some() && !opts.emit_object {
         return Err(format!(
-            "target '{}' emits a relocatable object; pass --emit-object. Bootable ESP-IDF images require the ESP-IDF toolchain and a chip runtime.",
+            "target '{}' emits a relocatable object; pass --emit-object. Bootable ESP-IDF images require an ESP-IDF checkout (IDF_PATH or MITA_IDF_PATH) and a chip runtime.",
             opts.target
         ));
     }

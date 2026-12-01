@@ -154,6 +154,7 @@ For the 2026-11-28 cross-dialect review, see
 - [x] R9.16: native string/file ports (`open-*`, `read-*`, `write-*`, `close-port`)
 - [x] R9.17: VM FFI with 3–4 integer arguments
 - [x] R9.18: ESP32-family target matrix and relocatable object output (ESP-IDF link pending)
+- [x] R9.19: environment-driven ESP-IDF discovery (`MITA_IDF_PATH`/`IDF_PATH`)
 - [x] Native GC: explicit conservative mark-sweep with stack/register roots
 - [x] Parity test matrix for the currently supported VM/native subset
 

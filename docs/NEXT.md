@@ -977,3 +977,10 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] target/attribute matrix documented; bootable ESP-IDF runtime remains
       separate
 - [x] permanent test in `tests/native_build.rs`
+
+## R9.19 — environment-driven ESP-IDF discovery (complete)
+
+- [x] `MITA_IDF_PATH`/`IDF_PATH` and `MITA_IDF_TOOLS_PATH`/`IDF_TOOLS_PATH`
+- [x] `MITA_IDF_PY`/`<IDF_PATH>/tools/idf.py` and `MITA_IDF_PYTHON`
+- [x] `IdfConfig` exports resolved paths to `idf.py`
+- [x] no hard-coded installation path; tests in `src/backend/idf.rs`

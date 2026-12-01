@@ -215,6 +215,11 @@ The same targets are available for MLIR inspection with `--emit-mlir`. The
 POSIX runtime (files, sockets, TLS, FFI, `dlopen`) is not part of these objects;
 a bare-metal/ESP-IDF runtime is a separate component.
 
+ESP-IDF paths are never hard-coded. Firmware builds resolve `MITA_IDF_PATH`
+then `IDF_PATH`, `MITA_IDF_TOOLS_PATH` then `IDF_TOOLS_PATH`, and
+`MITA_IDF_PY` then `<IDF_PATH>/tools/idf.py`. See
+[`docs/esp-idf.md`](docs/esp-idf.md).
+
 Use `--emit-mlir <path>` to inspect the generated MLIR, and `--keep-temps` to keep the intermediate object files.
 
 ### Specification
