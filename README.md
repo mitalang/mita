@@ -55,6 +55,41 @@ available:
 mita odomu/net.mita app.mita
 ```
 
+#### GitHub Actions
+
+`setup-mita` downloads a release, verifies its checksum, and adds `mita` to
+`PATH`:
+
+```yaml
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mitalang/mita@v0.1.0
+      - run: mita examples/hello.mita
+```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `version` | the action ref, else the latest release | Release to install, e.g. `v0.1.0` |
+| `source` | `false` | Build from a git ref instead of downloading a release |
+| `ref` | the action ref, else `main` | Ref to build when `source` is `true` |
+| `native` | `false` | Install LLVM/MLIR 19 so `mita sada` works (Linux only) |
+
+Outputs: `mita` (binary path), `bin` (directory added to `PATH`), `version`.
+
+Branches, pull requests, and commits without a release build from source:
+
+```yaml
+      - uses: mitalang/mita@main
+        with:
+          source: true
+```
+
+Releases are cut by `.github/workflows/release.yml` when a `v*` tag is pushed:
+linux/darwin/windows archives plus `mita_<version>_checksums.txt`.
+
 ### CLI
 
 CLI subcommands use Hilichurlian names:

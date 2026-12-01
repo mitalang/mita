@@ -1,0 +1,63 @@
+name: Setup MITA
+description: Install the MITA interpreter and compiler, then add it to PATH.
+author: mitalang
+branding:
+  icon: terminal
+  color: purple
+
+inputs:
+  version:
+    description: >-
+      Release to install, with or without a leading "v" (for example "v0.1.0").
+      Defaults to the action's own ref when that ref is a release tag, and to
+      the latest release otherwise. Ignored when source is true.
+    required: false
+    default: ''
+  source:
+    description: >-
+      Build from source instead of downloading a release. Use this for branches,
+      pull requests, and commits that have no release yet.
+    required: false
+    default: 'false'
+  ref:
+    description: >-
+      Git ref to build when source is true. Defaults to the action's own ref,
+      or to main for a local checkout.
+    required: false
+    default: ''
+  native:
+    description: >-
+      Install the LLVM/MLIR 19 toolchain that "mita sada" needs to compile
+      native Linux ELF binaries. Linux runners only.
+    required: false
+    default: 'false'
+
+outputs:
+  version:
+    description: Installed version, without the leading "v".
+    value: ${{ steps.install.outputs.version }}
+  mita:
+    description: Absolute path to the mita binary.
+    value: ${{ steps.install.outputs.mita }}
+  bin:
+    description: Directory that was added to PATH.
+    value: ${{ steps.install.outputs.bin }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_SOURCE: ${{ inputs.source }}
+        INPUT_REF: ${{ inputs.ref }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
+        ACTION_PATH: ${{ github.action_path }}
+        TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/setup/install.sh"
+
+    - if: inputs.native == 'true'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/setup/native.sh"
