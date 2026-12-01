@@ -195,8 +195,8 @@ MITA source → MLIR (LLVM dialect, `src/backend/mlir.rs`) → `mlir-translate -
 | `x86_64-unknown-linux-gnu` | same | `clang` + `ld.lld` | native |
 | `aarch64-unknown-linux-gnu` | same | `clang --target=aarch64-linux-gnu` + `ld.lld` | `qemu-aarch64 -L /usr/aarch64-linux-gnu` |
 | `riscv64-unknown-linux-gnu` | same | `clang --target=riscv64-linux-gnu` + `ld.lld` | `qemu-riscv64 -L /usr/riscv64-linux-gnu` |
-| `esp32` / `esp32s2` / `esp32s3` | `xtensa-esp32*-elf` | object only (`--emit-object`) | ESP-IDF |
-| `esp32c2`…`esp32p4` | `riscv32-esp-elf` | object only (`--emit-object`) | ESP-IDF |
+| `esp32` / `esp32s2` / `esp32s3` | `xtensa-esp32*-elf` | `idf.py` project or `--emit-object` | ESP-IDF |
+| `esp32c2`…`esp32p4` | `riscv32-esp-elf` | `idf.py` project or `--emit-object` | ESP-IDF |
 
 - Tool discovery: `MLIR_TRANSLATE` / `LLC` / `CLANG` / `LLD` env vars → `PATH` → `/usr/lib/llvm-*/bin/`. Unknown triples return a clear error.
 - ESP-IDF paths are environment-controlled (`MITA_IDF_PATH` → `IDF_PATH`, `MITA_IDF_TOOLS_PATH` → `IDF_TOOLS_PATH`, `MITA_IDF_PY` → `<IDF_PATH>/tools/idf.py`); see `docs/esp-idf.md`.

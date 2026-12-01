@@ -354,7 +354,9 @@ fn print_usage() {
          \n\
          subcommands:\n\
          \x20 domu [options] [file-or-dir ...]  run files or directories\n\
-         \x20 sada [build options] ...  compile to a Linux ELF or ESP32 object\n\
+         \x20 sada [build options] ...  compile to a Linux ELF or ESP-IDF project\n\
+         \x20   --target <triple|esp32...> select target\n\
+         \x20   --emit-object            emit a relocatable object only\n\
          \x20 dada [--check] [-w] [file ...]  format source (stdin by default)\n\
          \x20 tiga zido [dir]   create mita.pkg and main.mita\n\
          \x20 tiga tomo [dir]   install locked manifest dependencies\n\

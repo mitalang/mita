@@ -33,12 +33,18 @@ export IDF_TOOLS_PATH="$HOME/.espressif"
 mita sada --target esp32c3 app.mita -o build
 ```
 
+Without `--emit-object`, `mita sada --target esp32c3 app.mita -o build`:
+
+1. resolves ESP-IDF from the environment,
+2. emits the MITA object with `llc`,
+3. generates an ESP-IDF project (`CMakeLists.txt`, `main/`, `sdkconfig.defaults`),
+4. runs `idf.py set-target esp32c3 build`.
+
+The generated project compiles `runtime/mita_runtime.c` with `MITA_ESP_IDF=1`;
+POSIX-only system features (sockets, TLS, FFI, `dlopen`, syscalls) are excluded.
+
 Object-only output does not need ESP-IDF:
 
 ```bash
 mita sada --target esp32c3 --emit-object app.mita -o app.o
 ```
-
-Bootable firmware also needs the ESP-IDF component runtime and per-chip linker
-scripts; the current tree emits relocatable objects and exposes the resolved
-`IdfConfig` for the firmware pipeline.

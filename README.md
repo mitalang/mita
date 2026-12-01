@@ -177,8 +177,8 @@ mita tiga domu myproj           # run the manifest main
 mita sada --target x86_64-unknown-linux-gnu app.mita -o app
 mita sada --target aarch64-unknown-linux-gnu app.mita -o app-arm64
 mita sada --target riscv64-unknown-linux-gnu app.mita -o app-riscv64
-mita sada --target esp32c3 --emit-object app.mita -o app.o
-mita sada --target esp32 --emit-object app.mita -o app-xtensa.o
+mita sada --target esp32c3 app.mita -o build     # ESP-IDF project + build
+mita sada --target esp32c3 --emit-object app.mita -o app.o  # object only
 ```
 
 The VM, compiler, standard library, formatter, LSP, debugger, package tools,
@@ -197,10 +197,10 @@ Requirements:
 
 ### ESP32-family object targets
 
-`--target` also accepts the ESP32 family. These targets emit **relocatable
-LLVM objects** (`--emit-object` is required), not bootable firmware. Link them
-with an ESP-IDF component/runtime; bootable images need ESP-IDF, the per-chip
-toolchain, and chip linker scripts.
+`--target` also accepts the ESP32 family. Without `--emit-object`, MITA
+auto-discovers ESP-IDF (`MITA_IDF_PATH` then `IDF_PATH`), generates an IDF
+project, and runs `idf.py set-target <chip> build`. With `--emit-object`, it
+emits only a relocatable LLVM object and does not need ESP-IDF.
 
 | target | core | LLVM triple | attributes |
 |---|---|---|---|
@@ -212,8 +212,10 @@ toolchain, and chip linker scripts.
 | `esp32p4` | RISC-V | `riscv32-esp-elf` | `+m,+a,+f,+c` |
 
 The same targets are available for MLIR inspection with `--emit-mlir`. The
-POSIX runtime (files, sockets, TLS, FFI, `dlopen`) is not part of these objects;
-a bare-metal/ESP-IDF runtime is a separate component.
+POSIX system runtime (sockets, TLS, FFI, `dlopen`, syscalls) is excluded from
+the ESP-IDF runtime; core language features, lists, closures, GC, strings,
+vectors, hash tables, structs, ports backed by ESP-IDF VFS, and printing are
+available. Unsupported system builtins fail at link time or panic at runtime.
 
 ESP-IDF paths are never hard-coded. Firmware builds resolve `MITA_IDF_PATH`
 then `IDF_PATH`, `MITA_IDF_TOOLS_PATH` then `IDF_TOOLS_PATH`, and

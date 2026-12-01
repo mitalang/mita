@@ -11,22 +11,26 @@
 #define _GNU_SOURCE
 #include "mita_runtime.h"
 
+#ifndef MITA_ESP_IDF
 #include <dlfcn.h>
 #include <signal.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/syscall.h>
 #include <sys/stat.h>
+#ifndef MITA_ESP_IDF
+#include <sys/syscall.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <unistd.h>
+#endif
 #include <errno.h>
 #include <time.h>
 #include <setjmp.h>
 #include <stdint.h>
-#include <unistd.h>
 
 struct mita_vector {
     int64_t len;
@@ -1599,6 +1603,7 @@ struct tls_api {
     unsigned long (*err_get_error)(void);
 };
 
+#ifndef MITA_ESP_IDF
 static struct tls_api mita_tls;
 static struct { int fd; void *ctx; } tls_listeners[256];
 static int tls_listener_count = 0;
@@ -1736,6 +1741,7 @@ mita_value mita_sys_read_http(mita_value fd) {
     return result;
 }
 
+#endif
 static char *trim(char *text) {
     while (*text == ' ' || *text == '\t' || *text == '\r') text++;
     char *end = text + strlen(text);
@@ -1880,6 +1886,7 @@ mita_value mita_sys_access_log(mita_value peer, mita_value method,
     return mita_nil();
 }
 
+#ifndef MITA_ESP_IDF
 static int64_t as_fd(mita_value value, const char *what) {
     if (value.tag != MITA_TAG_INT) {
         char msg[128];
@@ -2069,11 +2076,13 @@ mita_value mita_sys_peer_addr(mita_value fd) {
 
 #define MITA_FFI_CACHE 32
 
+#endif
 struct ffi_handle {
     char *path;
     void *handle;
 };
 
+#ifndef MITA_ESP_IDF
 static struct ffi_handle ffi_cache[MITA_FFI_CACHE];
 static int ffi_cache_len = 0;
 
@@ -2203,6 +2212,7 @@ mita_value mita_ffi_str(mita_value lib, mita_value name, mita_value *args,
     return ffi_call(lib, name, args, argc, 1);
 }
 
+#endif
 static void print_string(const struct mita_string *s) {
     fwrite(s->data, 1, (size_t)s->len, mita_print_stream);
 }
@@ -2509,6 +2519,7 @@ mita_value mita_write(mita_value *args, int64_t argc) {
 
 /* ===== syscall / process primitives ===== */
 
+#ifndef MITA_ESP_IDF
 mita_value mita_syscall(mita_value nr, mita_value a1, mita_value a2,
                         mita_value a3, mita_value a4, mita_value a5,
                         mita_value a6) {
@@ -2646,3 +2657,4 @@ mita_value mita_sigaction(mita_value sig, mita_value handler, mita_value flags) 
     sigprocmask(SIG_SETMASK, &old_set, NULL);
     return mita_nil();
 }
+#endif

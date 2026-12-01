@@ -1366,6 +1366,30 @@ fn embedded_targets_emit_elf_objects() {
         },
     )
     .expect_err("missing --emit-object should fail");
-    assert!(err.contains("--emit-object"), "{}", err);
+    assert!(err.contains("ESP-IDF") || err.contains("IDF_PATH"), "{}", err);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn esp_idf_runtime_compiles_without_posix() {
+    if !tool_exists("clang") {
+        return;
+    }
+    let dir = tempdir();
+    let output = dir.join("runtime.o");
+    let status = Command::new("clang")
+        .args([
+            "-DMITA_ESP_IDF=1",
+            "-I",
+            "runtime",
+            "-c",
+            "runtime/mita_runtime.c",
+            "-o",
+        ])
+        .arg(&output)
+        .status()
+        .unwrap();
+    assert!(status.success(), "runtime did not compile for ESP-IDF");
+    assert!(output.is_file());
     let _ = std::fs::remove_dir_all(&dir);
 }

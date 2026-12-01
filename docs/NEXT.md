@@ -984,3 +984,11 @@ Earlier slices (R1, R2, R3) are tracked in `docs/ROADMAP.md`.
 - [x] `MITA_IDF_PY`/`<IDF_PATH>/tools/idf.py` and `MITA_IDF_PYTHON`
 - [x] `IdfConfig` exports resolved paths to `idf.py`
 - [x] no hard-coded installation path; tests in `src/backend/idf.rs`
+
+## R9.20 — automatic ESP-IDF builds (complete)
+
+- [x] ESP targets auto-discover ESP-IDF and generate a project
+- [x] `idf.py set-target <chip> build` runs with the resolved environment
+- [x] `MITA_ESP_IDF=1` runtime excludes POSIX-only system features
+- [x] object-only mode remains available with `--emit-object`
+- [x] fake-IDF integration test and runtime host-compile test
